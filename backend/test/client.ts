@@ -27,22 +27,31 @@ export const newItem = (fields: Record<string, unknown> = {}) => {
   }
 }
 
-/** Minimal MCP Streamable HTTP client: one session, JSON-RPC over POST. */
+/** Minimal sessionless MCP client (protocol 2026-07-28): every POST carries its own version metadata. */
 export const mcpSession = async (base = inject("url")) => {
   let id = 0
-  let session: string | null = null
-  const post = async (message: Record<string, unknown>) => {
+  const version = "2026-07-28"
+  const post = async (message: Record<string, any>) => {
+    const params = {
+      ...(message.params ?? {}),
+      _meta: {
+        "io.modelcontextprotocol/protocolVersion": version,
+        "io.modelcontextprotocol/clientCapabilities": {},
+        "io.modelcontextprotocol/clientInfo": { name: "nook-test", version: "1" }
+      }
+    }
     const res = await fetch(`${base}/mcp`, {
       method: "POST",
       headers: {
         ...auth,
         "content-type": "application/json",
         accept: "application/json, text/event-stream",
-        ...(session ? { "mcp-session-id": session, "mcp-protocol-version": "2025-06-18" } : {})
+        "mcp-protocol-version": version,
+        "mcp-method": message.method,
+        ...(typeof params.name === "string" ? { "mcp-name": params.name } : {})
       },
-      body: JSON.stringify({ jsonrpc: "2.0", ...message })
+      body: JSON.stringify({ jsonrpc: "2.0", ...message, params })
     })
-    session ??= res.headers.get("mcp-session-id")
     const text = await res.text()
     if (text === "") return { status: res.status, body: null }
     // Responses may arrive as plain JSON or as one SSE `data:` event.
@@ -51,13 +60,6 @@ export const mcpSession = async (base = inject("url")) => {
       : JSON.parse(text)
     return { status: res.status, body: json }
   }
-  const init = await post({
-    id: ++id,
-    method: "initialize",
-    params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "nook-test", version: "1" } }
-  })
-  if (init.status !== 200) throw new Error(`initialize failed: ${init.status} ${JSON.stringify(init.body)}`)
-  await post({ method: "notifications/initialized" })
   return {
     post,
     /** Calls a tool and returns its structured result; throws on tool errors. */

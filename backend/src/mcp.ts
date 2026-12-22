@@ -104,10 +104,12 @@ const ToolHandlers = NookTools.toLayer(Effect.gen(function*() {
   })
 }))
 
-export const McpRoutes = McpServer.layerHttp({
+// Request-scoped and sessionless: Workers spread requests across isolates, so in-memory
+// sessions (pre-2026-07-28 protocols) would be forgotten between calls.
+export const McpRoutes = McpServer.layerHttpRequestScoped({
   name: "nook",
   version: "0.1.0",
   path: "/mcp",
-  protocols: [McpProtocol.v2026_07_28, McpProtocol.v2025_11_25, McpProtocol.v2025_06_18, McpProtocol.v2025_03_26],
+  protocols: [McpProtocol.v2026_07_28],
   registrations: McpServer.toolkit(NookTools).pipe(Layer.provide(ToolHandlers))
 })
