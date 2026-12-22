@@ -2,7 +2,9 @@ import Foundation
 import GRDB
 
 public enum Kind: String, Codable, CaseIterable, Sendable {
-    case note, task, link, image, video, text, question
+    case note, task, link, image, video, text
+    /// Retired agent questions. The server may still send some until it soft-deletes them; the pull drops them.
+    case question
 }
 
 public enum Quadrant: String, Codable, CaseIterable, Sendable {
@@ -67,10 +69,6 @@ public struct Item: Codable, Hashable, Identifiable, Sendable, FetchableRecord, 
 
     public var isDone: Bool { doneAt != nil }
 
-    public var question: QuestionMeta? {
-        get { kind == .question ? meta.decode(QuestionMeta.self) : nil }
-        set { if let newValue { meta.merge(newValue) } }
-    }
 
     /// Tags kept in `meta.tags` (a client convention, not in the contract yet).
     public var tags: [String] {
@@ -85,41 +83,6 @@ public struct Item: Codable, Hashable, Identifiable, Sendable, FetchableRecord, 
     /// `meta.day` for day notes.
     public var day: String? { meta["day"]?.stringValue }
     public var url: String? { meta["url"]?.stringValue }
-}
-
-public struct QuestionMeta: Codable, Hashable, Sendable {
-    public struct Answer: Codable, Hashable, Sendable {
-        public var choice: Int?
-        public var text: String?
-        public var at: Millis
-        public init(choice: Int? = nil, text: String? = nil, at: Millis) {
-            self.choice = choice
-            self.text = text
-            self.at = at
-        }
-    }
-
-    public var agent: String
-    public var choices: [String]
-    public var recommended: Int
-    public var context: String?
-    public var answer: Answer?
-
-    public init(agent: String, choices: [String], recommended: Int = 0, context: String? = nil, answer: Answer? = nil) {
-        self.agent = agent
-        self.choices = choices
-        self.recommended = recommended
-        self.context = context
-        self.answer = answer
-    }
-
-    /// What the owner said, as shown in the Answered group.
-    public var answerText: String? {
-        guard let answer else { return nil }
-        if let t = answer.text, !t.isEmpty { return t }
-        if let c = answer.choice, choices.indices.contains(c) { return choices[c] }
-        return nil
-    }
 }
 
 /// A day planner block.

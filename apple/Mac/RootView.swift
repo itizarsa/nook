@@ -92,13 +92,25 @@ struct TitleBar: View {
 
             HStack {
                 Spacer()
-                if !model.connected {
+                if !model.connected && model.signingIn {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.mini).tint(Theme.chromeDim)
+                        Text("Finish signing in in your browser").font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(Theme.chromeDim)
+                        Button("Cancel") { BrowserSignIn.shared.cancel() }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.chromeText)
+                            .accessibilityIdentifier("auth.cancel")
+                    }
+                    .padding(.horizontal, 10).frame(height: 24)
+                    .overlay(Capsule().stroke(Theme.railLine))
+                } else if !model.connected {
                     Button {
                         Task { await model.signIn(with: webAuthenticationSession) }
                     } label: {
                         HStack(spacing: 6) {
                             Circle().fill(Theme.chromeFaint).frame(width: 7, height: 7)
-                            Text(model.signingIn ? "Signing in…" : "Sign in to sync").font(.system(size: 12, weight: .medium))
+                            Text("Sign in to sync").font(.system(size: 12, weight: .medium))
                         }
                         .foregroundStyle(Theme.chromeDim)
                         .padding(.horizontal, 10).frame(height: 24)
@@ -106,7 +118,6 @@ struct TitleBar: View {
                         .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
-                    .disabled(model.signingIn)
                     .help("Sign in with Google to sync and turn on MCP")
                     .accessibilityIdentifier("auth.prompt")
                 } else {

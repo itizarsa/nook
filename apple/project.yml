@@ -32,6 +32,12 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Nook
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
         INFOPLIST_KEY_NSHumanReadableCopyright: ""
+    info:
+      path: Mac/Info.plist
+      properties:
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.itizarsa.nook.mac
+            CFBundleURLSchemes: [nook]
   NookiOS:
     type: application
     platform: iOS

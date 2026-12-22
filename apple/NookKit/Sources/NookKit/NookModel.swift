@@ -115,10 +115,6 @@ public final class NookModel {
 
     // MARK: Writes
 
-    public func answer(_ item: Item, choice: Int? = nil, text: String? = nil) {
-        perform { try $0.answer(item.id, choice: choice, text: text) }
-    }
-
     public func toggleDone(_ item: Item) { perform { try $0.toggleDone(item.id) } }
 
     public func setQuadrant(_ id: String, _ q: Quadrant) { perform { try $0.setQuadrant(id, q) } }
@@ -209,8 +205,8 @@ public final class NookModel {
 
     // MARK: Sign-in
 
-    /// Opens the Access login (Google) in a web sheet. `authenticate` is SwiftUI's `webAuthenticationSession`:
-    /// it opens the URL and returns the callback URL on `callbackScheme`.
+    /// Runs the Access login (Google). `authenticate` opens the URL (a web sheet on iPhone, the default
+    /// browser on Mac) and returns the callback URL on `callbackScheme`.
     public func signIn(authenticate: @MainActor (_ url: URL, _ callbackScheme: String) async throws -> URL) async {
         guard networking, !signingIn else { return }
         signingIn = true
@@ -223,6 +219,8 @@ public final class NookModel {
             configureSync()
         } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
             // Closed the sheet: stay signed out quietly.
+        } catch is CancellationError {
+            // Cancelled while waiting for the browser.
         } catch APIError.offline, is URLError {
             authError = "Can't reach the server."
         } catch {

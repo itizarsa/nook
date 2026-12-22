@@ -14,7 +14,6 @@ struct NookiOSApp: App {
         WindowGroup {
             TabView {
                 Tab("Inbox", systemImage: "tray") { InboxScreen(toast: $toast) }
-                    .badge(model.snapshot.inbox.needsYou.count)
                 Tab("Today", systemImage: "calendar") { TodayTab() }
                 Tab("Matrix", systemImage: "square.grid.2x2") { MatrixTab() }
                 Tab("Library", systemImage: "books.vertical") { LibraryTab() }

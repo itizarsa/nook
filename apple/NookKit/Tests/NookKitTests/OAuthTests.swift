@@ -140,6 +140,10 @@ struct OAuthTests {
         #expect(body?["redirect_uris"] as? [String] == ["nook://oauth/callback"])
         #expect(body?["token_endpoint_auth_method"] as? String == "none")
         #expect(body?["grant_types"] as? [String] == ["authorization_code", "refresh_token"])
+        #expect(body?["client_name"] as? String == "Nook")
+        #expect(body?["client_uri"] as? String == "https://github.com/itizarsa/nook")
+        #expect(body?["logo_uri"] as? String == "https://raw.githubusercontent.com/itizarsa/nook/main/apple/Design/AppIcon-256.png")
+        #expect(oauth.registration?.metadataVersion == OAuthClient.metadataVersion)
         #expect(oauth.registration?.clientId == "client-123")
 
         let q = query(first.authorizeURL)
@@ -257,5 +261,25 @@ struct OAuthTests {
         #expect(stub.requests("/register").count == 1)
         #expect(query(pending.authorizeURL)["client_id"] == "client-123")
         #expect(oauth.registration?.redirectURI == "nook://oauth/callback")
+    }
+
+    @Test func reRegistersAClientWithOlderMetadata() async throws {
+        let endpoints = try await OAuthDiscovery.discover(server: server, session: stub.session())
+        // Registered before the metadata version existed: no name/logo on the consent page.
+        let old = OAuthRegistration(server: server.absoluteString, clientId: "nameless-client", redirectURI: OAuthClient.redirectURI, endpoints: endpoints)
+        store.save(OAuthClient.clientAccount, String(decoding: try JSONEncoder().encode(old), as: UTF8.self))
+        let oauth = client()
+        #expect(oauth.registration == nil)
+
+        let pending = try await oauth.prepareSignIn()
+        let registrations = stub.requests("/register")
+        #expect(registrations.count == 1)
+        let body = try JSONSerialization.jsonObject(with: Data(registrations[0].body.utf8)) as? [String: Any]
+        #expect(body?["client_uri"] as? String == "https://github.com/itizarsa/nook")
+        #expect(query(pending.authorizeURL)["client_id"] == "client-123")
+        #expect(oauth.registration?.metadataVersion == OAuthClient.metadataVersion)
+
+        _ = try await oauth.prepareSignIn()
+        #expect(stub.requests("/register").count == 1) // current metadata: no second registration
     }
 }

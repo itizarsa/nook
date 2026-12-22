@@ -14,7 +14,7 @@ bun install
 bun run dev                          # alchemy dev: workerd + local D1/R2 at http://localhost:1337
 ```
 
-`alchemy dev` runs everything locally (state in `.alchemy/`); it needs no Cloudflare account. Don't run `alchemy deploy` from an agent.
+`alchemy dev` runs everything locally (state in `.alchemy/`); it needs no Cloudflare account.  Prod deploys: see AGENTS.md.
 
 Auth is Cloudflare Access (see [docs/api.md](../docs/api.md#auth)): the Worker accepts only a valid `Cf-Access-Jwt-Assertion`. Deployed, Access signs it; under `alchemy dev` there is no Access, so the stack binds the fixed dev key in [dev/accessKey.ts](dev/accessKey.ts) instead, and requests need a JWT signed with it (`accessJwt()` in [test/client.ts](test/client.ts)). Deploys never bind that key.
 

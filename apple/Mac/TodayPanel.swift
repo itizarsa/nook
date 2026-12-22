@@ -115,12 +115,11 @@ struct BlockView: View {
         .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
         .background(bg, in: RoundedRectangle(cornerRadius: 9))
         .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(fg.opacity(0.12)))
-        .onTapGesture { if let item, item.kind != .question { ui.selection = item.id } }
+        .onTapGesture { if let item { ui.selection = item.id } }
     }
 
     var style: (Color, Color, String?) {
         guard let item else { return (Theme.ink2, Theme.panel2, nil) }
-        if item.kind == .question { return (Theme.agentInk, Theme.agentTint, "Agents") }
         if let q = item.quadrant { return (Theme.qInk(q), Theme.qTint(q), q.name) }
         return (Theme.ink2, Theme.panel2, nil)
     }

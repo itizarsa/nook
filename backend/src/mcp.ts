@@ -1,33 +1,10 @@
-import { Effect, Layer, Schema } from "effect"
+import { Clock, Effect, Layer, Schema } from "effect"
 import { McpProtocol, McpServer, Tool, Toolkit } from "effect/ai"
 import { Item, NotFound, Quadrant } from "./domain.ts"
-import { ask, create } from "./questions.ts"
 import { Store } from "./Store.ts"
 
 const IdResult = Schema.Struct({ id: Schema.String })
 const Failure = Schema.Struct({ error: Schema.String, message: Schema.String })
-
-const Ask = Tool.make("ask", {
-  description: "Ask the owner a question. It lands in their Nook Inbox; call wait_for_answer with the returned id.",
-  parameters: Schema.Struct({
-    question: Schema.String,
-    choices: Schema.Array(Schema.String),
-    recommended: Schema.optionalKey(Schema.Int),
-    context: Schema.optionalKey(Schema.String),
-    agent: Schema.String
-  }),
-  success: IdResult
-})
-
-const WaitForAnswer = Tool.make("wait_for_answer", {
-  description: "Wait up to timeoutSec (default 30, max 50) for the owner's answer. Call again while status is waiting.",
-  parameters: Schema.Struct({ id: Schema.String, timeoutSec: Schema.optionalKey(Schema.Finite) }),
-  success: Schema.Union([
-    Schema.Struct({ status: Schema.Literal("answered"), answer: Schema.Unknown }),
-    Schema.Struct({ status: Schema.Literal("waiting") })
-  ]),
-  failure: Failure
-})
 
 const Capture = Tool.make("capture", {
   description: "Capture a note, task, link or text into the owner's Inbox.",
@@ -64,7 +41,23 @@ const ListInbox = Tool.make("list_inbox", {
   success: Schema.Struct({ items: Schema.Array(Item) })
 })
 
-const NookTools = Toolkit.make(Ask, WaitForAnswer, Capture, Search, GetItem, ListInbox)
+const NookTools = Toolkit.make(Capture, Search, GetItem, ListInbox)
+
+/** Creates an Inbox item for an agent capture. */
+const create = Effect.fn("create")(function*(fields: Pick<Item, "kind" | "title" | "body" | "meta" | "quadrant">) {
+  const store = yield* Store
+  const now = yield* Clock.currentTimeMillis
+  const item: Item = {
+    id: crypto.randomUUID(),
+    ...fields,
+    doneAt: null,
+    inboxAt: now,
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null
+  }
+  return (yield* store.putItem(item, { force: true })).row
+})
 
 const notFound = (e: NotFound) => Effect.fail({ error: "not_found", message: e.message })
 
@@ -72,17 +65,6 @@ const ToolHandlers = NookTools.toLayer(Effect.gen(function*() {
   const store = yield* Store
   const services = yield* Effect.context<Store>()
   return NookTools.of({
-    ask: (input) => ask(input).pipe(Effect.map((item) => ({ id: item.id })), Effect.provide(services)),
-    wait_for_answer: Effect.fn(function*({ id, timeoutSec }) {
-      const deadline = Date.now() + Math.min(Math.max(timeoutSec ?? 30, 0), 50) * 1000
-      while (true) {
-        const item = yield* store.getItem(id).pipe(Effect.catchTag("NotFound", notFound))
-        const answer = item.meta.answer
-        if (answer !== undefined) return { status: "answered" as const, answer }
-        if (Date.now() + 1000 > deadline) return { status: "waiting" as const }
-        yield* Effect.sleep("1 second")
-      }
-    }),
     capture: ({ kind, title, body, url, quadrant }) =>
       create({
         kind,

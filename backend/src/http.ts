@@ -2,8 +2,7 @@ import type { R2Bucket } from "@cloudflare/workers-types"
 import { Context, Effect, Layer, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { type AccessConfig, verifyAccessJwt } from "./access.ts"
-import { Answer, BadRequest, Block, Item, NotFound } from "./domain.ts"
-import { answer } from "./questions.ts"
+import { BadRequest, Block, Item, NotFound } from "./domain.ts"
 import { Store } from "./Store.ts"
 
 /** Worker bindings the HTTP layer reads directly. */
@@ -138,14 +137,5 @@ export const RestRoutes = Layer.unwrap(Effect.gen(function*() {
     }))
   )
 
-  const AnswerQuestion = HttpRouter.add(
-    "POST",
-    "/v1/questions/:id/answer",
-    handle(Effect.gen(function*() {
-      const input = yield* decodeBody(Answer)
-      return HttpServerResponse.jsonUnsafe(yield* answer(yield* pathId, input))
-    }))
-  )
-
-  return Layer.mergeAll(Changes, PutItem, PutBlock, Search, UploadMedia, GetMedia, AnswerQuestion)
+  return Layer.mergeAll(Changes, PutItem, PutBlock, Search, UploadMedia, GetMedia)
 }))

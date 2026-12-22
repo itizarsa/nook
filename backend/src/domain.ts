@@ -4,7 +4,7 @@ export const Id = Schema.String.check(Schema.isUUID(4))
 const Millis = Schema.Int
 const Meta = Schema.Record(Schema.String, Schema.Unknown)
 
-export const Kind = Schema.Literals(["note", "task", "link", "image", "video", "text", "question"])
+export const Kind = Schema.Literals(["note", "task", "link", "image", "video", "text"])
 export const Quadrant = Schema.Literals(["do", "plan", "delegate", "drop"])
 
 export const Item = Schema.Struct({
@@ -39,11 +39,6 @@ export interface Link {
   readonly toId: string
   readonly createdAt: number
 }
-
-export const Answer = Schema.Struct({
-  choice: Schema.optionalKey(Schema.Int),
-  text: Schema.optionalKey(Schema.String)
-})
 
 const mention = /@\[[^\]]*\]\(nook:\/\/item\/([0-9a-f-]{36})\)/g
 

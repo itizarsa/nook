@@ -50,15 +50,6 @@ final class StubServer: @unchecked Sendable {
                 if let stored = blocks[block.id], stored.updatedAt > block.updatedAt { return (409, try! enc.encode(stored)) }
                 version += 1; blocks[block.id] = block; changedAt[block.id] = version
                 return (200, try! enc.encode(block))
-            case ("POST", "questions"):
-                let id = parts[2]
-                guard var item = items[id], var q = item.question else { return (404, Data(#"{"error":"not_found"}"#.utf8)) }
-                let body = try! JSONDecoder().decode(AnswerBody.self, from: req.body!)
-                q.answer = .init(choice: body.choice, text: body.text, at: item.updatedAt + 1)
-                item.question = q
-                item.updatedAt += 1
-                version += 1; items[id] = item; changedAt[id] = version
-                return (200, try! enc.encode(item))
             default:
                 return (404, Data(#"{"error":"not_found"}"#.utf8))
             }

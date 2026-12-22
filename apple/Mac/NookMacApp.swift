@@ -42,6 +42,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var hotKey: HotKey?
     var capturePanel: CapturePanel?
 
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // `nook://` URLs: the OAuth redirect from the browser, or an item link.
+        NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(getURL(_:reply:)),
+                                                     forEventClass: AEEventClass(kInternetEventClass), andEventID: AEEventID(kAEGetURL))
+    }
+
+    @objc func getURL(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
+        guard let s = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue, let url = URL(string: s) else { return }
+        if BrowserSignIn.shared.handle(url) { return }
+        _ = ui.open(url, model: model)
+        NSApp.activate()
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         hotKey = HotKey { [weak self] in self?.showCapturePanel() }
     }
@@ -58,7 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 @MainActor @Observable
 final class UIState {
     enum Screen: String, CaseIterable { case inbox, today, matrix, notes, library }
-    enum Filter: String { case needs, todo, saved }
+    enum Filter: String { case todo, saved }
 
     var screen: Screen = .inbox { didSet { selection = nil; filter = nil } }
     var filter: Filter?
@@ -80,9 +93,9 @@ final class UIState {
 
     /// Opens a `nook://item/<id>` mention.
     func open(_ url: URL, model: NookModel) -> OpenURLAction.Result {
-        guard url.scheme == "nook", let id = url.pathComponents.last, let item = model.item(id) else { return .systemAction }
+        guard url.scheme == "nook", let id = url.pathComponents.last, model.item(id) != nil else { return .systemAction }
         screen = .inbox
-        if item.kind == .question { filter = .needs } else { selection = id }
+        selection = id
         return .handled
     }
 }

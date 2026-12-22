@@ -8,27 +8,13 @@ struct QueriesTests {
         let db = try AppDatabase.inMemory()
         try SampleData.load(into: db)
         let inbox = try db.writer.read(Queries.inbox)
-        #expect(inbox.needsYou.count == 2)
         #expect(inbox.todo.count == 5)
         #expect(inbox.saved.count == 4)
-        #expect(inbox.answered.count == 2)
         #expect(inbox.doOpen == 3)
-        #expect(inbox.openCount == 11)
+        #expect(inbox.openCount == 9)
         // Day notes and library-only rows stay out of the Inbox.
         #expect(!inbox.saved.contains { $0.day != nil })
         #expect(try Store(db).pendingCount() == 0)
-    }
-
-    @Test func answeringMovesAQuestionToAnswered() throws {
-        let db = try AppDatabase.inMemory()
-        try SampleData.load(into: db)
-        let store = Store(db)
-        let q = try db.writer.read(Queries.inbox).needsYou[0]
-        try store.answer(q.id, choice: q.question!.recommended)
-        let inbox = try db.writer.read(Queries.inbox)
-        #expect(inbox.needsYou.count == 1)
-        #expect(inbox.answered.first?.id == q.id)
-        #expect(inbox.answered.first?.question?.answerText == "Before")
     }
 
     @Test func tickingADoTaskUpdatesCounts() throws {
@@ -68,9 +54,9 @@ struct QueriesTests {
     }
 
     @Test func itemRoundTripsThroughTheContractJSON() throws {
-        let json = #"{"id":"a","kind":"question","title":"Q","body":"","meta":{"agent":"x","choices":["A","B"],"recommended":1},"quadrant":null,"doneAt":null,"inboxAt":5,"createdAt":1,"updatedAt":2,"deletedAt":null}"#
+        let json = #"{"id":"a","kind":"task","title":"Q","body":"","meta":{"tags":["home"]},"quadrant":"plan","doneAt":null,"inboxAt":5,"createdAt":1,"updatedAt":2,"deletedAt":null}"#
         let item = try JSONDecoder().decode(Item.self, from: Data(json.utf8))
-        #expect(item.question?.recommended == 1)
+        #expect(item.tags == ["home"] && item.quadrant == .plan)
         let db = try AppDatabase.inMemory()
         try db.writer.write { try item.save($0) }
         let back = try db.writer.read { try Item.fetchOne($0, key: "a") }

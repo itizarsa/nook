@@ -74,16 +74,13 @@ struct SyncEngineTests {
         #expect(server.items.count == 2)
     }
 
-    @Test func answerPostsToTheQuestionEndpoint() async throws {
-        let q = Item(kind: .question, title: "Ship it?", meta: SampleData.question(agent: "claude", choices: ["Yes", "No"]), inboxAt: 1, createdAt: 1)
+    @Test func pullDropsRetiredQuestions() async throws {
+        let q = Item(kind: .question, title: "Ship it?", meta: ["agent": .string("claude")], inboxAt: 1, createdAt: 1)
+        try await db.writer.write { try q.save($0) }
         server.seed(q)
-        await engine.sync()
-        try store.answer(q.id, choice: 1)
-        #expect(try await db.writer.read(Queries.inbox).answered.count == 1)
         #expect(await engine.sync() == .idle)
-        #expect(server.requests.contains { $0.method == "POST" && $0.path == "/v1/questions/\(q.id)/answer" })
-        #expect(server.items[q.id]?.question?.answerText == "No")
-        #expect(try store.pendingCount() == 0)
+        #expect(try await db.writer.read { try Item.fetchOne($0, key: q.id) } == nil)
+        #expect(try await db.writer.read(Queries.inbox).saved.isEmpty)
     }
 
     @Test func pullKeepsNewerLocalEdits() async throws {

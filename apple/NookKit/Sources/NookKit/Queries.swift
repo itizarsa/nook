@@ -3,17 +3,15 @@ import GRDB
 
 /// The Inbox, grouped as in PRODUCT.md.
 public struct Inbox: Equatable, Sendable {
-    public var needsYou: [Item] = []
     public var todo: [Item] = []
     public var saved: [Item] = []
-    public var answered: [Item] = []
 
     public init() {}
 
     /// Open Do tasks, the "N tasks to do today" number.
     public var doOpen: Int { todo.filter { $0.quadrant == .do && !$0.isDone }.count }
     /// Items still waiting in the Inbox (the sidebar count).
-    public var openCount: Int { needsYou.count + todo.filter { !$0.isDone }.count + saved.count }
+    public var openCount: Int { todo.filter { !$0.isDone }.count + saved.count }
 }
 
 public enum Queries {
@@ -21,24 +19,18 @@ public enum Queries {
 
     public static func inbox(_ db: Database) throws -> Inbox {
         let rows = try Item
-            .filter(sql: "deletedAt IS NULL AND (inboxAt IS NOT NULL OR kind = 'question')")
+            .filter(sql: "deletedAt IS NULL AND inboxAt IS NOT NULL AND kind != 'question'")
             .order(sql: "inboxAt DESC, createdAt DESC")
             .fetchAll(db)
         var inbox = Inbox()
         for item in rows {
             switch item.kind {
-            case .question:
-                if item.question?.answer != nil { inbox.answered.append(item) }
-                else if item.inboxAt != nil { inbox.needsYou.append(item) }
             case .task:
-                if item.inboxAt != nil { inbox.todo.append(item) }
+                inbox.todo.append(item)
             default:
-                if item.inboxAt != nil, item.day == nil { inbox.saved.append(item) }
+                if item.day == nil { inbox.saved.append(item) }
             }
         }
-        inbox.needsYou.sort { $0.createdAt > $1.createdAt }
-        inbox.answered.sort { ($0.question?.answer?.at ?? 0) > ($1.question?.answer?.at ?? 0) }
-        inbox.answered = Array(inbox.answered.prefix(20))
         return inbox
     }
 

@@ -48,7 +48,7 @@ describe("auth", () => {
       expect(await res.json<any>()).toHaveProperty("cursor")
       const mcp = await mcpList(headers)
       expect(mcp.status).toBe(200)
-      expect(mcp.body.result.tools.map((t: any) => t.name)).toContain("list_inbox")
+      expect(mcp.body.result.tools.map((t: any) => t.name).sort()).toEqual(["capture", "get_item", "list_inbox", "search"])
     }
   })
 })

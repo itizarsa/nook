@@ -52,10 +52,6 @@ public struct APIClient: Sendable {
         try await send(request("PUT", "/v1/blocks/\(block.id)", body: block), as: Block.self)
     }
 
-    public func answer(_ id: String, body: AnswerBody) async throws -> Item {
-        try await send(request("POST", "/v1/questions/\(id)/answer", body: body), as: Item.self)
-    }
-
     func url(_ path: String) -> URL { baseURL.appending(path: path) }
 
     func request(_ method: String, _ path: String, body: some Encodable) throws -> URLRequest {

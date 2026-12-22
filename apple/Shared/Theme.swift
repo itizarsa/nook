@@ -18,14 +18,9 @@ enum Theme {
     static let ink2 = Color(hex: 0x52525B)
     static let ink3 = Color(hex: 0x71717A)
     static let selectTint = Color(hex: 0xEEF1FB)
-    static let agentInk = Color(hex: 0x5B3FE0)
-    static let agentTint = Color(hex: 0xF1EDFF)
-    static let agentOnDark = Color(hex: 0xB9A7FF)
     static let ok = Color(hex: 0x2F9E6A)
     static let live = Color(hex: 0x3CCF8E)
     static let iosGround = Color(hex: 0xF2F2F7)
-    static let iosCardDark = Color(hex: 0x1C1C1E)
-    static let iosControlDark = Color(hex: 0x2C2C2E)
     static let iosSecondary = Color(hex: 0x6C6C72)
     static let doBase = Color(hex: 0xE5484D)
     static let planBase = Color(hex: 0x3E63DD)
@@ -168,13 +163,6 @@ func mentionText(_ body: String) -> AttributedString {
     return (try? AttributedString(markdown: md, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(body)
 }
 
-func waitText(_ createdAt: Millis, now: Date = Date()) -> String {
-    let mins = max(0, Int((now.timeIntervalSince1970 * 1000 - Double(createdAt)) / 60_000))
-    if mins < 60 { return "\(mins)m" }
-    if mins < 24 * 60 { return "\(mins / 60)h" }
-    return "\(mins / (24 * 60))d"
-}
-
 func whenText(_ at: Millis, now: Date = Date()) -> String {
     let date = Date(timeIntervalSince1970: Double(at) / 1000)
     let cal = Calendar.current
@@ -195,8 +183,8 @@ struct KindWell: View {
     var body: some View {
         Image(systemName: Theme.symbol(kind))
             .font(.system(size: size * 0.45))
-            .foregroundStyle(kind == .question ? Theme.agentInk : Theme.ink2)
+            .foregroundStyle(Theme.ink2)
             .frame(width: size, height: size)
-            .background(kind == .question ? Theme.agentTint : Theme.panel3, in: RoundedRectangle(cornerRadius: 9))
+            .background(Theme.panel3, in: RoundedRectangle(cornerRadius: 9))
     }
 }

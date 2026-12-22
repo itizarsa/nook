@@ -7,3 +7,4 @@ apple/build/
 .build/
 DerivedData/
 .e2e/runs/
+.impeccable/

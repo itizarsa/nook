@@ -60,26 +60,7 @@ public struct Store: Sendable {
         try save(item)
     }
 
-    /// Answers a question locally and queues `POST /v1/questions/:id/answer`.
-    public func answer(_ id: String, choice: Int? = nil, text: String? = nil) throws {
-        guard var item = try self.item(id), var q = item.question else { return }
-        let at = nowMillis()
-        q.answer = .init(choice: choice, text: text, at: at)
-        item.question = q
-        item.updatedAt = max(at, item.updatedAt + 1)
-        let body = try String(decoding: JSONEncoder().encode(AnswerBody(choice: choice, text: text)), as: UTF8.self)
-        try db.writer.write { [item] db in
-            try item.save(db)
-            try Pending(entity: .answer, id: item.id, payload: body, queuedAt: item.updatedAt).save(db)
-        }
-    }
-
     public func pendingCount() throws -> Int {
         try db.writer.read { try Pending.fetchCount($0) }
     }
-}
-
-public struct AnswerBody: Codable, Sendable {
-    public var choice: Int?
-    public var text: String?
 }

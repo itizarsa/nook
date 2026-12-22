@@ -62,13 +62,6 @@ public actor SyncEngine {
                 } catch APIError.conflict(let data) {
                     try storeAccepted(block: decodeConflict(data, as: Block.self), for: p)
                 }
-            case .answer:
-                let body = (p.payload?.data(using: .utf8)).flatMap { try? JSONDecoder().decode(AnswerBody.self, from: $0) } ?? AnswerBody()
-                do {
-                    try await storeAccepted(item: client.answer(p.id, body: body), for: p)
-                } catch APIError.http(let code, _) where code == 404 || code == 400 {
-                    try drop(p) // question gone or already answered elsewhere; the pull brings the truth
-                }
             }
         }
     }
@@ -78,6 +71,8 @@ public actor SyncEngine {
         try await db.writer.write { db in
             let pendingIDs = Set(try Pending.fetchAll(db).map(\.id))
             for item in changes.items {
+                // Agent questions are retired: drop any the server still sends, and their local copies.
+                if item.kind == .question { try Item.deleteOne(db, key: item.id); continue }
                 // A newer local edit still queued wins; the next push sends it.
                 if pendingIDs.contains(item.id), let local = try Item.fetchOne(db, key: item.id), local.updatedAt > item.updatedAt { continue }
                 try item.save(db)

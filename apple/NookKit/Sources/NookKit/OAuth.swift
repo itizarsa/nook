@@ -62,6 +62,8 @@ public struct OAuthRegistration: Codable, Equatable, Sendable {
     public var clientId: String
     public var redirectURI: String
     public var endpoints: AuthServer
+    /// `OAuthClient.metadataVersion` at registration; nil for clients registered before it existed.
+    public var metadataVersion: Int?
 }
 
 public struct OAuthTokens: Codable, Equatable, Sendable {
@@ -130,8 +132,16 @@ public actor OAuthClient {
     public static let clientAccount = "nook-oauth-client"
     /// The redirect URI the apps register and sign in with; listed in the Access app's allowed URIs.
     public static let redirectURI = "nook://oauth/callback"
-    /// `ASWebAuthenticationSession` finishes when Access redirects to this scheme.
+    /// Access redirects to this scheme: it ends the iPhone's web sheet and reopens the Mac app.
     public static let callbackScheme = "nook"
+    /// RFC 7591 client metadata, shown on the Access consent page. Access keeps these three; it drops `software_*`.
+    static let clientMetadata: [String: String] = [
+        "client_name": "Nook",
+        "client_uri": "https://github.com/itizarsa/nook",
+        "logo_uri": "https://raw.githubusercontent.com/itizarsa/nook/main/apple/Design/AppIcon-256.png",
+    ]
+    /// Bump when `clientMetadata` changes: installs register again on their next sign-in to pick it up.
+    public static let metadataVersion = 2
     /// Refresh this long before the access token runs out.
     static let leeway: TimeInterval = 60
 
@@ -152,11 +162,13 @@ public actor OAuthClient {
 
     public nonisolated var tokens: OAuthTokens? { decode(store.load(Self.tokensAccount)) }
 
-    /// The stored client, if it was registered for this server and the current redirect URI.
-    /// Clients from the old loopback redirect don't match, so the next sign-in registers again.
+    /// The stored client, if it was registered for this server, the current redirect URI and metadata.
+    /// Anything older doesn't match, so the next sign-in registers again.
     public nonisolated var registration: OAuthRegistration? {
         let reg: OAuthRegistration? = decode(store.load(Self.clientAccount))
-        return reg?.server == server.absoluteString && reg?.redirectURI == Self.redirectURI ? reg : nil
+        guard let reg, reg.server == server.absoluteString, reg.redirectURI == Self.redirectURI,
+              reg.metadataVersion == Self.metadataVersion else { return nil }
+        return reg
     }
 
     nonisolated func storeTokens(_ t: OAuthTokens?) { store.save(Self.tokensAccount, t.flatMap(encode)) }
@@ -210,20 +222,20 @@ public actor OAuthClient {
         var r = URLRequest(url: endpoint)
         r.httpMethod = "POST"
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        r.httpBody = try JSONSerialization.data(withJSONObject: [
-            "client_name": "Nook",
+        r.httpBody = try JSONSerialization.data(withJSONObject: (Self.clientMetadata as [String: Any]).merging([
             "redirect_uris": [Self.redirectURI],
             "grant_types": ["authorization_code", "refresh_token"],
             "response_types": ["code"],
             "token_endpoint_auth_method": "none",
-        ])
+        ]) { a, _ in a })
         let (data, response) = try await session.data(for: r)
         struct Registered: Decodable { var client_id: String }
         guard (200..<300).contains((response as? HTTPURLResponse)?.statusCode ?? 0),
               let out = try? JSONDecoder().decode(Registered.self, from: data) else {
             throw OAuthError.registration(String(decoding: data, as: UTF8.self))
         }
-        let reg = OAuthRegistration(server: server.absoluteString, clientId: out.client_id, redirectURI: Self.redirectURI, endpoints: endpoints)
+        let reg = OAuthRegistration(server: server.absoluteString, clientId: out.client_id, redirectURI: Self.redirectURI,
+                                    endpoints: endpoints, metadataVersion: Self.metadataVersion)
         store.save(Self.clientAccount, encode(reg))
         return reg
     }

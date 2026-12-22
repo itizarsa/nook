@@ -32,7 +32,6 @@ struct TodayTab: View {
 
     func color(_ item: Item?) -> Color {
         guard let item else { return Theme.line }
-        if item.kind == .question { return Theme.agentInk }
         return item.quadrant.map(Theme.qBase) ?? Theme.line
     }
 }

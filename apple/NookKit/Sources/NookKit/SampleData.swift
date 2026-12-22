@@ -16,16 +16,6 @@ public enum SampleData {
         var items: [Item] = []
         func add(_ item: Item) -> Item { items.append(item); return item }
 
-        // Needs you
-        let q1 = add(Item(kind: .question, title: "Migrate the ledger categories table before or after the March import?",
-                          meta: question(agent: "claude · devbox", choices: ["Before", "After", "Skip this month"],
-                                         context: "The import script reads the old column names. Migrating first means updating 2 queries in import.ts; migrating after leaves March rows to backfill."),
-                          inboxAt: ms - 4 * min, createdAt: ms - 4 * min))
-        _ = add(Item(kind: .question, title: "Mount the MCP server at /mcp or /agent/mcp on the Worker?",
-                     meta: question(agent: "codex · nook", choices: ["/mcp", "/agent/mcp"],
-                                    context: "Both work with Alchemy routes. /mcp is shorter to paste into agent configs."),
-                     inboxAt: ms - 12 * min, createdAt: ms - 12 * min))
-
         // To do (Inbox) and the rest of the Matrix
         var t = ms - 60 * min
         func task(_ title: String, _ q: Quadrant, _ body: String = "", _ tg: [String] = [], inbox: Bool = false) -> Item {
@@ -60,17 +50,9 @@ public enum SampleData {
         _ = add(Item(kind: .link, title: "SideStore: install guide", meta: ["url": .string("https://docs.sidestore.io"), "siteName": .string("docs.sidestore.io")], createdAt: t - 12 * min))
         _ = add(Item(kind: .text, title: "Ledger migration notes from Claude", meta: ["source": .string("Terminal")], createdAt: t - 13 * min))
 
-        // Answered
-        _ = add(Item(kind: .question, title: "Run the D1 migration on prod now?",
-                     meta: question(agent: "claude · devbox", choices: ["Now", "Not yet"], recommended: 1, answer: .init(choice: 1, at: ms - 90 * min)),
-                     inboxAt: ms - 120 * min, createdAt: ms - 120 * min))
-        _ = add(Item(kind: .question, title: "Use GRDB or raw SQLite in the Swift package?",
-                     meta: question(agent: "codex · nook", choices: ["GRDB", "Raw SQLite"], answer: .init(choice: 0, at: ms - 26 * 60 * min)),
-                     inboxAt: ms - 27 * 60 * min, createdAt: ms - 27 * 60 * min))
-
         // Notes
         let model = add(Item(kind: .note, title: "Nook data model",
-                             body: "Everything is an **Item**: note, task, link, image, video, text or question. Each has a title, a body and a JSON meta field.\n\nMentions live in a **Link** table, so backlinks are a single query. A **Day** is a note for a date whose time blocks point at items, like @[Write the Nook data model doc](nook://item/\(doc.id)).\n\nAgent questions are items too, which is why they sit in the Inbox with everything else.",
+                             body: "Everything is an **Item**: note, task, link, image, video or text. Each has a title, a body and a JSON meta field.\n\nMentions live in a **Link** table, so backlinks are a single query. A **Day** is a note for a date whose time blocks point at items, like @[Write the Nook data model doc](nook://item/\(doc.id)).",
                              createdAt: ms - 30 * min))
         _ = add(Item(kind: .note, title: "Ledger: March import", body: "Column renames to check before the import runs.", createdAt: ms - 24 * 60 * min, updatedAt: ms - 24 * 60 * min))
         _ = add(Item(kind: .note, title: "SideStore setup", body: "Pairing file, refresh every 7 days.", createdAt: ms - 48 * 60 * min, updatedAt: ms - 48 * 60 * min))
@@ -78,11 +60,11 @@ public enum SampleData {
         _ = model
 
         let dayNote = add(Item(kind: .note, title: "Day note",
-                               body: "Ship the @[Nook data model doc](nook://item/\(doc.id)) before lunch, then answer @[claude · devbox](nook://item/\(q1.id)) on the ledger migration.\n\nRead @[Rules of Durable Objects](nook://item/\(durable.id)) before deciding on the MCP wait.",
+                               body: "Ship the @[Nook data model doc](nook://item/\(doc.id)) before lunch, then check the ledger column renames.\n\nRead @[Rules of Durable Objects](nook://item/\(durable.id)) before deciding on the MCP wait.",
                                meta: ["day": .string(today)], createdAt: ms - 3 * 60 * min))
 
         let blocks: [Block] = [
-            Block(date: today, startMin: 510, endMin: 570, itemId: q1.id, title: "Answer agents, review PRs"),
+            Block(date: today, startMin: 510, endMin: 570, title: "Review PRs"),
             Block(date: today, startMin: 585, endMin: 630, title: "Standup"),
             Block(date: today, startMin: 660, endMin: 750, itemId: doc.id, title: "Write the Nook data model doc"),
             Block(date: today, startMin: 780, endMin: 825, title: "Lunch"),
@@ -102,15 +84,9 @@ public enum SampleData {
             for item in allItems { try item.save(db) }
             for b in allBlocks { try b.save(db) }
             try MentionLink(fromId: dayNote.id, toId: doc.id).save(db)
-            try MentionLink(fromId: dayNote.id, toId: q1.id).save(db)
             try MentionLink(fromId: dayNote.id, toId: durable.id).save(db)
             try MentionLink(fromId: model.id, toId: doc.id).save(db)
         }
     }
 
-    static func question(agent: String, choices: [String], recommended: Int = 0, context: String? = nil, answer: QuestionMeta.Answer? = nil) -> JSONObject {
-        var meta = JSONObject()
-        meta.merge(QuestionMeta(agent: agent, choices: choices, recommended: recommended, context: context, answer: answer))
-        return meta
-    }
 }

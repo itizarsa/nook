@@ -3,11 +3,16 @@ import NookKit
 import SwiftUI
 
 extension NookModel {
-    /// Signs in through the system web sheet, sharing the browser's cookies so an existing Google login is reused.
+    /// iPhone: a private web sheet, so no "wants to use … to sign in" prompt and no cookies left behind.
+    /// Mac: the default browser, where the owner is already signed in to Google; Access redirects back to `nook://`.
     func signIn(with session: WebAuthenticationSession) async {
+        #if os(iOS)
         await signIn { url, scheme in
-            try await session.authenticate(using: url, callbackURLScheme: scheme, preferredBrowserSession: .shared)
+            try await session.authenticate(using: url, callbackURLScheme: scheme, preferredBrowserSession: .ephemeral)
         }
+        #else
+        await signIn { url, _ in try await BrowserSignIn.shared.authenticate(url) }
+        #endif
     }
 
     var syncStatusText: String {
@@ -49,6 +54,10 @@ struct AccountSection: View {
                     if model.signingIn {
                         Spacer()
                         ProgressView().controlSize(.small)
+                        #if os(macOS)
+                        Button("Cancel") { BrowserSignIn.shared.cancel() }
+                            .accessibilityIdentifier("auth.cancel")
+                        #endif
                     }
                 }
                 if let error = model.authError {

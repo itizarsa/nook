@@ -3,3 +3,4 @@ out/
 Nook.xcodeproj/
 NookKit/.build/
 NookKit/.swiftpm/
+Mac/Info.plist

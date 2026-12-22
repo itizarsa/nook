@@ -46,27 +46,19 @@ final class NookMacUITests: XCTestCase {
     }
 
     func testInboxShowsSeededGroups() {
-        for (id, count) in [("needs", "2"), ("todo", "5"), ("saved", "4"), ("answered", "2")] {
+        for (id, count) in [("todo", "5"), ("saved", "4")] {
             XCTAssertTrue(app.staticTexts["section.\(id)"].waitForExistence(timeout: 5), id)
             waitFor("count.\(id)", toBe: count)
         }
-        waitFor("pill.needs", toBe: "2 agents")
         waitFor("pill.todo", toBe: "3 tasks")
         XCTAssertTrue(app.descendants(matching: .any)["today-panel"].exists)
-    }
-
-    func testAnsweringMovesQuestionToAnswered() {
-        app.buttons["choice.Before"].firstMatch.click()
-        waitFor("count.needs", toBe: "1")
-        waitFor("count.answered", toBe: "3")
-        XCTAssertTrue(app.descendants(matching: .any)["answered.Migrate the ledger categories table before or after the March import?"].waitForExistence(timeout: 5))
     }
 
     func testTickingDoTaskUpdatesCounts() {
         app.buttons["check.Pay electricity bill"].firstMatch.click()
         waitFor("pill.todo", toBe: "2 tasks")
         waitFor("nav.quadrant.do", toBe: "2")
-        waitFor("nav.inbox", toBe: "10")
+        waitFor("nav.inbox", toBe: "8")
     }
 
     func testCommandKCapturesToInbox() {

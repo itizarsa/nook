@@ -56,9 +56,9 @@ public final class AppDatabase: Sendable {
             }
             // Rows changed locally and not yet accepted by the server.
             try db.create(table: "pending") { t in
-                t.column("entity", .text).notNull() // item | block | answer
+                t.column("entity", .text).notNull() // item | block (v2 dropped `answer`)
                 t.column("id", .text).notNull()
-                t.column("payload", .text) // answer body for `answer`
+                t.column("payload", .text) // unused since v2
                 t.column("queuedAt", .integer).notNull()
                 t.primaryKey(["entity", "id"])
             }
@@ -67,6 +67,12 @@ public final class AppDatabase: Sendable {
                 t.column("value", .text)
             }
         }
+        // Agent questions are retired: drop cached ones and any answers still queued.
+        m.registerMigration("v2-drop-questions") { db in
+            try db.execute(sql: "DELETE FROM pending WHERE entity = 'answer'")
+            try db.execute(sql: "DELETE FROM link WHERE fromId IN (SELECT id FROM item WHERE kind = 'question') OR toId IN (SELECT id FROM item WHERE kind = 'question')")
+            try db.execute(sql: "DELETE FROM item WHERE kind = 'question'")
+        }
         return m
     }
 }
@@ -74,7 +80,7 @@ public final class AppDatabase: Sendable {
 /// A queued local change.
 public struct Pending: Codable, Hashable, Sendable, FetchableRecord, PersistableRecord {
     public static let databaseTableName = "pending"
-    public enum Entity: String, Codable, Sendable { case item, block, answer }
+    public enum Entity: String, Codable, Sendable { case item, block }
     public var entity: Entity
     public var id: String
     public var payload: String?
