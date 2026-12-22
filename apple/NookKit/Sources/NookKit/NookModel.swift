@@ -1,0 +1,242 @@
+import AuthenticationServices
+import Foundation
+import GRDB
+import Observation
+
+/// Everything the UI shows, read in one observation of the local database.
+public struct Snapshot: Equatable, Sendable {
+    public var inbox = Inbox()
+    public var matrix: [Quadrant: [Item]] = [:]
+    public var blocks: [Block] = []
+    public var blockItems: [String: Item] = [:]
+    public var busyDates: Set<String> = []
+    public var dayNote: Item?
+    public var notes: [Item] = []
+    public var library: [Item] = []
+    public init() {}
+
+    public func openCount(_ q: Quadrant) -> Int { matrix[q]?.filter { !$0.isDone }.count ?? 0 }
+    public func libraryCount(_ k: Kind) -> Int { library.filter { $0.kind == k }.count }
+}
+
+/// App state shared by the Mac and iOS apps. Reads come from GRDB; writes go through `Store` and trigger a sync.
+@MainActor @Observable
+public final class NookModel {
+    public let db: AppDatabase
+    public let store: Store
+    public private(set) var snapshot = Snapshot()
+    public private(set) var syncStatus: SyncStatus = .off
+    public var selectedDate: Date { didSet { observe() } }
+    public var calendar: Calendar = {
+        var c = Calendar.current
+        c.firstWeekday = 2 // weeks start on Monday, as in the prototype strip
+        return c
+    }()
+
+    @ObservationIgnored var cancellable: AnyDatabaseCancellable?
+    /// Signed in with Google (an OAuth login is stored).
+    public private(set) var signedIn = false
+    /// The account email from the token claims, when present.
+    public private(set) var account: String?
+    public private(set) var signingIn = false
+    public private(set) var authError: String?
+    /// Sync has credentials: the Google login, or the Advanced service token.
+    public private(set) var connected = false
+
+    @ObservationIgnored let settings: SyncSettings
+    @ObservationIgnored let networking: Bool
+    @ObservationIgnored var oauth: OAuthClient
+    @ObservationIgnored var engine: SyncEngine?
+    @ObservationIgnored var loop: Task<Void, Never>?
+
+    /// `networking: false` keeps sync and sign-in off the network (UI tests).
+    public init(db: AppDatabase, settings: SyncSettings = SyncSettings(), networking: Bool = true, now: Date = Date()) {
+        self.db = db
+        self.store = Store(db)
+        self.settings = settings
+        self.networking = networking
+        self.oauth = OAuthClient(server: settings.serverURL, store: settings.secrets)
+        self.selectedDate = now
+        observe()
+        configureSync()
+    }
+
+    /// The model the apps launch with. `-uitest` gives a fresh seeded in-memory database, no network and
+    /// no Keychain; `-uitestSignedIn` adds a fake Google login.
+    public static func launch(seedIfEmpty: Bool) -> NookModel {
+        let args = ProcessInfo.processInfo.arguments
+        do {
+            if args.contains("-uitest") {
+                let db = try AppDatabase.inMemory()
+                try SampleData.load(into: db)
+                let secrets = MemoryStore()
+                if args.contains("-uitestSignedIn") {
+                    let fake = OAuthTokens(accessToken: "uitest", refreshToken: "uitest", expiresAt: .distantFuture, email: "owner@example.com")
+                    secrets.save(OAuthClient.tokensAccount, String(decoding: try JSONEncoder().encode(fake), as: UTF8.self))
+                }
+                let defaults = UserDefaults(suiteName: "nook.uitest") ?? .standard
+                defaults.removePersistentDomain(forName: "nook.uitest")
+                return NookModel(db: db, settings: SyncSettings(secrets: secrets, defaults: defaults), networking: false)
+            }
+            let db = try AppDatabase.onDisk()
+            if seedIfEmpty, try SampleData.isEmpty(db) { try SampleData.load(into: db) }
+            return NookModel(db: db)
+        } catch {
+            fatalError("Could not open the Nook database: \(error)")
+        }
+    }
+
+    public var weekDates: [Date] {
+        let start = calendar.dateInterval(of: .weekOfYear, for: selectedDate)?.start ?? selectedDate
+        return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+    }
+
+    func observe() {
+        let date = dayString(selectedDate, calendar: calendar)
+        let week = weekDates.map { dayString($0, calendar: calendar) }
+        let observation = ValueObservation.tracking { db -> Snapshot in
+            var s = Snapshot()
+            s.inbox = try Queries.inbox(db)
+            s.matrix = try Queries.matrix(db)
+            s.blocks = try Queries.blocks(db, date: date)
+            s.blockItems = Dictionary(uniqueKeysWithValues: try Queries.items(db, ids: s.blocks.compactMap(\.itemId)).map { ($0.id, $0) })
+            s.busyDates = try Queries.busyDates(db, dates: week)
+            s.dayNote = try Queries.dayNote(db, date: date)
+            s.notes = try Queries.notes(db)
+            s.library = try Queries.library(db)
+            return s
+        }
+        cancellable = observation.start(in: db.writer, scheduling: .immediate, onError: { error in
+            print("Nook observation failed: \(error)")
+        }, onChange: { [weak self] snapshot in
+            MainActor.assumeIsolated { self?.snapshot = snapshot }
+        })
+    }
+
+    // MARK: Writes
+
+    public func answer(_ item: Item, choice: Int? = nil, text: String? = nil) {
+        perform { try $0.answer(item.id, choice: choice, text: text) }
+    }
+
+    public func toggleDone(_ item: Item) { perform { try $0.toggleDone(item.id) } }
+
+    public func setQuadrant(_ id: String, _ q: Quadrant) { perform { try $0.setQuadrant(id, q) } }
+
+    public func capture(_ text: String, asTask: Bool = false) {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        perform { try $0.capture(text, asTask: asTask) }
+    }
+
+    func perform(_ write: (Store) throws -> Void) {
+        do { try write(store) } catch { print("Nook write failed: \(error)") }
+        syncSoon()
+    }
+
+    // MARK: Reads on demand
+
+    public func item(_ id: String) -> Item? { try? store.item(id) }
+
+    public func backlinks(_ id: String) -> [Item] {
+        (try? db.writer.read { try Queries.backlinks($0, to: id) }) ?? []
+    }
+
+    public func search(_ text: String) -> [Item] {
+        (try? db.writer.read { try Queries.search($0, text) }) ?? []
+    }
+
+    // MARK: Sync
+
+    public var serverURL: String {
+        get { settings.serverURL.absoluteString }
+        set {
+            let trimmed = newValue.trimmingCharacters(in: .whitespaces)
+            settings.serverURL = trimmed.isEmpty ? SyncSettings.defaultServer : (URL(string: trimmed) ?? SyncSettings.defaultServer)
+            configureSync()
+        }
+    }
+
+    public var accessClientId: String {
+        get { settings.clientId ?? "" }
+        set { settings.clientId = newValue.trimmingCharacters(in: .whitespaces); configureSync() }
+    }
+
+    public var accessClientSecret: String {
+        get { settings.clientSecret ?? "" }
+        set { settings.clientSecret = newValue.trimmingCharacters(in: .whitespaces); configureSync() }
+    }
+
+    /// Picks credentials (Google login first, then the service token) and restarts the sync loop.
+    public func configureSync() {
+        loop?.cancel()
+        engine = nil
+        if oauth.server != settings.serverURL {
+            oauth = OAuthClient(server: settings.serverURL, store: settings.secrets)
+        }
+        let tokens = oauth.tokens
+        signedIn = tokens != nil
+        account = tokens?.email
+        let credentials: Credentials? = tokens != nil ? .oauth(oauth) : settings.serviceToken
+        connected = credentials != nil
+        guard let credentials, networking else {
+            syncStatus = connected ? .idle : .off
+            return
+        }
+        let engine = SyncEngine(db: db, client: APIClient(baseURL: settings.serverURL, credentials: credentials))
+        self.engine = engine
+        loop = Task { [weak self] in
+            while !Task.isCancelled {
+                let status = await engine.sync()
+                guard !Task.isCancelled else { return }
+                self?.apply(status)
+                try? await Task.sleep(for: .seconds(30))
+            }
+        }
+    }
+
+    func syncSoon() {
+        guard let engine else { return }
+        Task { [weak self] in
+            let status = await engine.sync()
+            self?.apply(status)
+        }
+    }
+
+    func apply(_ status: SyncStatus) {
+        syncStatus = status
+        if status == .signedOut, signedIn { configureSync() }
+    }
+
+    // MARK: Sign-in
+
+    /// Opens the Access login (Google) in a web sheet. `authenticate` is SwiftUI's `webAuthenticationSession`:
+    /// it opens the URL and returns the callback URL on `callbackScheme`.
+    public func signIn(authenticate: @MainActor (_ url: URL, _ callbackScheme: String) async throws -> URL) async {
+        guard networking, !signingIn else { return }
+        signingIn = true
+        authError = nil
+        defer { signingIn = false }
+        do {
+            let pending = try await oauth.prepareSignIn()
+            let callback = try await authenticate(pending.authorizeURL, OAuthClient.callbackScheme)
+            try await oauth.completeSignIn(pending, callback: callback)
+            configureSync()
+        } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+            // Closed the sheet: stay signed out quietly.
+        } catch APIError.offline, is URLError {
+            authError = "Can't reach the server."
+        } catch {
+            authError = "Sign-in failed: \(error)"
+        }
+    }
+
+    /// Forgets the Google login and returns to signed out.
+    public func signOut() {
+        let old = oauth.signOut()
+        configureSync()
+        if networking, let old {
+            let oauth = self.oauth
+            Task { await oauth.revoke(old) }
+        }
+    }
+}

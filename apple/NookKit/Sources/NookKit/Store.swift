@@ -1,0 +1,85 @@
+import Foundation
+import GRDB
+
+/// Local writes. Every write bumps `updatedAt` and queues the row for sync.
+public struct Store: Sendable {
+    public let db: AppDatabase
+    public init(_ db: AppDatabase) { self.db = db }
+
+    @discardableResult
+    public func save(_ item: Item) throws -> Item {
+        var item = item
+        item.updatedAt = max(nowMillis(), item.updatedAt + 1)
+        try db.writer.write { [item] db in
+            try item.save(db)
+            try Pending(entity: .item, id: item.id, payload: nil, queuedAt: item.updatedAt).save(db)
+        }
+        return item
+    }
+
+    @discardableResult
+    public func save(_ block: Block) throws -> Block {
+        var block = block
+        block.updatedAt = max(nowMillis(), block.updatedAt + 1)
+        try db.writer.write { [block] db in
+            try block.save(db)
+            try Pending(entity: .block, id: block.id, payload: nil, queuedAt: block.updatedAt).save(db)
+        }
+        return block
+    }
+
+    public func item(_ id: String) throws -> Item? {
+        try db.writer.read { try Item.fetchOne($0, key: id) }
+    }
+
+    /// Captures text into the Inbox: a link if it looks like a URL, else a note; or a task in Do.
+    @discardableResult
+    public func capture(_ text: String, asTask: Bool = false, quadrant: Quadrant = .do) throws -> Item {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let now = nowMillis()
+        let item: Item
+        if asTask {
+            item = Item(kind: .task, title: text, quadrant: quadrant, inboxAt: now, createdAt: now)
+        } else if let url = URL(string: text), let scheme = url.scheme, ["http", "https"].contains(scheme) {
+            item = Item(kind: .link, title: text, meta: ["url": .string(text), "siteName": .string(url.host() ?? "")], inboxAt: now, createdAt: now)
+        } else {
+            item = Item(kind: .note, title: text, inboxAt: now, createdAt: now)
+        }
+        return try save(item)
+    }
+
+    public func toggleDone(_ id: String) throws {
+        guard var item = try self.item(id) else { return }
+        item.doneAt = item.doneAt == nil ? nowMillis() : nil
+        try save(item)
+    }
+
+    public func setQuadrant(_ id: String, _ quadrant: Quadrant) throws {
+        guard var item = try self.item(id), item.kind == .task, item.quadrant != quadrant else { return }
+        item.quadrant = quadrant
+        try save(item)
+    }
+
+    /// Answers a question locally and queues `POST /v1/questions/:id/answer`.
+    public func answer(_ id: String, choice: Int? = nil, text: String? = nil) throws {
+        guard var item = try self.item(id), var q = item.question else { return }
+        let at = nowMillis()
+        q.answer = .init(choice: choice, text: text, at: at)
+        item.question = q
+        item.updatedAt = max(at, item.updatedAt + 1)
+        let body = try String(decoding: JSONEncoder().encode(AnswerBody(choice: choice, text: text)), as: UTF8.self)
+        try db.writer.write { [item] db in
+            try item.save(db)
+            try Pending(entity: .answer, id: item.id, payload: body, queuedAt: item.updatedAt).save(db)
+        }
+    }
+
+    public func pendingCount() throws -> Int {
+        try db.writer.read { try Pending.fetchCount($0) }
+    }
+}
+
+public struct AnswerBody: Codable, Sendable {
+    public var choice: Int?
+    public var text: String?
+}

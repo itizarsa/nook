@@ -1,0 +1,50 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: '1'
+  HOMEBREW_NO_INSTALL_CLEANUP: '1'
+
+jobs:
+  release:
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: apple
+    steps:
+      - uses: actions/checkout@v7
+
+      - run: brew install xcodegen && xcodegen generate
+
+      # Mac: ad-hoc signed so it launches on Apple silicon. iOS: unsigned, for sideloading.
+      - name: Build
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          common=(-project Nook.xcodeproj -configuration Release -derivedDataPath build
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER")
+          xcodebuild build "${common[@]}" -scheme NookMac -destination generic/platform=macOS \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= | xcbeautify
+          xcodebuild build "${common[@]}" -scheme NookiOS -sdk iphoneos -destination generic/platform=iOS \
+            CODE_SIGNING_ALLOWED=NO | xcbeautify
+          app=build/Build/Products/Release/Nook.app
+          lipo -archs "$app/Contents/MacOS/Nook"
+          codesign -dv "$app"
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/Nook.app out/Payload/
+          (cd out && zip -qry Nook.ipa Payload)
+          ditto -c -k --keepParent "$app" "out/Nook-$VERSION.zip"
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "out/Nook-$VERSION.zip" out/Nook.ipa --title "Nook $VERSION" --generate-notes
