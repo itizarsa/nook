@@ -22,7 +22,7 @@ const Ask = Tool.make("ask", {
 
 const WaitForAnswer = Tool.make("wait_for_answer", {
   description: "Wait up to timeoutSec (default 30, max 50) for the owner's answer. Call again while status is waiting.",
-  parameters: Schema.Struct({ id: Schema.String, timeoutSec: Schema.optionalKey(Schema.Number) }),
+  parameters: Schema.Struct({ id: Schema.String, timeoutSec: Schema.optionalKey(Schema.Finite) }),
   success: Schema.Union([
     Schema.Struct({ status: Schema.Literal("answered"), answer: Schema.Unknown }),
     Schema.Struct({ status: Schema.Literal("waiting") })
