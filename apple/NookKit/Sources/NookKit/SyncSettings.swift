@@ -6,10 +6,10 @@ public protocol TokenStore: Sendable {
     func save(_ token: String?)
 }
 
-/// The bearer token in the Keychain (generic password).
+/// The Access service token's client secret in the Keychain (generic password).
 public struct KeychainTokenStore: TokenStore {
     let service: String
-    let account = "nook-token"
+    let account = "nook-access-client-secret"
 
     public init(service: String = "app.nook.sync") { self.service = service }
 
@@ -35,9 +35,10 @@ public struct KeychainTokenStore: TokenStore {
     }
 }
 
-/// Server URL (UserDefaults) and token (Keychain). Sync is off while either is unset.
+/// Server URL and Access client id (UserDefaults), Access client secret (Keychain). Sync is off while any is unset.
 public struct SyncSettings: Sendable {
     public static let urlKey = "nook.serverURL"
+    public static let clientIdKey = "nook.accessClientId"
     let tokens: any TokenStore
 
     public init(tokens: any TokenStore = KeychainTokenStore()) { self.tokens = tokens }
@@ -47,14 +48,19 @@ public struct SyncSettings: Sendable {
         nonmutating set { UserDefaults.standard.set(newValue?.absoluteString, forKey: Self.urlKey) }
     }
 
-    public var token: String? {
+    public var clientId: String? {
+        get { UserDefaults.standard.string(forKey: Self.clientIdKey) }
+        nonmutating set { UserDefaults.standard.set(newValue, forKey: Self.clientIdKey) }
+    }
+
+    public var clientSecret: String? {
         get { tokens.load() }
         nonmutating set { tokens.save(newValue) }
     }
 
-    /// A client when both are set, else nil (sync off).
+    /// A client when all are set, else nil (sync off).
     public func client(session: URLSession = .shared) -> APIClient? {
-        guard let url = serverURL, let token, !token.isEmpty else { return nil }
-        return APIClient(baseURL: url, token: token, session: session)
+        guard let url = serverURL, let clientId, !clientId.isEmpty, let clientSecret, !clientSecret.isEmpty else { return nil }
+        return APIClient(baseURL: url, clientId: clientId, clientSecret: clientSecret, session: session)
     }
 }

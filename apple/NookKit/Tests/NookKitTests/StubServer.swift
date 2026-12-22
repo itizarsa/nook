@@ -84,8 +84,9 @@ final class StubProtocol: URLProtocol {
             body = data
         }
         let url = request.url!
-        let auth = request.value(forHTTPHeaderField: "Authorization")
-        let (status, data): (Int, Data) = auth == "Bearer test-token"
+        let authorized = request.value(forHTTPHeaderField: "CF-Access-Client-Id") == "test-client.access"
+            && request.value(forHTTPHeaderField: "CF-Access-Client-Secret") == "test-secret"
+        let (status, data): (Int, Data) = authorized
             ? server.handle(.init(method: request.httpMethod ?? "GET", path: url.path(), query: url.query(), body: body))
             : (401, Data(#"{"error":"unauthorized"}"#.utf8))
         let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!

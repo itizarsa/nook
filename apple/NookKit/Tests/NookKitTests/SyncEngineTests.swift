@@ -13,7 +13,7 @@ struct SyncEngineTests {
     init() throws {
         db = try AppDatabase.inMemory()
         store = Store(db)
-        let client = APIClient(baseURL: URL(string: "https://nook.test")!, token: "test-token", session: server.session())
+        let client = APIClient(baseURL: URL(string: "https://nook.test")!, clientId: "test-client.access", clientSecret: "test-secret", session: server.session())
         engine = SyncEngine(db: db, client: client)
     }
 
@@ -116,7 +116,7 @@ struct SyncEngineTests {
     }
 
     @Test func wrongTokenFails() async throws {
-        let client = APIClient(baseURL: URL(string: "https://nook.test")!, token: "nope", session: server.session())
+        let client = APIClient(baseURL: URL(string: "https://nook.test")!, clientId: "test-client.access", clientSecret: "nope", session: server.session())
         let other = SyncEngine(db: db, client: client)
         if case .failed = await other.sync() {} else { Issue.record("expected failure") }
     }

@@ -131,9 +131,14 @@ public final class NookModel {
         set { settings.serverURL = URL(string: newValue.trimmingCharacters(in: .whitespaces)); configureSync() }
     }
 
-    public var token: String {
-        get { settings.token ?? "" }
-        set { settings.token = newValue; configureSync() }
+    public var accessClientId: String {
+        get { settings.clientId ?? "" }
+        set { settings.clientId = newValue.trimmingCharacters(in: .whitespaces); configureSync() }
+    }
+
+    public var accessClientSecret: String {
+        get { settings.clientSecret ?? "" }
+        set { settings.clientSecret = newValue.trimmingCharacters(in: .whitespaces); configureSync() }
     }
 
     public func configureSync() {
@@ -163,7 +168,7 @@ public final class NookModel {
     }
 }
 
-/// No token: sync stays off (UI tests).
+/// No client secret: sync stays off (UI tests).
 struct NoTokens: TokenStore {
     func load() -> String? { nil }
     func save(_ token: String?) {}

@@ -17,12 +17,15 @@ public enum APIError: Error, Equatable {
 /// REST client for docs/api.md.
 public struct APIClient: Sendable {
     public var baseURL: URL
-    public var token: String
+    /// Cloudflare Access service token (`nook-apps`).
+    public var clientId: String
+    public var clientSecret: String
     public var session: URLSession
 
-    public init(baseURL: URL, token: String, session: URLSession = .shared) {
+    public init(baseURL: URL, clientId: String, clientSecret: String, session: URLSession = .shared) {
         self.baseURL = baseURL
-        self.token = token
+        self.clientId = clientId
+        self.clientSecret = clientSecret
         self.session = session
     }
 
@@ -56,7 +59,8 @@ public struct APIClient: Sendable {
 
     func send<T: Decodable>(_ request: URLRequest, as type: T.Type) async throws -> T {
         var request = request
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue(clientId, forHTTPHeaderField: "CF-Access-Client-Id")
+        request.setValue(clientSecret, forHTTPHeaderField: "CF-Access-Client-Secret")
         request.timeoutInterval = 30
         let data: Data, response: URLResponse
         do {
@@ -67,7 +71,7 @@ public struct APIClient: Sendable {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         switch status {
         case 200..<300: return try JSONDecoder().decode(T.self, from: data)
-        case 401: throw APIError.unauthorized
+        case 401, 403: throw APIError.unauthorized
         case 409: throw APIError.conflict(data)
         default: throw APIError.http(status, String(decoding: data, as: UTF8.self))
         }

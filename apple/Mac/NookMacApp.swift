@@ -90,18 +90,21 @@ final class UIState {
 struct SettingsView: View {
     @Environment(NookModel.self) var model
     @State var url = ""
-    @State var token = ""
+    @State var clientId = ""
+    @State var clientSecret = ""
 
     var body: some View {
         Form {
-            TextField("Server URL", text: $url, prompt: Text("https://nook.example.workers.dev"))
-            SecureField("Token", text: $token)
+            TextField("Server URL", text: $url, prompt: Text("https://nook.arshath.me"))
+            TextField("Access client ID", text: $clientId)
+            SecureField("Access client secret", text: $clientSecret)
             HStack {
                 Text(statusText).foregroundStyle(.secondary)
                 Spacer()
                 Button("Save") {
                     model.serverURL = url
-                    model.token = token
+                    model.accessClientId = clientId
+                    model.accessClientSecret = clientSecret
                 }
                 .keyboardShortcut(.defaultAction)
             }
@@ -110,13 +113,14 @@ struct SettingsView: View {
         .frame(width: 440)
         .onAppear {
             url = model.serverURL
-            token = model.token
+            clientId = model.accessClientId
+            clientSecret = model.accessClientSecret
         }
     }
 
     var statusText: String {
         switch model.syncStatus {
-        case .off: "Sync is off until both are set."
+        case .off: "Sync is off until all three are set."
         case .idle: "Synced."
         case .syncing: "Syncing…"
         case .offline: "Offline. Changes are queued."
