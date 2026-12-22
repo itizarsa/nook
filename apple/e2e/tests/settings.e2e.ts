@@ -10,9 +10,9 @@ test('signed out, Settings offers Sign in with Google and the seeded data still 
   await screen.getByTestId('check.Pay electricity bill').tap();
   await expect(screen.getByTestId('pill.todo')).toHaveText('2 to do');
 
-  await screen.getByTestId('settings').tap();
-  await expect(screen.getByTestId('auth.signIn')).toBeVisible();
-  await expect(screen.getByTestId('sync.status')).toHaveText('Sync is off until you sign in.');
+  await screen.getByRole('button', 'Settings').tap();
+  await expect(screen.getByRole('button', 'Sign in with Google')).toBeVisible();
+  await expect(screen.getByTestId('sync.status').first()).toHaveText('Sync is off until you sign in.');
 });
 
 test('signed in, Settings shows the account and Sign out returns to signed out', async ({ device, screen }) => {
@@ -21,10 +21,10 @@ test('signed in, Settings shows the account and Sign out returns to signed out',
     launchArguments: ['-uitest', 'YES', '-uitestSignedIn', 'YES'],
   });
 
-  await screen.getByTestId('settings').tap();
-  await expect(screen.getByTestId('auth.account')).toHaveText('owner@example.com');
+  await screen.getByRole('button', 'Settings').tap();
+  await expect(screen.getByTestId('auth.account').first()).toHaveText('owner@example.com');
 
-  await screen.getByTestId('auth.signOut').tap();
+  await screen.getByRole('button', 'Sign out').tap();
 
-  await expect(screen.getByTestId('auth.signIn')).toBeVisible();
+  await expect(screen.getByRole('button', 'Sign in with Google')).toBeVisible();
 });
