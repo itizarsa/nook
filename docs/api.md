@@ -6,9 +6,24 @@ The Worker (`backend/`) and the Swift clients (`apple/`) both build against this
 
 Single user. The Worker serves at `https://nook.arshath.me` behind a Cloudflare Access application (team domain `arshath.cloudflareaccess.com`); Access admits a request before it reaches the Worker:
 
-- Apple apps send the `nook-apps` Access service token on every request: `CF-Access-Client-Id: <id>` and `CF-Access-Client-Secret: <secret>`.
+- Apple apps sign in with Google through Access managed OAuth (below) and send `Authorization: Bearer <access token>` on every request.
+- Apple apps may instead send the `nook-apps` Access service token: `CF-Access-Client-Id: <id>` and `CF-Access-Client-Secret: <secret>`. The Mac app keeps it as an Advanced setting for headless or debug use; OAuth wins when both are set.
 - People sign in with Google in the browser (only `accounts@arshath.me` is allowed).
-- MCP clients use Access managed OAuth: an unauthenticated request gets `401` with a `WWW-Authenticate` header pointing at the OAuth metadata, and the client runs the browser login itself. Clients without OAuth may send the service token headers instead.
+- MCP clients use Access managed OAuth the same way. Clients without OAuth may send the service token headers instead.
+
+### Managed OAuth (apps and MCP clients)
+
+The client discovers everything at runtime from the server base URL; nothing else is hard-coded.
+
+1. Any unauthenticated `/v1/*` or `/mcp` request gets `401` with `WWW-Authenticate: Bearer realm="OAuth", error="invalid_token", ..., resource_metadata="<url>"`.
+2. `GET <resource_metadata>` (RFC 9728) returns `{ resource, authorization_servers: ["https://arshath.cloudflareaccess.com"], ... }`.
+3. `GET <authorization server>/.well-known/oauth-authorization-server` (RFC 8414) returns `authorization_endpoint`, `token_endpoint`, `registration_endpoint`, `revocation_endpoint`; `code` only, PKCE `S256` only, `token_endpoint_auth_method` `none` allowed, grants `authorization_code` and `refresh_token`.
+4. Dynamic registration (RFC 7591), once per install and server: `POST <registration_endpoint>` with `{ client_name, redirect_uris, grant_types: ["authorization_code","refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" }` returns `{ client_id, ... }`. There is no registration access token, so registered clients can't be read back or deleted by the client.
+5. Authorization code + PKCE: open `<authorization_endpoint>?response_type=code&client_id&redirect_uri&code_challenge&code_challenge_method=S256&state&resource=<server base URL>`. Access runs the Google login, then redirects to `redirect_uri?code&state`.
+6. `POST <token_endpoint>` (form) with `grant_type=authorization_code, code, redirect_uri, client_id, code_verifier` returns `{ access_token, token_type: "Bearer", expires_in, refresh_token }`. Access tokens last about 15 minutes; the login about 14 days.
+7. Refresh with `grant_type=refresh_token, refresh_token, client_id` before expiry, and once on a `401`. If refresh fails with a 4xx the login is over: the client drops its tokens and shows signed out.
+
+Redirect URIs (probed against the live registration endpoint, 2026-12-22): Access rejects custom schemes (`nook://...`, `dev.itizarsa.nook:/...`) and `https` app URLs with `invalid_redirect_uri` ("not allowed by the account configuration"); it accepts loopback `http://127.0.0.1/...` and `http://localhost/...`. The authorization endpoint checks the redirect URI's path but lets the loopback port vary (RFC 8252 §7.3). So the apps register `http://127.0.0.1/callback` and, at each sign-in, listen on an ephemeral loopback port and use `http://127.0.0.1:<port>/callback`. The listener answers with a `302` to `nook://oauth/callback?<same query>`, which ends the `ASWebAuthenticationSession` (callback scheme `nook`; the scheme needs no registration).
 
 Access forwards a signed JWT in `Cf-Access-Jwt-Assertion`. The Worker checks it on every `/v1/*` and `/mcp` request: RS256 signature against the team's keys (`/cdn-cgi/access/certs`), `aud` = the application's AUD tag, `iss` = the team domain, not expired, and the identity is either the owner's email or the `nook-apps` token's client id (`common_name`). Anything else: `401 {"error":"unauthorized"}`.
 
