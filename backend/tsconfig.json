@@ -13,5 +13,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["alchemy.run.ts", "src", "test", "vitest.config.ts"]
+  "include": ["alchemy.run.ts", "dev", "src", "test", "vitest.config.ts"]
 }

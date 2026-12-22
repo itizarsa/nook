@@ -1,7 +1,20 @@
 import { inject } from "vitest"
-import { TOKEN } from "./setup.ts"
+import { devAccess } from "../dev/accessKey.ts"
 
-export const auth = { authorization: `Bearer ${TOKEN}` }
+const b64url = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64url")
+
+/** Signs an Access-style RS256 JWT with the dev key; claims override the valid defaults. */
+export const accessJwt = async (claims: Record<string, unknown> = {}, jwk: JsonWebKey = devAccess.privateJwk) => {
+  const now = Math.floor(Date.now() / 1000)
+  const payload = { iss: devAccess.teamDomain, aud: [devAccess.aud], email: devAccess.ownerEmail, iat: now, exp: now + 3600, ...claims }
+  const enc = (o: unknown) => b64url(new TextEncoder().encode(JSON.stringify(o)))
+  const signed = `${enc({ alg: "RS256", kid: devAccess.privateJwk.kid, typ: "JWT" })}.${enc(payload)}`
+  const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"])
+  return `${signed}.${b64url(new Uint8Array(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(signed))))}`
+}
+
+/** A valid owner JWT, as Access forwards it after a Google login. */
+export const auth = { "cf-access-jwt-assertion": await accessJwt() }
 
 export const api = (path: string, init: RequestInit = {}, base = inject("url")) =>
   fetch(`${base}${path}`, { ...init, headers: { ...auth, ...init.headers } })
@@ -28,7 +41,7 @@ export const newItem = (fields: Record<string, unknown> = {}) => {
 }
 
 /** Minimal sessionless MCP client (protocol 2026-07-28): every POST carries its own version metadata. */
-export const mcpSession = async (base = inject("url")) => {
+export const mcpSession = async (headers: Record<string, string> = auth, base = inject("url")) => {
   let id = 0
   const version = "2026-07-28"
   const post = async (message: Record<string, any>) => {
@@ -43,7 +56,7 @@ export const mcpSession = async (base = inject("url")) => {
     const res = await fetch(`${base}/mcp`, {
       method: "POST",
       headers: {
-        ...auth,
+        ...headers,
         "content-type": "application/json",
         accept: "application/json, text/event-stream",
         "mcp-protocol-version": version,

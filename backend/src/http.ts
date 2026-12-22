@@ -1,36 +1,33 @@
 import type { R2Bucket } from "@cloudflare/workers-types"
 import { Context, Effect, Layer, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { type AccessConfig, verifyAccessJwt } from "./access.ts"
 import { Answer, BadRequest, Block, Item, NotFound } from "./domain.ts"
 import { answer } from "./questions.ts"
 import { Store } from "./Store.ts"
 
 /** Worker bindings the HTTP layer reads directly. */
 export class Bindings extends Context.Service<Bindings, {
-  readonly token: string
+  readonly access: AccessConfig
   readonly media: R2Bucket
 }>()("nook/Bindings") {}
 
 const error = (status: number, code: string, message: string) =>
   HttpServerResponse.jsonUnsafe({ error: code, message }, { status })
 
-const unauthorized = error(401, "unauthorized", "missing or wrong bearer token")
+const unauthorized = error(401, "unauthorized", "missing or invalid Cloudflare Access token")
 
-const tokensMatch = (given: string, expected: string) => {
-  const a = new TextEncoder().encode(given)
-  const b = new TextEncoder().encode(expected)
-  return expected !== "" && a.byteLength === b.byteLength && crypto.subtle.timingSafeEqual(a, b)
-}
-
-/** Bearer auth on every route (`/v1/*` and `/mcp`). */
+/** Cloudflare Access JWT check on every route (`/v1/*` and `/mcp`). */
 export const Auth = HttpRouter.middleware(
   Effect.gen(function*() {
-    const { token } = yield* Bindings
+    const { access } = yield* Bindings
     return (httpEffect) =>
       Effect.gen(function*() {
         const request = yield* HttpServerRequest.HttpServerRequest
-        const header = request.headers["authorization"] ?? ""
-        return tokensMatch(header, `Bearer ${token}`) ? yield* httpEffect : unauthorized
+        const jwt = request.headers["cf-access-jwt-assertion"] ?? ""
+        if (jwt === "") return unauthorized
+        const identity = yield* Effect.tryPromise(() => verifyAccessJwt(jwt, access)).pipe(Effect.orDie)
+        return identity === undefined ? unauthorized : yield* httpEffect
       })
   }),
   { global: true }

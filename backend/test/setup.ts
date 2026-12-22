@@ -2,8 +2,6 @@ import { type ChildProcess, spawn } from "node:child_process"
 import { rmSync } from "node:fs"
 import type { TestProject } from "vitest/node"
 
-export const TOKEN = "test-token"
-
 declare module "vitest" {
   export interface ProvidedContext {
     url: string
@@ -17,7 +15,7 @@ const startWorker = async (name: string, port: number) => {
   const child = spawn("node_modules/.bin/alchemy", ["dev", "--no-input", "--stage", `test_${name}`, "--env-file", "/dev/null"], {
     detached: true,
     stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, ALCHEMY_DIR: dir, NOOK_DEV_PORT: String(port), NOOK_TOKEN: TOKEN }
+    env: { ...process.env, ALCHEMY_DIR: dir, NOOK_DEV_PORT: String(port) }
   })
   let log = ""
   child.stdout!.on("data", (d) => (log += d))

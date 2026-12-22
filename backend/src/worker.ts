@@ -11,7 +11,16 @@ const bindings = env as unknown as Env
 
 const Services = Store.layer.pipe(
   Layer.provideMerge(D1Client.layer({ db: bindings.DB })),
-  Layer.merge(Layer.succeed(Bindings, Bindings.of({ token: bindings.NOOK_TOKEN, media: bindings.MEDIA })))
+  Layer.merge(Layer.succeed(Bindings, Bindings.of({
+    media: bindings.MEDIA,
+    access: {
+      teamDomain: bindings.ACCESS_TEAM_DOMAIN,
+      aud: bindings.ACCESS_AUD,
+      ownerEmail: bindings.OWNER_EMAIL,
+      serviceClientId: bindings.ACCESS_SERVICE_CLIENT_ID,
+      devJwks: bindings.ACCESS_DEV_JWKS
+    }
+  })))
 )
 
 // The MCP server runs as a long-lived fiber shared by requests; Workers need the sync scheduler for that.

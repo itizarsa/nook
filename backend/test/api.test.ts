@@ -1,12 +1,54 @@
 import { describe, expect, inject, test } from "vitest"
-import { api, mcpSession, newItem, putJson } from "./client.ts"
+import { devAccess } from "../dev/accessKey.ts"
+import { accessJwt, api, mcpSession, newItem, putJson } from "./client.ts"
 
 describe("auth", () => {
-  test.each(["/v1/changes", "/v1/search?q=x", "/mcp"])("%s needs the bearer token", async (path) => {
-    for (const headers of [{}, { authorization: "Bearer wrong" }]) {
-      const res = await fetch(`${inject("url")}${path}`, { headers })
-      expect(res.status).toBe(401)
-      expect(await res.json<any>()).toMatchObject({ error: "unauthorized" })
+  const get = (path: string, headers: Record<string, string>) => fetch(`${inject("url")}${path}`, { headers })
+  const mcpList = async (headers: Record<string, string>) => {
+    const { status, body } = await (await mcpSession(headers)).post({ id: 1, method: "tools/list" })
+    return { status, body }
+  }
+  const jwt = (token: string) => ({ "cf-access-jwt-assertion": token })
+
+  test("rejects a missing, forged, wrong-audience, wrong-issuer, expired or foreign-identity JWT", async () => {
+    const now = Math.floor(Date.now() / 1000)
+    const { privateKey } = await crypto.subtle.generateKey(
+      { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+      true,
+      ["sign"]
+    ) as CryptoKeyPair
+    const otherKey = await crypto.subtle.exportKey("jwk", privateKey) as JsonWebKey
+    const bad: Record<string, Record<string, string>> = {
+      none: {},
+      bearer: { authorization: "Bearer test-token" },
+      garbage: jwt("not.a.jwt"),
+      badSignature: jwt(await accessJwt({}, otherKey)),
+      wrongAud: jwt(await accessJwt({ aud: ["someone-else"] })),
+      wrongIss: jwt(await accessJwt({ iss: "https://evil.cloudflareaccess.com" })),
+      expired: jwt(await accessJwt({ exp: now - 10 })),
+      otherUser: jwt(await accessJwt({ email: "someone@example.com" })),
+      otherServiceToken: jwt(await accessJwt({ email: undefined, common_name: "other.access" }))
+    }
+    for (const [name, headers] of Object.entries(bad)) {
+      for (const path of ["/v1/changes", "/v1/search?q=x"]) {
+        const res = await get(path, headers)
+        expect([name, path, res.status]).toEqual([name, path, 401])
+        expect(await res.json<any>()).toMatchObject({ error: "unauthorized" })
+      }
+      expect([name, (await mcpList(headers)).status]).toEqual([name, 401])
+    }
+  })
+
+  test("accepts the owner's JWT and the apps service token's JWT on /v1 and /mcp", async () => {
+    const user = jwt(await accessJwt())
+    const service = jwt(await accessJwt({ email: undefined, sub: "", common_name: devAccess.serviceClientId }))
+    for (const headers of [user, service]) {
+      const res = await get("/v1/changes", headers)
+      expect(res.status).toBe(200)
+      expect(await res.json<any>()).toHaveProperty("cursor")
+      const mcp = await mcpList(headers)
+      expect(mcp.status).toBe(200)
+      expect(mcp.body.result.tools.map((t: any) => t.name)).toContain("list_inbox")
     }
   })
 })

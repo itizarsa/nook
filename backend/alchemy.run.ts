@@ -1,30 +1,85 @@
+import type { D1Database, R2Bucket } from "@cloudflare/workers-types"
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as Alchemy from "alchemy"
 import * as State from "alchemy/State"
-import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import { devAccess } from "./dev/accessKey.ts"
 
 export const Db = Cloudflare.D1.Database("Db", { migrations: "./migrations" })
 export const Media = Cloudflare.R2.Bucket("Media")
 
-export const Api = Cloudflare.Worker("Api", {
-  main: "./src/worker.ts",
-  compatibility: { flags: ["nodejs_compat"], date: "2026-11-20" },
-  dev: { port: Number(process.env.NOOK_DEV_PORT ?? 1337) },
-  env: {
-    DB: Db,
-    MEDIA: Media,
-    NOOK_TOKEN: Config.Redacted("NOOK_TOKEN"),
-  },
-})
+const DOMAIN = "nook.arshath.me"
+const TEAM_DOMAIN = "https://arshath.cloudflareaccess.com"
+const OWNER_EMAIL = "accounts@arshath.me"
+/** Zero Trust Google identity provider. */
+const GOOGLE_IDP = "33f9378a-3dce-44b4-8d5e-85354897c2a8"
+/** Reusable "Allow owner" policy (email accounts@arshath.me), shared with ledger; not managed here. */
+const ALLOW_OWNER_POLICY = "fac63b5a-20e6-4d64-983d-eb7a5dd4f4fb"
 
-export type Env = Cloudflare.InferEnv<typeof Api>
+/** Worker bindings. ACCESS_DEV_JWKS is bound only under `alchemy dev`. */
+export interface Env {
+  readonly DB: D1Database
+  readonly MEDIA: R2Bucket
+  readonly ACCESS_TEAM_DOMAIN: string
+  readonly ACCESS_AUD: string
+  readonly OWNER_EMAIL: string
+  readonly ACCESS_SERVICE_CLIENT_ID: string
+  readonly ACCESS_DEV_JWKS?: string
+}
+
+const worker = (env: Record<string, unknown>, deployed: boolean) =>
+  Cloudflare.Worker("Api", {
+    main: "./src/worker.ts",
+    compatibility: { flags: ["nodejs_compat"], date: "2026-11-20" },
+    dev: { port: Number(process.env.NOOK_DEV_PORT ?? 1337) },
+    ...(deployed ? { domain: DOMAIN, workersDev: false } : {}),
+    env: { DB: Db, MEDIA: Media, ...env }
+  })
 
 export default Alchemy.Stack(
   "nook",
   { providers: Cloudflare.providers(), state: State.localState() },
   Effect.gen(function* () {
-    const api = yield* Api
-    return { url: api.url }
+    if (yield* Alchemy.ALCHEMY_DEV) {
+      const api = yield* worker({
+        ACCESS_TEAM_DOMAIN: devAccess.teamDomain,
+        ACCESS_AUD: devAccess.aud,
+        OWNER_EMAIL: devAccess.ownerEmail,
+        ACCESS_SERVICE_CLIENT_ID: devAccess.serviceClientId,
+        ACCESS_DEV_JWKS: JSON.stringify({ keys: [devAccess.publicJwk] })
+      }, false)
+      return { url: api.url }
+    }
+
+    const appsToken = yield* Cloudflare.Access.ServiceToken("AppsToken", { name: "nook-apps", duration: "8760h" })
+    const appsPolicy = yield* Cloudflare.Access.Policy("AppsPolicy", {
+      name: "Nook apps service token",
+      decision: "non_identity",
+      include: [{ serviceToken: appsToken.serviceTokenId }]
+    })
+    const access = yield* Cloudflare.Access.Application("Access", {
+      type: "self_hosted",
+      name: "Nook",
+      domain: DOMAIN,
+      sessionDuration: "730h",
+      allowedIdps: [GOOGLE_IDP],
+      autoRedirectToIdentity: true,
+      appLauncherVisible: false,
+      httpOnlyCookieAttribute: true,
+      policies: [ALLOW_OWNER_POLICY, appsPolicy],
+      // Managed OAuth: MCP clients get a 401 pointing at Access's OAuth metadata and log in through Google.
+      oauthConfiguration: {
+        enabled: true,
+        grant: { accessTokenLifetime: "15m", sessionDuration: "336h" },
+        dynamicClientRegistration: { enabled: true, allowAnyOnLocalhost: true, allowAnyOnLoopback: true }
+      }
+    })
+    const api = yield* worker({
+      ACCESS_TEAM_DOMAIN: TEAM_DOMAIN,
+      ACCESS_AUD: access.aud,
+      OWNER_EMAIL,
+      ACCESS_SERVICE_CLIENT_ID: appsToken.clientId
+    }, true)
+    return { url: api.url, aud: access.aud, appsClientId: appsToken.clientId }
   }),
 )
