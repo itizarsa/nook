@@ -61,6 +61,8 @@ A Day is the `note` item whose `meta.day` is `"YYYY-MM-DD"`, plus that date's bl
 | GET | `/v1/media/:key` | | the bytes |
 | POST | `/v1/questions/:id/answer` | `{ choice?: number, text?: string }` | the answered question Item |
 
+In `/v1/changes`, `links` holds the full current link set (by `fromId`) of every item in `items`; clients replace that item's links with it. A full pull returns all links.
+
 Errors: `{ "error": "<code>", "message": "..." }` with 400 / 401 / 404 / 409.
 
 ## MCP (`/mcp`, Streamable HTTP, same bearer token)
