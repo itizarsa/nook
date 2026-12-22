@@ -68,6 +68,8 @@ Errors: `{ "error": "<code>", "message": "..." }` with 400 / 401 / 404 / 409.
 
 ## MCP (`/mcp`, Streamable HTTP, same bearer token)
 
+Sessionless protocol `2026-07-28` only. Workers spread requests across isolates, so session-based protocol versions would lose their session between calls.
+
 | Tool | Input | Result |
 |---|---|---|
 | `ask` | `{ question, choices: string[], recommended?: number, context?: string, agent: string }` | `{ id }`. Creates a `question` item in the Inbox |
