@@ -6,6 +6,8 @@ public enum SyncStatus: Equatable, Sendable {
     case idle
     case syncing
     case offline
+    /// The Google login ended (refresh rejected); the app shows signed out.
+    case signedOut
     case failed(String)
 }
 
@@ -30,6 +32,8 @@ public actor SyncEngine {
             status = .idle
         } catch APIError.offline {
             status = .offline
+        } catch OAuthError.signedOut {
+            status = .signedOut
         } catch {
             status = .failed(String(describing: error))
         }

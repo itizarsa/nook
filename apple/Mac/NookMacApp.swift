@@ -95,36 +95,33 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            TextField("Server URL", text: $url, prompt: Text("https://nook.arshath.me"))
-            TextField("Access client ID", text: $clientId)
-            SecureField("Access client secret", text: $clientSecret)
-            HStack {
-                Text(statusText).foregroundStyle(.secondary)
-                Spacer()
-                Button("Save") {
-                    model.serverURL = url
-                    model.accessClientId = clientId
-                    model.accessClientSecret = clientSecret
+            AccountSection()
+            Section {
+                TextField("Server URL", text: $url, prompt: Text(SyncSettings.defaultServer.absoluteString))
+                TextField("Access client ID", text: $clientId)
+                SecureField("Access client secret", text: $clientSecret)
+                HStack {
+                    Spacer()
+                    Button("Save") {
+                        model.serverURL = url
+                        model.accessClientId = clientId
+                        model.accessClientSecret = clientSecret
+                        url = model.serverURL
+                    }
                 }
-                .keyboardShortcut(.defaultAction)
+            } header: {
+                Text("Advanced")
+            } footer: {
+                Text("A service token is for headless or debug use. Signing in with Google takes priority.")
             }
         }
-        .padding(20)
-        .frame(width: 440)
+        .formStyle(.grouped)
+        .frame(width: 460)
+        .fixedSize(horizontal: false, vertical: true)
         .onAppear {
             url = model.serverURL
             clientId = model.accessClientId
             clientSecret = model.accessClientSecret
-        }
-    }
-
-    var statusText: String {
-        switch model.syncStatus {
-        case .off: "Sync is off until all three are set."
-        case .idle: "Synced."
-        case .syncing: "Syncing…"
-        case .offline: "Offline. Changes are queued."
-        case .failed(let m): "Sync failed: \(m)"
         }
     }
 }

@@ -1,3 +1,4 @@
+import AuthenticationServices
 import Foundation
 import GRDB
 import Observation
@@ -33,27 +34,49 @@ public final class NookModel {
     }()
 
     @ObservationIgnored var cancellable: AnyDatabaseCancellable?
+    /// Signed in with Google (an OAuth login is stored).
+    public private(set) var signedIn = false
+    /// The account email from the token claims, when present.
+    public private(set) var account: String?
+    public private(set) var signingIn = false
+    public private(set) var authError: String?
+    /// Sync has credentials: the Google login, or the Advanced service token.
+    public private(set) var connected = false
+
     @ObservationIgnored let settings: SyncSettings
+    @ObservationIgnored let networking: Bool
+    @ObservationIgnored var oauth: OAuthClient
     @ObservationIgnored var engine: SyncEngine?
     @ObservationIgnored var loop: Task<Void, Never>?
 
-    public init(db: AppDatabase, settings: SyncSettings = SyncSettings(), now: Date = Date()) {
+    /// `networking: false` keeps sync and sign-in off the network (UI tests).
+    public init(db: AppDatabase, settings: SyncSettings = SyncSettings(), networking: Bool = true, now: Date = Date()) {
         self.db = db
         self.store = Store(db)
         self.settings = settings
+        self.networking = networking
+        self.oauth = OAuthClient(server: settings.serverURL, store: settings.secrets)
         self.selectedDate = now
         observe()
         configureSync()
     }
 
-    /// The model the apps launch with. `-uitest` gives a fresh seeded in-memory database.
+    /// The model the apps launch with. `-uitest` gives a fresh seeded in-memory database, no network and
+    /// no Keychain; `-uitestSignedIn` adds a fake Google login.
     public static func launch(seedIfEmpty: Bool) -> NookModel {
         let args = ProcessInfo.processInfo.arguments
         do {
             if args.contains("-uitest") {
                 let db = try AppDatabase.inMemory()
                 try SampleData.load(into: db)
-                return NookModel(db: db, settings: SyncSettings(tokens: NoTokens()))
+                let secrets = MemoryStore()
+                if args.contains("-uitestSignedIn") {
+                    let fake = OAuthTokens(accessToken: "uitest", refreshToken: "uitest", expiresAt: .distantFuture, email: "owner@example.com")
+                    secrets.save(OAuthClient.tokensAccount, String(decoding: try JSONEncoder().encode(fake), as: UTF8.self))
+                }
+                let defaults = UserDefaults(suiteName: "nook.uitest") ?? .standard
+                defaults.removePersistentDomain(forName: "nook.uitest")
+                return NookModel(db: db, settings: SyncSettings(secrets: secrets, defaults: defaults), networking: false)
             }
             let db = try AppDatabase.onDisk()
             if seedIfEmpty, try SampleData.isEmpty(db) { try SampleData.load(into: db) }
@@ -124,11 +147,13 @@ public final class NookModel {
 
     // MARK: Sync
 
-    public var syncConfigured: Bool { engine != nil }
-
     public var serverURL: String {
-        get { settings.serverURL?.absoluteString ?? "" }
-        set { settings.serverURL = URL(string: newValue.trimmingCharacters(in: .whitespaces)); configureSync() }
+        get { settings.serverURL.absoluteString }
+        set {
+            let trimmed = newValue.trimmingCharacters(in: .whitespaces)
+            settings.serverURL = trimmed.isEmpty ? SyncSettings.defaultServer : (URL(string: trimmed) ?? SyncSettings.defaultServer)
+            configureSync()
+        }
     }
 
     public var accessClientId: String {
@@ -141,19 +166,29 @@ public final class NookModel {
         set { settings.clientSecret = newValue.trimmingCharacters(in: .whitespaces); configureSync() }
     }
 
+    /// Picks credentials (Google login first, then the service token) and restarts the sync loop.
     public func configureSync() {
         loop?.cancel()
-        guard let client = settings.client() else {
-            engine = nil
-            syncStatus = .off
+        engine = nil
+        if oauth.server != settings.serverURL {
+            oauth = OAuthClient(server: settings.serverURL, store: settings.secrets)
+        }
+        let tokens = oauth.tokens
+        signedIn = tokens != nil
+        account = tokens?.email
+        let credentials: Credentials? = tokens != nil ? .oauth(oauth) : settings.serviceToken
+        connected = credentials != nil
+        guard let credentials, networking else {
+            syncStatus = connected ? .idle : .off
             return
         }
-        let engine = SyncEngine(db: db, client: client)
+        let engine = SyncEngine(db: db, client: APIClient(baseURL: settings.serverURL, credentials: credentials))
         self.engine = engine
         loop = Task { [weak self] in
             while !Task.isCancelled {
                 let status = await engine.sync()
-                self?.syncStatus = status
+                guard !Task.isCancelled else { return }
+                self?.apply(status)
                 try? await Task.sleep(for: .seconds(30))
             }
         }
@@ -163,13 +198,48 @@ public final class NookModel {
         guard let engine else { return }
         Task { [weak self] in
             let status = await engine.sync()
-            self?.syncStatus = status
+            self?.apply(status)
         }
     }
-}
 
-/// No client secret: sync stays off (UI tests).
-struct NoTokens: TokenStore {
-    func load() -> String? { nil }
-    func save(_ token: String?) {}
+    func apply(_ status: SyncStatus) {
+        syncStatus = status
+        if status == .signedOut, signedIn { configureSync() }
+    }
+
+    // MARK: Sign-in
+
+    /// Opens the Access login (Google) in a web sheet. `authenticate` is SwiftUI's `webAuthenticationSession`:
+    /// it opens the URL and returns the callback URL on `callbackScheme`.
+    public func signIn(authenticate: @MainActor (_ url: URL, _ callbackScheme: String) async throws -> URL) async {
+        guard networking, !signingIn else { return }
+        signingIn = true
+        authError = nil
+        defer { signingIn = false }
+        do {
+            let loopback = try LoopbackRedirect()
+            defer { loopback.stop() }
+            let port = try await loopback.start()
+            let pending = try await oauth.prepareSignIn(port: port)
+            let callback = try await authenticate(pending.authorizeURL, LoopbackRedirect.callbackScheme)
+            try await oauth.completeSignIn(pending, callback: callback)
+            configureSync()
+        } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+            // Closed the sheet: stay signed out quietly.
+        } catch APIError.offline, is URLError {
+            authError = "Can't reach the server."
+        } catch {
+            authError = "Sign-in failed: \(error)"
+        }
+    }
+
+    /// Forgets the Google login and returns to signed out.
+    public func signOut() {
+        let old = oauth.signOut()
+        configureSync()
+        if networking, let old {
+            let oauth = self.oauth
+            Task { await oauth.revoke(old) }
+        }
+    }
 }

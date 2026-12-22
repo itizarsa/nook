@@ -1,3 +1,4 @@
+import AuthenticationServices
 import NookKit
 import SwiftUI
 
@@ -62,6 +63,7 @@ struct Panel<Content: View>: View {
 struct TitleBar: View {
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
+    @Environment(\.webAuthenticationSession) var webAuthenticationSession
     @State var hover = false
 
     var body: some View {
@@ -90,7 +92,24 @@ struct TitleBar: View {
 
             HStack {
                 Spacer()
-                if model.syncConfigured {
+                if !model.connected {
+                    Button {
+                        Task { await model.signIn(with: webAuthenticationSession) }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Circle().fill(Theme.chromeFaint).frame(width: 7, height: 7)
+                            Text(model.signingIn ? "Signing in…" : "Sign in to sync").font(.system(size: 12, weight: .medium))
+                        }
+                        .foregroundStyle(Theme.chromeDim)
+                        .padding(.horizontal, 10).frame(height: 24)
+                        .overlay(Capsule().stroke(Theme.railLine))
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(model.signingIn)
+                    .help("Sign in with Google to sync and turn on MCP")
+                    .accessibilityIdentifier("auth.prompt")
+                } else {
                     HStack(spacing: 6) {
                         Circle().fill(model.syncStatus == .offline ? Theme.chromeFaint : Theme.live).frame(width: 7, height: 7)
                         Text("MCP on").font(.system(size: 12, weight: .medium))

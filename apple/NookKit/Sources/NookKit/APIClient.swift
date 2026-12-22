@@ -14,19 +14,28 @@ public enum APIError: Error, Equatable {
     case offline
 }
 
+/// How requests get past Cloudflare Access.
+public enum Credentials: Sendable {
+    /// The `nook-apps` service token (Advanced).
+    case serviceToken(id: String, secret: String)
+    /// The Google login, as an OAuth bearer token.
+    case oauth(OAuthClient)
+}
+
 /// REST client for docs/api.md.
 public struct APIClient: Sendable {
     public var baseURL: URL
-    /// Cloudflare Access service token (`nook-apps`).
-    public var clientId: String
-    public var clientSecret: String
+    public var credentials: Credentials
     public var session: URLSession
 
-    public init(baseURL: URL, clientId: String, clientSecret: String, session: URLSession = .shared) {
+    public init(baseURL: URL, credentials: Credentials, session: URLSession = .shared) {
         self.baseURL = baseURL
-        self.clientId = clientId
-        self.clientSecret = clientSecret
+        self.credentials = credentials
         self.session = session
+    }
+
+    public init(baseURL: URL, clientId: String, clientSecret: String, session: URLSession = .shared) {
+        self.init(baseURL: baseURL, credentials: .serviceToken(id: clientId, secret: clientSecret), session: session)
     }
 
     public func changes(since cursor: String?) async throws -> Changes {
@@ -58,22 +67,36 @@ public struct APIClient: Sendable {
     }
 
     func send<T: Decodable>(_ request: URLRequest, as type: T.Type) async throws -> T {
-        var request = request
-        request.setValue(clientId, forHTTPHeaderField: "CF-Access-Client-Id")
-        request.setValue(clientSecret, forHTTPHeaderField: "CF-Access-Client-Secret")
-        request.timeoutInterval = 30
-        let data: Data, response: URLResponse
-        do {
-            (data, response) = try await session.data(for: request)
-        } catch is URLError {
-            throw APIError.offline
+        var (data, status) = try await perform(request)
+        if status == 401, case .oauth(let oauth) = credentials {
+            // The access token may have been revoked or expired early: refresh once and retry.
+            try await oauth.refresh()
+            (data, status) = try await perform(request)
         }
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         switch status {
         case 200..<300: return try JSONDecoder().decode(T.self, from: data)
         case 401, 403: throw APIError.unauthorized
         case 409: throw APIError.conflict(data)
         default: throw APIError.http(status, String(decoding: data, as: UTF8.self))
+        }
+    }
+
+    func perform(_ request: URLRequest) async throws -> (Data, Int) {
+        var request = request
+        switch credentials {
+        case .serviceToken(let id, let secret):
+            request.setValue(id, forHTTPHeaderField: "CF-Access-Client-Id")
+            request.setValue(secret, forHTTPHeaderField: "CF-Access-Client-Secret")
+        case .oauth(let oauth):
+            let token = try await oauth.accessToken()
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        request.timeoutInterval = 30
+        do {
+            let (data, response) = try await session.data(for: request)
+            return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+        } catch is URLError {
+            throw APIError.offline
         }
     }
 }

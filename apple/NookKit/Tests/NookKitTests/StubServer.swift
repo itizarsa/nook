@@ -76,13 +76,7 @@ final class StubProtocol: URLProtocol {
             client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
             return
         }
-        var body = request.httpBody
-        if body == nil, let stream = request.httpBodyStream {
-            stream.open(); defer { stream.close() }
-            var data = Data(); var buf = [UInt8](repeating: 0, count: 4096)
-            while stream.hasBytesAvailable { let n = stream.read(&buf, maxLength: buf.count); if n <= 0 { break }; data.append(buf, count: n) }
-            body = data
-        }
+        let body = requestBody(request)
         let url = request.url!
         let authorized = request.value(forHTTPHeaderField: "CF-Access-Client-Id") == "test-client.access"
             && request.value(forHTTPHeaderField: "CF-Access-Client-Secret") == "test-secret"
@@ -96,4 +90,14 @@ final class StubProtocol: URLProtocol {
     }
 
     override func stopLoading() {}
+}
+
+/// URLProtocol sees uploads as a stream, not `httpBody`.
+func requestBody(_ request: URLRequest) -> Data? {
+    if let body = request.httpBody { return body }
+    guard let stream = request.httpBodyStream else { return nil }
+    stream.open(); defer { stream.close() }
+    var data = Data(); var buf = [UInt8](repeating: 0, count: 4096)
+    while stream.hasBytesAvailable { let n = stream.read(&buf, maxLength: buf.count); if n <= 0 { break }; data.append(buf, count: n) }
+    return data
 }

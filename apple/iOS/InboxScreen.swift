@@ -4,6 +4,7 @@ import SwiftUI
 struct InboxScreen: View {
     @Environment(NookModel.self) var model
     @Binding var toast: String?
+    @State var settingsOpen = false
 
     var body: some View {
         let inbox = model.snapshot.inbox
@@ -42,6 +43,14 @@ struct InboxScreen: View {
             }
             .background(Theme.iosGround)
             .navigationTitle("Inbox")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { settingsOpen = true } label: { Image(systemName: "gearshape") }
+                        .accessibilityLabel("Settings")
+                        .accessibilityIdentifier("settings")
+                }
+            }
+            .sheet(isPresented: $settingsOpen) { SettingsScreen().environment(model) }
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 10) {
                     if let q = inbox.needsYou.first {

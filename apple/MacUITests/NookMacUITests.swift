@@ -9,8 +9,13 @@ final class NookMacUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
-        // Pairs only: a stray argument is taken as a file to open, and then no window opens.
-        app.launchArguments = ["-uitest", "YES", "-ApplePersistenceIgnoreState", "YES"]
+        launch()
+    }
+
+    /// `extra` must be pairs too: a stray argument is taken as a file to open, and then no window opens.
+    func launch(_ extra: [String] = []) {
+        if app.state != .notRunning { app.terminate() }
+        app.launchArguments = ["-uitest", "YES", "-ApplePersistenceIgnoreState", "YES"] + extra
         app.launch()
         let inbox = app.descendants(matching: .any)["inbox"]
         if !inbox.waitForExistence(timeout: 20) {
@@ -81,5 +86,30 @@ final class NookMacUITests: XCTestCase {
         field.typeKey(.return, modifierFlags: .command)
         waitFor("pill.todo", toBe: "4 tasks")
         XCTAssertTrue(app.descendants(matching: .any)["task.Call the plumber"].waitForExistence(timeout: 5))
+    }
+
+    func openSettings() {
+        app.typeKey(",", modifierFlags: .command)
+    }
+
+    func testSignedOutOffersGoogleSignIn() {
+        require(app.buttons["auth.prompt"])
+        XCTAssertFalse(app.descendants(matching: .any)["mcp-status"].exists)
+        openSettings()
+        require(app.buttons["auth.signIn"])
+        XCTAssertFalse(app.buttons["auth.signOut"].exists)
+    }
+
+    func testSignedInShowsAccountAndSignsOut() {
+        launch(["-uitestSignedIn", "YES"])
+        require(app.descendants(matching: .any)["mcp-status"])
+        XCTAssertFalse(app.buttons["auth.prompt"].exists)
+        waitFor("count.todo", toBe: "5")
+        openSettings()
+        waitFor("auth.account", toBe: "owner@example.com")
+        app.buttons["auth.signOut"].firstMatch.click()
+        require(app.buttons["auth.signIn"])
+        XCTAssertFalse(app.descendants(matching: .any)["auth.account"].exists)
+        require(app.buttons["auth.prompt"])
     }
 }
