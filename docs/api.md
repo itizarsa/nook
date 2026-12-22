@@ -4,7 +4,13 @@ The Worker (`backend/`) and the Swift clients (`apple/`) both build against this
 
 ## Auth
 
-Single user. Every request carries `Authorization: Bearer <NOOK_TOKEN>` (Worker secret). Missing or wrong token: `401 {"error":"unauthorized"}`.
+Single user. The Worker serves at `https://nook.arshath.me` behind a Cloudflare Access application (team domain `arshath.cloudflareaccess.com`); Access admits a request before it reaches the Worker:
+
+- Apple apps send the `nook-apps` Access service token on every request: `CF-Access-Client-Id: <id>` and `CF-Access-Client-Secret: <secret>`.
+- People sign in with Google in the browser (only `accounts@arshath.me` is allowed).
+- MCP clients use Access managed OAuth: an unauthenticated request gets `401` with a `WWW-Authenticate` header pointing at the OAuth metadata, and the client runs the browser login itself. Clients without OAuth may send the service token headers instead.
+
+Access forwards a signed JWT in `Cf-Access-Jwt-Assertion`. The Worker checks it on every `/v1/*` and `/mcp` request: RS256 signature against the team's keys (`/cdn-cgi/access/certs`), `aud` = the application's AUD tag, `iss` = the team domain, not expired, and the identity is either the owner's email or the `nook-apps` token's client id (`common_name`). Anything else: `401 {"error":"unauthorized"}`.
 
 ## Data
 
@@ -66,7 +72,7 @@ In `/v1/changes`, `links` holds the full current link set (by `fromId`) of every
 
 Errors: `{ "error": "<code>", "message": "..." }` with 400 / 401 / 404 / 409.
 
-## MCP (`/mcp`, Streamable HTTP, same bearer token)
+## MCP (`/mcp`, Streamable HTTP, same Access auth)
 
 Sessionless protocol `2026-07-28` only. Workers spread requests across isolates, so session-based protocol versions would lose their session between calls.
 
