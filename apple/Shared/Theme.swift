@@ -1,56 +1,56 @@
 import NookKit
 import SwiftUI
 
-/// DESIGN.md tokens.
+/// Alcove tokens (DESIGN.md). Every colour has a light and a dark value and follows the appearance.
 enum Theme {
-    static let ground = Color(hex: 0x121214)
-    static let rail2 = Color(hex: 0x222226)
-    static let railLine = Color(hex: 0x2B2B30)
-    static let chromeText = Color(hex: 0xECECEF)
-    static let chromeDim = Color(hex: 0xA3A3AD)
-    static let chromeFaint = Color(hex: 0x9A9AA5)
-    static let chromeActive = Color(hex: 0x2A2A30)
-    static let panel = Color.white
-    static let panel2 = Color(hex: 0xF6F6F8)
-    static let panel3 = Color(hex: 0xEEEEF1)
-    static let line = Color(hex: 0xE6E6EA)
-    static let ink = Color(hex: 0x18181B)
-    static let ink2 = Color(hex: 0x52525B)
-    static let ink3 = Color(hex: 0x71717A)
-    static let selectTint = Color(hex: 0xEEF1FB)
-    static let ok = Color(hex: 0x2F9E6A)
-    static let live = Color(hex: 0x3CCF8E)
-    static let iosGround = Color(hex: 0xF2F2F7)
-    static let iosSecondary = Color(hex: 0x6C6C72)
-    static let doBase = Color(hex: 0xE5484D)
-    static let planBase = Color(hex: 0x3E63DD)
+    // Paper
+    static let canvas = Color(light: 0xF5F7FA, dark: 0x14181F)
+    static let surface = Color(light: 0xFFFFFF, dark: 0x1C222C)
+    static let sidebar = Color(light: 0xE9EEF5, dark: 0x11151C)
+    static let inspector = Color(light: 0xF8FAFC, dark: 0x171C25)
+    static let subtle = Color(light: 0xEDF1F7, dark: 0x242B37)
+    static let line = Color(light: 0xDDE3EC, dark: 0xFFFFFF, darkAlpha: 0.085)
+    static let strongLine = Color(light: 0xCBD4E1, dark: 0xFFFFFF, darkAlpha: 0.14)
+    // Ink
+    static let ink = Color(light: 0x141923, dark: 0xF1F4F8)
+    static let ink2 = Color(light: 0x4B5566, dark: 0xA6B0C0)
+    static let ink3 = Color(light: 0x798599, dark: 0x8A95A8)
+    // Accent
+    static let cobalt = Color(light: 0x1B56D6, dark: 0x5E94FF)
+    static let cobaltTint = Color(light: 0x1B56D6, dark: 0x5E94FF, lightAlpha: 0.10, darkAlpha: 0.16)
+    static let live = Color(light: 0x1D9666, dark: 0x35C98E)
+    /// A selected sidebar row: a lifted white pill in light, a soft glass plate in dark.
+    static let selection = Color(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 0.85, darkAlpha: 0.09)
 
-    static func qBase(_ q: Quadrant) -> Color {
+    static func q(_ q: Quadrant) -> Color {
         switch q {
-        case .do: Color(hex: 0xE5484D)
-        case .plan: Color(hex: 0x3E63DD)
-        case .delegate: Color(hex: 0xB97C08)
-        case .drop: Color(hex: 0x7C7E8A)
+        case .do: Color(light: 0xD63C2F, dark: 0xFF6659)
+        case .plan: cobalt
+        case .delegate: Color(light: 0xB57912, dark: 0xE5AA3E)
+        case .drop: Color(light: 0x7C8799, dark: 0x8A95A8)
         }
     }
 
-    static func qInk(_ q: Quadrant) -> Color {
-        switch q {
-        case .do: Color(hex: 0xC4282D)
-        case .plan: Color(hex: 0x2F4FC0)
-        case .delegate: Color(hex: 0x8A5D00)
-        case .drop: Color(hex: 0x5E606B)
+    static func qTint(_ quadrant: Quadrant) -> Color {
+        switch quadrant {
+        case .do: Color(light: 0xD63C2F, dark: 0xFF6659, lightAlpha: 0.09, darkAlpha: 0.17)
+        case .plan: Color(light: 0x1B56D6, dark: 0x5E94FF, lightAlpha: 0.09, darkAlpha: 0.17)
+        case .delegate: Color(light: 0xB57912, dark: 0xE5AA3E, lightAlpha: 0.09, darkAlpha: 0.17)
+        case .drop: Color(light: 0x7C8799, dark: 0x8A95A8, lightAlpha: 0.09, darkAlpha: 0.17)
         }
     }
 
-    static func qTint(_ q: Quadrant) -> Color {
+    /// The quadrant's job in a few words, as the Matrix headers say it.
+    static func job(_ q: Quadrant) -> String {
         switch q {
-        case .do: Color(hex: 0xFDECEC)
-        case .plan: Color(hex: 0xECF0FD)
-        case .delegate: Color(hex: 0xFDF3DF)
-        case .drop: Color(hex: 0xF0F0F3)
+        case .do: "Urgent & important"
+        case .plan: "Important, schedule"
+        case .delegate: "Urgent, hand off"
+        case .drop: "Neither, let go"
         }
     }
+
+    static func shortName(_ q: Quadrant) -> String { q == .delegate ? "Del" : q.name }
 
     static func symbol(_ kind: Kind) -> String {
         switch kind {
@@ -59,36 +59,117 @@ enum Theme {
         case .link: "link"
         case .image: "photo"
         case .video: "play.rectangle"
-        case .text: "text.alignleft"
+        case .text: "text.quote"
         case .question: "sparkles"
         }
     }
+}
+
+/// SF Mono, for timestamps, counts and keycaps only.
+extension Font {
+    static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight, design: .monospaced) }
 }
 
 extension Color {
     init(hex: UInt32) {
         self.init(.sRGB, red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }
+
+    /// A colour that follows the view's light or dark appearance.
+    init(light: UInt32, dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) {
+        func rgb(_ hex: UInt32) -> (CGFloat, CGFloat, CGFloat) {
+            (CGFloat((hex >> 16) & 0xFF) / 255, CGFloat((hex >> 8) & 0xFF) / 255, CGFloat(hex & 0xFF) / 255)
+        }
+        let (l, d) = (rgb(light), rgb(dark))
+        #if os(iOS)
+        self.init(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: d.0, green: d.1, blue: d.2, alpha: darkAlpha)
+                : UIColor(red: l.0, green: l.1, blue: l.2, alpha: lightAlpha)
+        })
+        #else
+        self.init(nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                ? NSColor(srgbRed: d.0, green: d.1, blue: d.2, alpha: darkAlpha)
+                : NSColor(srgbRed: l.0, green: l.1, blue: l.2, alpha: lightAlpha)
+        })
+        #endif
+    }
 }
 
-/// Quadrant-coloured ring checkbox (DESIGN.md "The Ring Rule").
-struct RingCheck: View {
+/// Springs, never fixed-duration eases, so any motion can be grabbed and redirected mid-flight.
+/// Callers pass `reduceMotion` and get a plain cross-fade instead of travel.
+enum Motion {
+    /// Default UI change: critically damped, no overshoot.
+    static let snappy = Animation.spring(response: 0.3, dampingFraction: 1)
+    /// Something moved to a new place.
+    static let move = Animation.spring(response: 0.4, dampingFraction: 1)
+    /// Landing after a flick or drag that carried momentum.
+    static let land = Animation.spring(response: 0.38, dampingFraction: 0.8)
+    /// Reduce Motion: a short fade, no travel.
+    static let fade = Animation.easeInOut(duration: 0.15)
+
+    static func pick(_ animation: Animation, reduce: Bool) -> Animation { reduce ? fade : animation }
+
+    /// Where a flick comes to rest: Apple's deceleration projection (rate 0.998).
+    static func project(_ velocity: CGFloat, rate: CGFloat = 0.998) -> CGFloat {
+        velocity / 1000 * rate / (1 - rate)
+    }
+}
+
+/// The quadrant glyph (DESIGN.md "Glyphs, not rings"): diamond-dot Do, half-ring Plan, arrow-outward
+/// Delegate, dashed Drop. Filled with a check once done.
+struct QuadrantGlyph: View {
+    let quadrant: Quadrant
+    var done = false
+    var size: CGFloat = 17
+
+    var body: some View {
+        let c = Theme.q(quadrant)
+        ZStack {
+            if done {
+                Circle().fill(c.opacity(0.85))
+                Image(systemName: "checkmark").font(.system(size: size * 0.52, weight: .bold)).foregroundStyle(.white)
+                    .transition(.scale.combined(with: .opacity))
+            } else {
+                switch quadrant {
+                case .do:
+                    Circle().strokeBorder(c, lineWidth: 1.75)
+                    RoundedRectangle(cornerRadius: 1.5).fill(c)
+                        .frame(width: size * 0.34, height: size * 0.34).rotationEffect(.degrees(45))
+                case .plan:
+                    Circle().strokeBorder(c, lineWidth: 1.75)
+                    Circle().trim(from: 0, to: 0.5).fill(c.opacity(0.28)).padding(3)
+                case .delegate:
+                    Circle().strokeBorder(c, lineWidth: 1.75)
+                    Image(systemName: "arrow.up.right").font(.system(size: size * 0.44, weight: .bold)).foregroundStyle(c)
+                case .drop:
+                    Circle().strokeBorder(c, style: StrokeStyle(lineWidth: 1.5, dash: [2.5, 2.2]))
+                }
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A task's glyph as its done toggle. Keeps the `check.<title>` identifier the tests drive.
+struct TaskCheck: View {
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
     let item: Item
-    var size: CGFloat = 20
+    var size: CGFloat = 17
     let toggle: () -> Void
 
     var body: some View {
-        let color = Theme.qBase(item.quadrant ?? .drop)
-        Button(action: toggle) {
-            ZStack {
-                Circle().strokeBorder(color, lineWidth: 2)
-                if item.isDone {
-                    Circle().fill(color)
-                    Image(systemName: "checkmark").font(.system(size: size * 0.5, weight: .bold)).foregroundStyle(.white)
-                }
-            }
-            .frame(width: size, height: size)
-            .contentShape(Circle())
+        Button {
+            withAnimation(Motion.pick(Motion.snappy, reduce: reduceMotion)) { toggle() }
+        } label: {
+            QuadrantGlyph(quadrant: item.quadrant ?? .drop, done: item.isDone, size: size)
+                #if os(iOS)
+                .padding(11).contentShape(Rectangle()).padding(-11)
+                #else
+                .contentShape(Circle())
+                #endif
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Done: \(item.title)")
@@ -98,22 +179,286 @@ struct RingCheck: View {
     }
 }
 
-/// A tag chip: neutral or quadrant tinted.
+/// `#tag` on a subtle plate.
 struct TagChip: View {
     let text: String
-    var quadrant: Quadrant?
-
     var body: some View {
         Text(text)
-            .font(.system(size: 11.5, weight: .semibold))
-            .foregroundStyle(quadrant.map(Theme.qInk) ?? Theme.ink2)
-            .padding(.horizontal, 7)
-            .frame(height: 20)
-            .background(quadrant.map(Theme.qTint) ?? Theme.panel3, in: RoundedRectangle(cornerRadius: 6))
+            .font(.system(size: 11.5, weight: .medium))
+            .foregroundStyle(Theme.ink3)
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .background(Theme.subtle, in: RoundedRectangle(cornerRadius: 5))
     }
 }
 
-/// Wraps children onto new lines, for sentences with inline pills and choice rows.
+/// A time on a quadrant tint, SF Mono.
+struct TimeChip: View {
+    let text: String
+    let quadrant: Quadrant
+    var body: some View {
+        Text(text)
+            .font(.mono(11.5, .medium))
+            .foregroundStyle(Theme.q(quadrant))
+            .padding(.horizontal, 7).padding(.vertical, 3)
+            .background(Theme.qTint(quadrant), in: RoundedRectangle(cornerRadius: 5))
+    }
+}
+
+/// A keycap: `⌘K`, `↵`.
+struct Keycap: View {
+    let text: String
+    var active = false
+    var body: some View {
+        Text(text)
+            .font(.mono(10.5, .medium))
+            .foregroundStyle(active ? Theme.cobalt : Theme.ink3)
+            .padding(.horizontal, 5).padding(.vertical, 2)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 4))
+            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Theme.line, lineWidth: 0.75))
+    }
+}
+
+/// Uppercase section label with a mono count and a hairline: `TO DO 5 ────`.
+struct SectionRule: View {
+    let title: String
+    let count: Int
+    let id: String
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(title.uppercased()).font(.system(size: 11, weight: .semibold)).tracking(0.6).foregroundStyle(Theme.ink3)
+                .accessibilityLabel(title)
+                .accessibilityIdentifier("section.\(id)")
+            Text("\(count)").font(.mono(11, .medium)).foregroundStyle(Theme.ink3)
+                .accessibilityIdentifier("count.\(id)")
+            Rectangle().fill(Theme.line).frame(height: 1)
+        }
+    }
+}
+
+/// The square leading a saved row: a drawn thumbnail for images and video, else the kind's symbol.
+struct KindThumb: View {
+    let item: Item
+    var width: CGFloat = 36
+    var height: CGFloat = 34
+
+    var body: some View {
+        Group {
+            switch item.kind {
+            case .image: WhiteboardThumb()
+            case .video: VideoThumb()
+            default:
+                let agent = item.capturedByAgent
+                Image(systemName: Theme.symbol(item.kind))
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(agent ? Theme.live : Theme.cobalt)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(agent ? Theme.live.opacity(0.12) : Theme.subtle, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            }
+        }
+        .frame(width: width, height: height)
+        .accessibilityHidden(true)
+    }
+}
+
+struct WhiteboardThumb: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Theme.subtle)
+            .overlay {
+                Canvas { ctx, size in
+                    let sx = size.width / 36, sy = size.height / 34
+                    func r(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> Path {
+                        Path(roundedRect: CGRect(x: x * sx, y: y * sy, width: w * sx, height: h * sy), cornerRadius: 2)
+                    }
+                    ctx.stroke(r(5, 8, 10, 8), with: .color(Theme.cobalt), lineWidth: 1.3)
+                    ctx.stroke(r(21, 6, 11, 8), with: .color(Theme.ink3), lineWidth: 1.2)
+                    ctx.stroke(r(21, 19, 11, 8), with: .color(Theme.ink3), lineWidth: 1.2)
+                    var a = Path()
+                    a.move(to: CGPoint(x: 15 * sx, y: 12 * sy)); a.addLine(to: CGPoint(x: 21 * sx, y: 10 * sy))
+                    a.move(to: CGPoint(x: 15 * sx, y: 13 * sy)); a.addLine(to: CGPoint(x: 21 * sx, y: 22 * sy))
+                    ctx.stroke(a, with: .color(Theme.ink3), lineWidth: 1)
+                }
+            }
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Theme.line, lineWidth: 0.75))
+    }
+}
+
+struct VideoThumb: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(hex: 0x1A243B), Color(hex: 0x1B56D6).opacity(0.85)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            Circle().fill(.white.opacity(0.92)).frame(width: 16, height: 16)
+            Image(systemName: "play.fill").font(.system(size: 7.5, weight: .bold)).foregroundStyle(Color(hex: 0x111522)).offset(x: 0.7)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+    }
+}
+
+/// A week strip day: weekday, date in mono, a dot when it has blocks.
+struct DayCell: View {
+    let date: Date
+    let selected: Bool
+    let busy: Bool
+    var body: some View {
+        VStack(spacing: 3) {
+            Text(date.formatted(.dateTime.weekday(.abbreviated))).font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(selected ? .white.opacity(0.85) : Theme.ink3)
+            Text(date.formatted(.dateTime.day())).font(.mono(13.5, .semibold))
+                .foregroundStyle(selected ? .white : Theme.ink)
+            Circle().fill(busy ? (selected ? Color.white : Theme.cobalt) : .clear).frame(width: 4, height: 4)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 6)
+    }
+}
+
+/// The day's time blocks on an hour grid, with the live now-line.
+struct Timeline: View {
+    @Environment(NookModel.self) var model
+    var from = 8
+    var to = 18
+    var hourHeight: CGFloat = 38
+    var compact = true
+    var open: (Item) -> Void = { _ in }
+
+    var body: some View {
+        let s = model.snapshot
+        ZStack(alignment: .topLeading) {
+            VStack(spacing: 0) {
+                ForEach(from..<to, id: \.self) { h in
+                    HStack(alignment: .top, spacing: 8) {
+                        Text(hourText(h * 60)).font(.mono(compact ? 10 : 11)).foregroundStyle(Theme.ink3)
+                            .frame(width: compact ? 34 : 40, alignment: .leading).offset(y: -5)
+                        Rectangle().fill(Theme.line).frame(height: 1)
+                    }
+                    .frame(height: hourHeight, alignment: .top)
+                }
+            }
+            ForEach(s.blocks.filter { $0.endMin > from * 60 && $0.startMin < to * 60 }) { block in
+                let item = block.itemId.flatMap { s.blockItems[$0] }
+                let h = max(CGFloat(block.endMin - block.startMin) / 60 * hourHeight - 3, 20)
+                BlockCard(block: block, item: item, height: h, compact: compact)
+                    .padding(.leading, compact ? 42 : 48)
+                    .offset(y: CGFloat(block.startMin - from * 60) / 60 * hourHeight + 1)
+                    .onTapGesture { if let item { open(item) } }
+            }
+            if Calendar.current.isDateInToday(model.selectedDate) {
+                TimelineView(.periodic(from: .now, by: 30)) { _ in
+                    let mins = Clock.minutes
+                    if mins >= from * 60, mins <= to * 60 {
+                        HStack(spacing: 0) {
+                            Text(hourText(mins)).font(.mono(9.5, .bold)).foregroundStyle(.white)
+                                .padding(.horizontal, 4).padding(.vertical, 1.5)
+                                .background(Theme.q(.do), in: RoundedRectangle(cornerRadius: 4))
+                            Rectangle().fill(Theme.q(.do)).frame(height: 1.5)
+                        }
+                        .offset(y: CGFloat(mins - from * 60) / 60 * hourHeight - 7)
+                        .accessibilityLabel("Now, \(hourText(mins))")
+                    }
+                }
+            }
+        }
+        .frame(height: CGFloat(to - from) * hourHeight, alignment: .top)
+    }
+}
+
+struct BlockCard: View {
+    let block: Block
+    let item: Item?
+    let height: CGFloat
+    let compact: Bool
+
+    var body: some View {
+        let q = item?.quadrant
+        let accent = q.map(Theme.q) ?? Theme.ink3
+        HStack(spacing: 0) {
+            RoundedRectangle(cornerRadius: 2).fill(accent).frame(width: 3).padding(.vertical, 3).padding(.leading, 3)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(block.title).font(.system(size: compact ? 11.5 : 13, weight: .semibold))
+                    .foregroundStyle(q != nil ? Theme.ink : Theme.ink2).lineLimit(1)
+                if height >= 36, let q {
+                    Text("\(q.name) · Linked item").font(.system(size: compact ? 10.5 : 11.5)).foregroundStyle(Theme.ink3).lineLimit(1)
+                }
+            }
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            Spacer(minLength: 0)
+            if !compact {
+                Text("\(hourText(block.startMin))–\(hourText(block.endMin))").font(.mono(11)).foregroundStyle(Theme.ink3).padding(.trailing, 10)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
+        .background(q.map(Theme.qTint) ?? Theme.subtle, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A day note or note body laid out as words and mention chips, paragraph by paragraph.
+struct MentionFlow: View {
+    @Environment(NookModel.self) var model
+    @Environment(\.openURL) var openURL
+    let body_: String
+    var size: CGFloat = 12.5
+
+    init(_ body: String, size: CGFloat = 12.5) {
+        self.body_ = body
+        self.size = size
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: size * 0.7) {
+            ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, para in
+                FlowLayout(spacing: size * 0.3, lineSpacing: size * 0.42) {
+                    ForEach(Array(para.enumerated()), id: \.offset) { _, piece in
+                        switch piece {
+                        case .word(let w):
+                            Text(w).font(.system(size: size)).foregroundStyle(Theme.ink)
+                        case .mention(let title, let id):
+                            chip(title: title, id: id)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    func chip(title: String, id: String) -> some View {
+        let item = model.item(id)
+        return Button {
+            if let url = URL(string: "nook://item/\(id)") { openURL(url) }
+        } label: {
+            MentionToken(title: item?.mentionTitle ?? title, kind: MentionKind(item), size: size * 0.9)
+        }
+        .buttonStyle(.plain)
+    }
+
+    enum Piece { case word(String), mention(String, String) }
+
+    var paragraphs: [[Piece]] {
+        body_.components(separatedBy: "\n\n").map { para in
+            var out: [Piece] = []
+            var rest = Substring(para)
+            while let at = rest.range(of: "@[") {
+                words(rest[..<at.lowerBound], into: &out)
+                let after = rest[at.upperBound...]
+                guard let close = after.range(of: "]("), let end = after[close.upperBound...].firstIndex(of: ")") else {
+                    words(rest[at.lowerBound...], into: &out); rest = ""; break
+                }
+                let title = String(after[..<close.lowerBound])
+                let id = URL(string: String(after[close.upperBound..<end]))?.lastPathComponent ?? ""
+                out.append(.mention(title, id))
+                rest = after[after.index(after: end)...]
+            }
+            words(rest, into: &out)
+            return out
+        }
+    }
+
+    func words(_ s: Substring, into out: inout [Piece]) {
+        for w in plainText(String(s)).split(whereSeparator: \.isWhitespace) { out.append(.word(String(w))) }
+    }
+}
+
+/// Wraps children onto new lines, for mention sentences and chip rows.
 struct FlowLayout: Layout {
     var spacing: CGFloat = 6
     var lineSpacing: CGFloat = 6
@@ -157,10 +502,17 @@ struct FlowLayout: Layout {
     }
 }
 
-/// Markdown body with `nook://item/<id>` mentions as links.
+/// Markdown body with `nook://item/<id>` mentions as cobalt links.
 func mentionText(_ body: String) -> AttributedString {
     let md = body.replacingOccurrences(of: "@[", with: "[")
-    return (try? AttributedString(markdown: md, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(body)
+    var out = (try? AttributedString(markdown: md, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(body)
+    for run in out.runs where run.link != nil { out[run.range].foregroundColor = Theme.cobalt }
+    return out
+}
+
+/// A body as plain text for one-line previews: markdown and mention syntax rendered away.
+func plainText(_ body: String) -> String {
+    String(mentionText(body).characters).replacingOccurrences(of: "\n", with: " ")
 }
 
 func whenText(_ at: Millis, now: Date = Date()) -> String {
@@ -171,20 +523,80 @@ func whenText(_ at: Millis, now: Date = Date()) -> String {
     return date.formatted(.dateTime.day().month(.abbreviated))
 }
 
+/// The current time. Debug builds take `-nookNow HH:mm` so screenshots show a fixed moment of today.
+enum Clock {
+    static var now: Date {
+        #if DEBUG
+        if let s = UserDefaults.standard.string(forKey: "nookNow"), let parts = Optional(s.split(separator: ":").compactMap { Int($0) }), parts.count == 2,
+           let d = Calendar.current.date(bySettingHour: parts[0], minute: parts[1], second: 0, of: Date()) { return d }
+        #endif
+        return Date()
+    }
+
+    static var minutes: Int {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: now)
+        return (c.hour ?? 0) * 60 + (c.minute ?? 0)
+    }
+}
+
 func hourText(_ minutes: Int) -> String { String(format: "%02d:%02d", minutes / 60, minutes % 60) }
+
+/// "Image · 2.4 MB · full copy", or the site for links, without repeating the kind.
+func libraryMeta(_ item: Item) -> String {
+    let kind = item.kind.rawValue.capitalized
+    let sub = item.subtitle
+    if !sub.isEmpty {
+        let first = sub.components(separatedBy: " · ").first ?? ""
+        return ["Image", "Photo", "Video", "Link", "Text", "Note"].contains(first) ? sub : "\(kind) · \(sub)"
+    }
+    if let site = item.meta["siteName"]?.stringValue { return "Link · \(site)" }
+    if let source = item.meta["source"]?.stringValue { return "\(kind) · from \(source)" }
+    return kind
+}
 
 extension Date {
     var longDay: String { formatted(.dateTime.weekday(.wide).day().month(.wide)) }
 }
 
-struct KindWell: View {
-    let kind: Kind
-    var size: CGFloat = 32
-    var body: some View {
-        Image(systemName: Theme.symbol(kind))
-            .font(.system(size: size * 0.45))
-            .foregroundStyle(Theme.ink2)
-            .frame(width: size, height: size)
-            .background(Theme.panel3, in: RoundedRectangle(cornerRadius: 9))
+extension Item {
+    /// Captured by an agent over MCP (`meta.source` names it).
+    var capturedByAgent: Bool { (meta["source"]?.stringValue ?? "").contains("MCP") }
+}
+
+extension NookModel {
+    /// Blocks on the selected day still ahead of now.
+    var blocksLeft: Int {
+        let blocks = snapshot.blocks
+        guard Calendar.current.isDateInToday(selectedDate) else { return blocks.count }
+        let now = Clock.minutes
+        return blocks.filter { $0.endMin > now }.count
+    }
+
+    /// Today's block for a task, if one points at it.
+    func block(for item: Item) -> Block? { snapshot.blocks.first { $0.itemId == item.id } }
+
+    /// The second line of a task row: its own note, else when it's blocked; plus backlinks.
+    func taskMeta(_ item: Item) -> String {
+        var parts: [String] = []
+        if !item.subtitle.isEmpty { parts.append(item.subtitle) }
+        else if let b = block(for: item) { parts.append("Blocked \(hourText(b.startMin))–\(hourText(b.endMin))") }
+        let n = backlinks(item.id).count
+        if n > 0, item.subtitle.isEmpty { parts.append("\(n) backlink\(n == 1 ? "" : "s")") }
+        return parts.joined(separator: " · ")
+    }
+
+    var openTasks: Int { Quadrant.allCases.reduce(0) { $0 + snapshot.openCount($1) } }
+
+    /// Items a note mentions, in order.
+    func mentions(in body: String) -> [Item] {
+        var ids: [String] = []
+        var rest = Substring(body)
+        while let r = rest.range(of: "(nook://item/") {
+            let after = rest[r.upperBound...]
+            guard let end = after.firstIndex(of: ")") else { break }
+            ids.append(String(after[..<end]))
+            rest = after[end...]
+        }
+        return ids.compactMap(item)
     }
 }

@@ -124,6 +124,31 @@ public final class NookModel {
         perform { try $0.capture(text, asTask: asTask) }
     }
 
+    /// Captures a task into `quadrant`; `today` also blocks the next free half hour on today's plan.
+    public func captureTask(_ text: String, quadrant: Quadrant, today: Bool = false, now: Date = Date()) {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        perform { store in
+            let item = try store.capture(text, asTask: true, quadrant: quadrant)
+            guard today else { return }
+            let date = dayString(now, calendar: calendar)
+            let taken = try db.writer.read { try Queries.blocks($0, date: date) }
+            let c = calendar.dateComponents([.hour, .minute], from: now)
+            var start = ((c.hour ?? 9) * 60 + (c.minute ?? 0) + 29) / 30 * 30
+            while let clash = taken.first(where: { $0.startMin < start + 30 && $0.endMin > start }) { start = (clash.endMin + 29) / 30 * 30 }
+            guard start + 30 <= 24 * 60 else { return }
+            try store.save(Block(date: date, startMin: start, endMin: start + 30, itemId: item.id, title: item.title))
+        }
+    }
+
+    /// Replaces an item's body, as when a checklist box is ticked in a note.
+    public func updateBody(_ id: String, _ body: String) {
+        perform { store in
+            guard var item = try store.item(id), item.body != body else { return }
+            item.body = body
+            try store.save(item)
+        }
+    }
+
     func perform(_ write: (Store) throws -> Void) {
         do { try write(store) } catch { print("Nook write failed: \(error)") }
         syncSoon()

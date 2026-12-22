@@ -4,131 +4,143 @@ import SwiftUI
 struct InboxView: View {
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     var body: some View {
+        @Bindable var ui = ui
         let inbox = model.snapshot.inbox
         let show = { (f: UIState.Filter) in ui.filter == nil || ui.filter == f }
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                ViewHeader(title: "Inbox", sub: "\(inbox.todo.count + inbox.saved.count) items")
-                Summary(inbox: inbox).padding(.bottom, 6)
+                HStack(spacing: 12) {
+                    ScopeBar(inbox: inbox)
+                    Spacer(minLength: 12)
+                    LoadReadout(inbox: inbox)
+                }
+                .padding(.bottom, 18)
 
                 if show(.todo) {
-                    SectionHeader(title: "To do", count: inbox.todo.count, id: "todo")
-                    ForEach(inbox.todo) { TaskRow(item: $0) }
+                    SectionRule(title: "To do", count: inbox.todo.count, id: "todo").padding(.bottom, 8)
+                    VStack(spacing: 2) {
+                        ForEach(inbox.todo) { TaskRow(item: $0) }
+                    }
+                    .padding(.bottom, 22)
                 }
                 if show(.saved) {
-                    SectionHeader(title: "Saved", count: inbox.saved.count, id: "saved")
-                    ForEach(inbox.saved) { SavedRow(item: $0) }
+                    SectionRule(title: "Saved", count: inbox.saved.count, id: "saved").padding(.bottom, 8)
+                    VStack(spacing: 2) {
+                        ForEach(inbox.saved) { SavedRow(item: $0) }
+                    }
                 }
             }
-            .frame(maxWidth: 880, alignment: .leading)
-            .padding(.horizontal, 32)
-            .padding(.top, 26)
-            .padding(.bottom, 40)
+            .animation(Motion.pick(Motion.move, reduce: reduceMotion), value: inbox)
+            .animation(Motion.pick(Motion.snappy, reduce: reduceMotion), value: ui.filter)
+            .frame(maxWidth: 900, alignment: .leading)
+            .padding(.horizontal, 26).padding(.top, 20).padding(.bottom, 40)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityIdentifier("inbox")
-    }
-}
-
-struct ViewHeader: View {
-    let title: String
-    var sub: String = ""
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(title).font(.system(size: 22, weight: .semibold)).tracking(-0.2).foregroundStyle(Theme.ink)
-                .accessibilityAddTraits(.isHeader)
-            Text(sub).font(.system(size: 13).monospacedDigit()).foregroundStyle(Theme.ink3)
+        .inspector(isPresented: $ui.inspectorShown) {
+            Group {
+                if let id = ui.selection, let item = model.item(id) {
+                    DetailPanel(item: item)
+                } else {
+                    TodayPanel()
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Theme.inspector)
+            .inspectorColumnWidth(min: 300, ideal: 332, max: 420)
         }
-        .padding(.bottom, 12)
     }
 }
 
-/// The summary sentence; each count is a pill that filters the Inbox.
-struct Summary: View {
+/// All / To do / Saved, with open counts in SF Mono.
+struct ScopeBar: View {
     @Environment(UIState.self) var ui
     let inbox: Inbox
+    @Namespace var ns
 
     var body: some View {
-        let nt = inbox.doOpen, ns = inbox.saved.count
-        FlowLayout(spacing: 5, lineSpacing: 4) {
-            words(Date().longDay + ".")
-            pill(.todo, "\(nt) \(nt == 1 ? "task" : "tasks")", fg: Theme.qInk(.do), bg: Theme.qTint(.do))
-            words("to do today, and")
-            pill(.saved, "\(ns) saves", fg: Theme.ink2, bg: Theme.panel3)
-            words("to sort.")
+        let todo = inbox.todo.filter { !$0.isDone }.count
+        HStack(spacing: 2) {
+            segment(nil, "All", todo + inbox.saved.count)
+            segment(.todo, "To do", todo)
+            segment(.saved, "Saved", inbox.saved.count)
         }
-        .frame(maxWidth: 620, alignment: .leading)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("summary")
+        .padding(3)
+        .background(Theme.subtle, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
-    @ViewBuilder func words(_ s: String) -> some View {
-        ForEach(Array(s.split(separator: " ").enumerated()), id: \.offset) { _, w in
-            Text(String(w)).font(.system(size: 19)).foregroundStyle(Theme.ink)
-        }
-    }
-
-    func pill(_ f: UIState.Filter, _ text: String, fg: Color, bg: Color) -> some View {
-        let pressed = ui.filter == f
-        return Button {
-            ui.filter = pressed ? nil : f
-        } label: {
-            Text(text).font(.system(size: 15, weight: .semibold).monospacedDigit())
-            .foregroundStyle(fg)
-            .padding(.horizontal, 11).frame(height: 28)
-            .background(bg, in: Capsule())
-            .overlay(Capsule().strokeBorder(pressed ? fg : .clear, lineWidth: 2))
-            .contentShape(Capsule())
+    func segment(_ f: UIState.Filter?, _ label: String, _ count: Int) -> some View {
+        let on = ui.filter == f
+        return Button { withAnimation(Motion.snappy) { ui.filter = f } } label: {
+            HStack(spacing: 5) {
+                Text(label).font(.system(size: 12.5, weight: on ? .semibold : .medium)).foregroundStyle(on ? Theme.ink : Theme.ink2)
+                Text("\(count)").font(.mono(11)).foregroundStyle(on ? Theme.cobalt : Theme.ink3).contentTransition(.numericText())
+            }
+            .padding(.horizontal, 10).frame(height: 24)
+            .background {
+                if on {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.surface)
+                        .shadow(color: .black.opacity(0.06), radius: 1.5, y: 1)
+                        .matchedGeometryEffect(id: "scope", in: ns)
+                }
+            }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("pill.\(f.rawValue)")
-        .accessibilityLabel(text)
-        .accessibilityAddTraits(pressed ? .isSelected : [])
+        .accessibilityLabel("\(label) \(count)")
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier("scope.\(f?.rawValue ?? "all")")
     }
 }
 
-struct SectionHeader: View {
-    let title: String
-    let count: Int
-    let id: String
+/// "◉ 3 Do  ◒ 1 Plan  ↗ 1 Del": open Inbox tasks by quadrant.
+struct LoadReadout: View {
+    let inbox: Inbox
     var body: some View {
-        HStack(spacing: 8) {
-            Text(title).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Theme.ink2)
-                .accessibilityIdentifier("section.\(id)")
-            Text("\(count)").font(.system(size: 12.5, weight: .medium).monospacedDigit()).foregroundStyle(Theme.ink3)
-                .accessibilityIdentifier("count.\(id)")
-            Rectangle().fill(Theme.line).frame(height: 1)
+        HStack(spacing: 10) {
+            ForEach(Quadrant.allCases, id: \.self) { q in
+                let n = inbox.todo.filter { $0.quadrant == q && !$0.isDone }.count
+                if n > 0 {
+                    HStack(spacing: 5) {
+                        QuadrantGlyph(quadrant: q, size: 11)
+                        Text("\(n) \(Theme.shortName(q))").font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.ink2)
+                            .contentTransition(.numericText())
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(n) \(Theme.shortName(q))")
+                    .accessibilityIdentifier("load.\(q.rawValue)")
+                }
+            }
         }
-        .padding(.top, 22).padding(.bottom, 8)
     }
 }
-
 
 struct RowShell<Content: View>: View {
     @Environment(UIState.self) var ui
     let id: String?
+    var vertical: CGFloat = 8
     @ViewBuilder let content: Content
     @State var hover = false
 
     var body: some View {
+        let selected = id != nil && (ui.selection == id || ui.highlight == id)
         HStack(spacing: 12) { content }
-            .padding(.horizontal, 10).padding(.vertical, 6)
-            .frame(minHeight: 44)
-            .background(background, in: RoundedRectangle(cornerRadius: 10))
-            .padding(.horizontal, -10)
+            .padding(.horizontal, 10).padding(.vertical, vertical)
+            .background(selected ? Theme.cobaltTint : (hover ? Theme.subtle.opacity(0.6) : .clear), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(selected ? Theme.cobalt.opacity(0.28) : .clear, lineWidth: 1))
             .contentShape(Rectangle())
             .onHover { hover = $0 }
             .onTapGesture {
                 guard let id else { return }
-                ui.selection = ui.selection == id ? nil : id
+                withAnimation(Motion.snappy) {
+                    ui.highlight = nil
+                    ui.selection = ui.selection == id ? nil : id
+                    if ui.selection != nil { ui.inspectorShown = true }
+                }
             }
-    }
-
-    var background: Color {
-        if let id, ui.selection == id { return Theme.selectTint }
-        return hover ? Theme.panel2 : .clear
     }
 }
 
@@ -136,14 +148,26 @@ struct RowText: View {
     let title: String
     let sub: String
     var done = false
+    var linked = false
+    var agent = false
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(title).font(.system(size: 14, weight: .medium))
-                .foregroundStyle(done ? Theme.ink3 : Theme.ink)
-                .strikethrough(done, color: Theme.ink3)
-                .lineLimit(1)
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text(title).font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(done ? Theme.ink3 : Theme.ink)
+                    .strikethrough(done, color: Theme.ink3)
+                    .lineLimit(1)
+                if linked {
+                    Image(systemName: "link").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Theme.cobalt)
+                        .accessibilityLabel("Has backlinks")
+                }
+            }
             if !sub.isEmpty {
-                Text(sub).font(.system(size: 12.5)).foregroundStyle(Theme.ink3).lineLimit(1)
+                HStack(spacing: 6) {
+                    if agent { Circle().fill(Theme.live).frame(width: 5.5, height: 5.5) }
+                    Text(sub).font(.system(size: 12)).foregroundStyle(Theme.ink3).lineLimit(1)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -153,11 +177,13 @@ struct RowText: View {
 struct TaskRow: View {
     @Environment(NookModel.self) var model
     let item: Item
+
     var body: some View {
+        let q = item.quadrant ?? .drop
         RowShell(id: item.id) {
-            RingCheck(item: item) { model.toggleDone(item) }
-            RowText(title: item.title, sub: item.subtitle, done: item.isDone)
-            if let q = item.quadrant { TagChip(text: q.name, quadrant: q) }
+            TaskCheck(item: item) { model.toggleDone(item) }
+            RowText(title: item.title, sub: model.taskMeta(item), done: item.isDone, linked: !model.backlinks(item.id).isEmpty)
+            if let b = model.block(for: item) { TimeChip(text: hourText(b.startMin), quadrant: q) }
             ForEach(item.tags, id: \.self) { TagChip(text: "#\($0)") }
         }
         .accessibilityElement(children: .contain)
@@ -168,9 +194,9 @@ struct TaskRow: View {
 struct SavedRow: View {
     let item: Item
     var body: some View {
-        RowShell(id: item.id) {
-            KindWell(kind: item.kind)
-            RowText(title: item.title, sub: item.subtitle.isEmpty ? item.kind.rawValue.capitalized : item.subtitle)
+        RowShell(id: item.id, vertical: 7) {
+            KindThumb(item: item)
+            RowText(title: item.title, sub: item.subtitle.isEmpty ? libraryMeta(item) : item.subtitle, agent: item.capturedByAgent)
             ForEach(item.tags, id: \.self) { TagChip(text: "#\($0)") }
         }
         .accessibilityElement(children: .contain)

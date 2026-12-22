@@ -28,13 +28,39 @@ final class HotKey {
     }
 }
 
-/// The floating quick-capture panel. A titled NSPanel can become key, so the field takes typing.
+/// Where a quick capture lands.
+enum CaptureDestination: String, CaseIterable {
+    case inbox, `do`, plan, today
+
+    var label: String { self == .inbox ? "Inbox" : self == .today ? "Today" : rawValue.capitalized }
+    var key: String {
+        switch self {
+        case .inbox: "↵"
+        case .do: "⌘1"
+        case .plan: "⌘2"
+        case .today: "⌘T"
+        }
+    }
+    var quadrant: Quadrant? { self == .do ? .do : self == .plan ? .plan : nil }
+}
+
+/// Holds what the panel's SwiftUI view shows, so presenting can reset and animate it.
+@MainActor @Observable
+final class CaptureState {
+    var text = ""
+    var destination = CaptureDestination.inbox
+    var shown = false
+    var clipboardURL = false
+}
+
+/// The frosted ⌘⇧Space capsule. A titled NSPanel can become key, so the field takes typing.
 @MainActor
 final class CapturePanel {
     let panel: NSPanel
+    let state = CaptureState()
 
     init(model: NookModel, onCapture: @escaping (String) -> Void) {
-        panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 560, height: 64),
+        panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 680, height: 160),
                         styleMask: [.nonactivatingPanel, .titled, .fullSizeContentView],
                         backing: .buffered, defer: false)
         panel.isFloatingPanel = true
@@ -47,51 +73,149 @@ final class CapturePanel {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         for b in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { panel.standardWindowButton(b)?.isHidden = true }
         panel.backgroundColor = .clear
-        panel.contentView = NSHostingView(rootView: CaptureField(model: model, onDone: { [weak panel] message in
-            panel?.orderOut(nil)
+        panel.isOpaque = false
+        panel.hasShadow = false // SwiftUI draws the capsule's shadow
+        let state = state
+        panel.contentView = NSHostingView(rootView: CaptureField(model: model, state: state, onDone: { [weak self] message in
+            self?.dismiss()
             if let message { onCapture(message) }
         }))
     }
 
     func present() {
+        state.text = ""
+        state.destination = .inbox
+        let clip = NSPasteboard.general.string(forType: .string) ?? ""
+        state.clipboardURL = clip.hasPrefix("http://") || clip.hasPrefix("https://")
         panel.center()
         panel.setFrameOrigin(NSPoint(x: panel.frame.minX, y: panel.frame.minY + 160))
         panel.makeKeyAndOrderFront(nil)
         NSApp.activate()
+        withAnimation(Motion.pick(Motion.land, reduce: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)) { state.shown = true }
+    }
+
+    func dismiss() {
+        withAnimation(Motion.snappy) { state.shown = false }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in
+            guard let self, !self.state.shown else { return }
+            self.panel.orderOut(nil)
+        }
+    }
+
+    func prefill(_ text: String, destination: CaptureDestination) {
+        state.text = text
+        state.destination = destination
     }
 }
 
 struct CaptureField: View {
     let model: NookModel
+    @Bindable var state: CaptureState
     let onDone: (String?) -> Void
-    @State var text = ""
     @FocusState var focused: Bool
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "plus").foregroundStyle(Theme.ink3)
-            TextField("Capture anything", text: $text)
-                .textFieldStyle(.plain).font(.system(size: 17))
-                .focused($focused)
-                .onSubmit { done(asTask: false) }
-                .onExitCommand { onDone(nil) }
-                .accessibilityIdentifier("capture-panel.input")
-            Button("Task") { done(asTask: true) }
-                .keyboardShortcut(.return, modifiers: .command)
-                .opacity(0).frame(width: 0)
-            Text("↵ Inbox · ⌘↵ Do").font(.system(size: 11.5)).foregroundStyle(Theme.ink3)
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Image(systemName: "plus").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
+                    .frame(width: 28, height: 28).background(Theme.cobalt, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                TextField("Capture anything", text: $state.text)
+                    .textFieldStyle(.plain).font(.system(size: 18))
+                    .foregroundStyle(Theme.ink)
+                    .focused($focused)
+                    .onSubmit { done(state.destination) }
+                    .onExitCommand { onDone(nil) }
+                    .accessibilityIdentifier("capture-panel.input")
+                if state.destination != .inbox {
+                    HStack(spacing: 5) {
+                        if let q = state.destination.quadrant { QuadrantGlyph(quadrant: q, size: 12) }
+                        else { Image(systemName: "sun.horizon").font(.system(size: 11, weight: .semibold)) }
+                        Text(state.destination.label).font(.system(size: 12, weight: .semibold))
+                    }
+                    .foregroundStyle(color(state.destination))
+                    .padding(.horizontal, 9).padding(.vertical, 5)
+                    .background(tint(state.destination), in: Capsule())
+                    .transition(.scale(scale: 0.8).combined(with: .opacity))
+                    .accessibilityIdentifier("capture-panel.destination")
+                }
+            }
+            .padding(.horizontal, 18).frame(height: 64)
+            Rectangle().fill(Theme.line).frame(height: 1)
+            HStack(spacing: 8) {
+                ForEach(CaptureDestination.allCases, id: \.self) { chip($0) }
+                Spacer()
+                if state.clipboardURL {
+                    Label("Clipboard URL ready", systemImage: "paperclip").font(.system(size: 11.5)).foregroundStyle(Theme.ink3)
+                }
+            }
+            .padding(.horizontal, 18).frame(height: 44)
+            .background(Theme.canvas.opacity(0.75))
         }
-        .padding(.horizontal, 18)
-        .frame(width: 560, height: 64)
-        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 16))
+        .frame(width: 640)
+        .background(VisualEffect().overlay(Theme.surface.opacity(0.82)))
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.strongLine.opacity(0.6), lineWidth: 1))
+        .shadow(color: .black.opacity(0.3), radius: 30, y: 16)
+        .scaleEffect(state.shown || reduceMotion ? 1 : 0.96)
+        .opacity(state.shown ? 1 : 0)
+        .animation(Motion.pick(Motion.snappy, reduce: reduceMotion), value: state.destination)
+        .padding(20)
+        .background {
+            // ⌘1, ⌘2, ⌘T pick the destination; ⌘↵ still adds a task in Do.
+            ForEach(CaptureDestination.allCases.filter { $0 != .inbox }, id: \.self) { d in
+                Button(d.label) { state.destination = state.destination == d ? .inbox : d }
+                    .keyboardShortcut(KeyEquivalent(d == .do ? "1" : d == .plan ? "2" : "t"), modifiers: .command)
+            }
+            .opacity(0).accessibilityHidden(true)
+            Button("Task") { done(.do) }.keyboardShortcut(.return, modifiers: .command).opacity(0).accessibilityHidden(true)
+        }
         .onAppear { focused = true }
+        .onChange(of: state.shown) { if state.shown { focused = true } }
     }
 
-    func done(asTask: Bool) {
-        let t = text.trimmingCharacters(in: .whitespaces)
-        guard !t.isEmpty else { return onDone(nil) }
-        model.capture(t, asTask: asTask)
-        text = ""
-        onDone(asTask ? "Added to Do" : "Captured to Inbox")
+    func chip(_ d: CaptureDestination) -> some View {
+        let on = state.destination == d
+        return Button { state.destination = d; focused = true } label: {
+            HStack(spacing: 5) {
+                if let q = d.quadrant { QuadrantGlyph(quadrant: q, size: 11) }
+                Text(d.label).font(.system(size: 12, weight: on ? .semibold : .medium)).foregroundStyle(on ? color(d) : Theme.ink2)
+                Text(d.key).font(.mono(10)).foregroundStyle(on ? color(d).opacity(0.85) : Theme.ink3)
+            }
+            .padding(.horizontal, 9).frame(height: 26)
+            .background(on ? tint(d) : Theme.surface, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(on ? color(d).opacity(0.4) : Theme.line, lineWidth: 0.75))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier("capture-panel.\(d.rawValue)")
     }
+
+    func color(_ d: CaptureDestination) -> Color { d.quadrant.map(Theme.q) ?? Theme.cobalt }
+    func tint(_ d: CaptureDestination) -> Color { d.quadrant.map(Theme.qTint) ?? Theme.cobaltTint }
+
+    func done(_ d: CaptureDestination) {
+        let t = state.text.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty else { return onDone(nil) }
+        switch d {
+        case .inbox: model.capture(t)
+        case .do, .plan: model.captureTask(t, quadrant: d.quadrant!)
+        case .today: model.captureTask(t, quadrant: .do, today: true)
+        }
+        state.text = ""
+        onDone(d == .inbox ? "Captured to Inbox" : d == .today ? "Added to Today" : "Added to \(d.label)")
+    }
+}
+
+/// Behind-window blur for the HUD.
+struct VisualEffect: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let v = NSVisualEffectView()
+        v.material = .hudWindow
+        v.blendingMode = .behindWindow
+        v.state = .active
+        return v
+    }
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
 }

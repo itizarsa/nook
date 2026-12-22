@@ -8,33 +8,170 @@ struct NookiOSApp: App {
     #else
     @State var model = NookModel.launch(seedIfEmpty: false)
     #endif
-    @State var toast: String?
 
     var body: some Scene {
         WindowGroup {
-            TabView {
-                Tab("Inbox", systemImage: "tray") { InboxScreen(toast: $toast) }
-                Tab("Today", systemImage: "calendar") { TodayTab() }
-                Tab("Matrix", systemImage: "square.grid.2x2") { MatrixTab() }
-                Tab("Library", systemImage: "books.vertical") { LibraryTab() }
-            }
-            .tint(Theme.planBase)
-            .environment(model)
-            .environment(\.openURL, OpenURLAction { url in url.scheme == "nook" ? .handled : .systemAction })
-            .overlay(alignment: .top) {
-                if let toast {
-                    Label(toast, systemImage: "checkmark")
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.white)
-                        .padding(.horizontal, 14).padding(.vertical, 10)
-                        .background(Theme.ink, in: Capsule())
-                        .transition(.move(edge: .top).combined(with: .opacity))
-                        .task {
-                            try? await Task.sleep(for: .seconds(2.2))
-                            withAnimation { self.toast = nil }
-                        }
-                        .accessibilityIdentifier("toast")
-                }
+            RootTabs()
+                .environment(model)
+        }
+    }
+}
+
+enum PhoneTab: String { case inbox, today, matrix, notes, library }
+
+/// Toasts, shared by every tab.
+@MainActor @Observable
+final class Toaster {
+    var message: String?
+    @ObservationIgnored var task: Task<Void, Never>?
+
+    func show(_ text: String) {
+        withAnimation(Motion.snappy) { message = text }
+        task?.cancel()
+        task = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2.2))
+            guard !Task.isCancelled else { return }
+            withAnimation(Motion.snappy) { self?.message = nil }
+        }
+    }
+}
+
+struct RootTabs: View {
+    @Environment(NookModel.self) var model
+    @State var tab: PhoneTab = .inbox
+    @State var toaster = Toaster()
+    @State var scheme: ColorScheme?
+
+    var body: some View {
+        TabView(selection: $tab) {
+            Tab("Inbox", systemImage: "tray", value: .inbox) { InboxScreen() }
+                .badge(model.snapshot.inbox.doOpen)
+            Tab("Today", systemImage: "sun.horizon", value: .today) { TodayTab() }
+            Tab("Matrix", systemImage: "square.grid.2x2", value: .matrix) { MatrixTab() }
+            Tab("Notes", systemImage: "doc.text", value: .notes) { NotesTab() }
+            Tab("Library", systemImage: "books.vertical", value: .library) { LibraryTab() }
+        }
+        .tint(Theme.cobalt)
+        .environment(toaster)
+        .environment(\.openURL, OpenURLAction { url in url.scheme == "nook" ? .handled : .systemAction })
+        .overlay(alignment: .top) {
+            if let message = toaster.message {
+                Label(message, systemImage: "checkmark")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.surface)
+                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    .background(Theme.ink, in: Capsule())
+                    .shadow(color: .black.opacity(0.2), radius: 12, y: 6)
+                    .padding(.top, 4)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .accessibilityIdentifier("toast")
             }
         }
+        .preferredColorScheme(scheme)
+        .onAppear {
+            #if DEBUG
+            // Screenshots without input: `-nookTab matrix`, `-nookAppearance dark`.
+            let d = UserDefaults.standard
+            if let t = d.string(forKey: "nookTab").flatMap(PhoneTab.init(rawValue:)) { tab = t }
+            if let a = d.string(forKey: "nookAppearance") { scheme = a == "dark" ? .dark : .light }
+            #endif
+        }
+    }
+}
+
+/// The big title every tab opens with: a cobalt SF Mono eyebrow over a bold title, an optional trailing control.
+struct PhoneHeader<Trailing: View>: View {
+    let eyebrow: String
+    let title: String
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(eyebrow.uppercased()).font(.mono(11.5, .semibold)).foregroundStyle(Theme.cobalt)
+                Text(title).font(.system(size: 32, weight: .bold)).tracking(-0.5).foregroundStyle(Theme.ink)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            Spacer()
+            trailing
+        }
+        .padding(.horizontal, 4)
+    }
+}
+
+extension PhoneHeader where Trailing == EmptyView {
+    init(eyebrow: String, title: String) { self.init(eyebrow: eyebrow, title: title) { EmptyView() } }
+}
+
+/// `TO DO · 5` in SF Mono over an inset group; the label and count are separate for tests.
+struct GroupLabel: View {
+    let title: String
+    let count: Int?
+    let id: String
+    var color: Color = Theme.ink3
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text(title.uppercased()).accessibilityLabel(title).accessibilityIdentifier("section.\(id)")
+            if let count {
+                Text(" · ").accessibilityHidden(true)
+                Text("\(count)").accessibilityIdentifier("count.\(id)").contentTransition(.numericText())
+            }
+        }
+        .font(.mono(11.5, .semibold))
+        .foregroundStyle(color)
+        .textCase(nil)
+    }
+}
+
+extension View {
+    /// Inset grouped list on Alcove paper.
+    func alcoveList() -> some View {
+        listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(Theme.canvas)
+            .listSectionSpacing(14)
+            .environment(\.defaultMinListRowHeight, 44)
+    }
+
+    /// A header row that sits on the canvas, not in a card.
+    func bareRow(top: CGFloat = 0, bottom: CGFloat = 0) -> some View {
+        listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: top, leading: 4, bottom: bottom, trailing: 4))
+            .listRowSeparator(.hidden)
+    }
+}
+
+/// A rounded segmented control in Alcove's paper: the active segment lifts onto the surface.
+struct Segmented<Value: Hashable>: View {
+    let options: [(Value, String)]
+    @Binding var selection: Value
+    let id: (Value) -> String
+    @Namespace var ns
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(options, id: \.0) { value, label in
+                let on = selection == value
+                Button { withAnimation(Motion.snappy) { selection = value } } label: {
+                    Text(label).font(.system(size: 13, weight: on ? .semibold : .medium))
+                        .foregroundStyle(on ? Theme.ink : Theme.ink2)
+                        .frame(maxWidth: .infinity).frame(height: 30)
+                        .background {
+                            if on {
+                                RoundedRectangle(cornerRadius: 7.5, style: .continuous).fill(Theme.surface)
+                                    .shadow(color: .black.opacity(0.06), radius: 1.5, y: 1)
+                                    .matchedGeometryEffect(id: "seg", in: ns)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+                .accessibilityIdentifier(id(value))
+            }
+        }
+        .padding(3)
+        .background(Theme.subtle, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }

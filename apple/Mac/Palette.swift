@@ -24,13 +24,14 @@ struct Palette: View {
         let q = text.trimmingCharacters(in: .whitespaces)
         let opts = options
         ZStack(alignment: .top) {
-            Color(hex: 0x121214).opacity(0.45).ignoresSafeArea()
+            Color.black.opacity(0.18).ignoresSafeArea()
                 .onTapGesture { close() }
+                .transition(.opacity)
             VStack(spacing: 0) {
                 HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(Theme.ink3)
+                    Image(systemName: "magnifyingglass").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink3)
                     TextField("Search, or capture anything", text: $text)
-                        .textFieldStyle(.plain).font(.system(size: 17))
+                        .textFieldStyle(.plain).font(.system(size: 18)).foregroundStyle(Theme.ink)
                         .focused($focused)
                         .onSubmit { run(opts.indices.contains(index) ? opts[index] : nil, asTask: false) }
                         .onChange(of: text) { index = 0 }
@@ -38,12 +39,10 @@ struct Palette: View {
                         .onKeyPress(.upArrow) { index = max(0, index - 1); return .handled }
                         .onExitCommand { close() }
                         .accessibilityIdentifier("palette.input")
-                    Text("esc").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.ink2)
-                        .padding(.horizontal, 5).padding(.vertical, 1)
-                        .background(Theme.panel3, in: RoundedRectangle(cornerRadius: 4))
+                    Keycap(text: "esc")
                 }
-                .padding(.horizontal, 16).frame(height: 54)
-                Divider().overlay(Theme.line)
+                .padding(.horizontal, 18).frame(height: 58)
+                Rectangle().fill(Theme.line).frame(height: 1)
                 VStack(alignment: .leading, spacing: 0) {
                     if !q.isEmpty { heading("Capture") }
                     ForEach(Array(opts.enumerated()), id: \.offset) { i, opt in
@@ -56,19 +55,23 @@ struct Palette: View {
                     }
                 }
                 .padding(6)
-                Divider().overlay(Theme.line)
+                Rectangle().fill(Theme.line).frame(height: 1)
                 HStack(spacing: 16) {
                     hint("↵", "capture to Inbox")
                     hint("⌘↵", "capture as task in Do")
                     hint("↑↓", "move")
                     Spacer()
                 }
-                .padding(.horizontal, 16).frame(height: 36)
+                .padding(.horizontal, 18).frame(height: 40)
+                .background(Theme.canvas.opacity(0.75))
             }
-            .background(Theme.panel, in: RoundedRectangle(cornerRadius: 16))
-            .shadow(color: .black.opacity(0.55), radius: 30, y: 24)
-            .frame(width: 600)
-            .padding(.top, 110)
+            .frame(width: 640)
+            .background(VisualEffect().overlay(Theme.surface.opacity(0.86)))
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.strongLine.opacity(0.6), lineWidth: 1))
+            .shadow(color: .black.opacity(0.28), radius: 30, y: 18)
+            .padding(.top, 90)
+            .transition(.scale(scale: 0.97, anchor: .top).combined(with: .opacity))
 
             // ⌘↵ is a key equivalent, which the window sees before the text field does.
             Button("Capture as task") { run(.task, asTask: true) }
@@ -80,14 +83,13 @@ struct Palette: View {
     }
 
     func heading(_ s: String) -> some View {
-        Text(s.uppercased()).font(.system(size: 11.5, weight: .semibold)).tracking(0.25).foregroundStyle(Theme.ink3)
+        Text(s.uppercased()).font(.system(size: 10.5, weight: .semibold)).tracking(0.6).foregroundStyle(Theme.ink3)
             .padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 4)
     }
 
     func hint(_ key: String, _ label: String) -> some View {
         HStack(spacing: 5) {
-            Text(key).font(.system(size: 11, weight: .medium)).padding(.horizontal, 5).padding(.vertical, 1)
-                .overlay(RoundedRectangle(cornerRadius: 4).stroke(Theme.line))
+            Keycap(text: key)
             Text(label)
         }
         .font(.system(size: 12)).foregroundStyle(Theme.ink3)
@@ -96,19 +98,25 @@ struct Palette: View {
     @ViewBuilder func row(_ opt: Option, selected: Bool) -> some View {
         let q = text.trimmingCharacters(in: .whitespaces)
         let (icon, label, kind): (String, String, String) = switch opt {
-        case .capture: ("plus", "Capture “\(q)”", "to Inbox")
-        case .task: ("checkmark.circle", "Add “\(q)” as a task", "Do")
-        case .item(let item): (Theme.symbol(item.kind), item.title, item.quadrant?.name ?? item.kind.rawValue)
+        case .capture: ("plus", "Capture “\(q)”", "↵ Inbox")
+        case .task: ("checkmark.circle", "Add “\(q)” as a task", "⌘↵ Do")
+        case .item(let item): (Theme.symbol(item.kind), item.title, item.quadrant?.name ?? item.kind.rawValue.capitalized)
         }
         HStack(spacing: 10) {
-            Image(systemName: icon).frame(width: 18).foregroundStyle(Theme.ink2)
+            if case .item(let item) = opt, let quad = item.quadrant {
+                QuadrantGlyph(quadrant: quad, done: item.isDone, size: 15).frame(width: 18)
+            } else if case .task = opt {
+                QuadrantGlyph(quadrant: .do, size: 15).frame(width: 18)
+            } else {
+                Image(systemName: icon).frame(width: 18).foregroundStyle(selected ? Theme.cobalt : Theme.ink2)
+            }
             Text(label).foregroundStyle(Theme.ink).lineLimit(1)
             Spacer()
             Text(kind).font(.system(size: 12)).foregroundStyle(Theme.ink3)
         }
-        .font(.system(size: 14))
-        .padding(.horizontal, 10).frame(height: 38)
-        .background(selected ? Theme.selectTint : .clear, in: RoundedRectangle(cornerRadius: 9))
+        .font(.system(size: 13.5, weight: .medium))
+        .padding(.horizontal, 10).frame(height: 36)
+        .background(selected ? Theme.cobaltTint : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .contentShape(Rectangle())
     }
 

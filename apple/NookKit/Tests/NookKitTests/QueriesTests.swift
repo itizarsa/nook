@@ -37,7 +37,8 @@ struct QueriesTests {
         let now = Date()
         try SampleData.load(into: db, now: now)
         let matrix = try db.writer.read(Queries.matrix)
-        #expect(Quadrant.allCases.map { matrix[$0]?.count ?? 0 } == [3, 5, 2, 4])
+        #expect(Quadrant.allCases.map { matrix[$0]?.count ?? 0 } == [4, 5, 2, 4])
+        #expect(Quadrant.allCases.map { q in matrix[q]?.filter { !$0.isDone }.count ?? 0 } == [3, 5, 2, 4])
         let today = dayString(now)
         let blocks = try db.writer.read { try Queries.blocks($0, date: today) }
         #expect(blocks.map(\.startMin) == [510, 585, 660, 780, 870, 960])
@@ -51,6 +52,21 @@ struct QueriesTests {
         #expect(try store.capture("an idea").kind == .note)
         let t = try store.capture("call mum", asTask: true)
         #expect(t.kind == .task && t.quadrant == .do && t.inboxAt != nil)
+    }
+
+    @MainActor @Test func captureToTodayBlocksTheNextFreeHalfHour() throws {
+        let db = try AppDatabase.inMemory()
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = .current
+        let now = cal.date(bySettingHour: 10, minute: 42, second: 0, of: Date())!
+        try SampleData.load(into: db, now: now)
+        let model = NookModel(db: db, networking: false, now: now)
+        model.captureTask("Check SideStore pairing file", quadrant: .plan, today: true, now: now)
+        let blocks = try db.writer.read { try Queries.blocks($0, date: dayString(now)) }
+        let added = try #require(blocks.first { $0.title == "Check SideStore pairing file" })
+        // 11:00 is taken by the data model doc until 12:30.
+        #expect(added.startMin == 750 && added.endMin == 780)
+        #expect(try Store(db).item(added.itemId!)?.quadrant == .plan)
     }
 
     @Test func itemRoundTripsThroughTheContractJSON() throws {

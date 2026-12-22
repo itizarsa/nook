@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Nook, Alcove: a chamfered mineral-white niche on cobalt glass, holding one vermilion diamond (Do). Full bleed; iOS masks it. -->
+  <defs>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2565EB"/>
+      <stop offset="0.5" stop-color="#133B9C"/>
+      <stop offset="1" stop-color="#0C2464"/>
+    </linearGradient>
+    <linearGradient id="mineral" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F9FBFF"/>
+      <stop offset="1" stop-color="#DCE6F7"/>
+    </linearGradient>
+    <linearGradient id="shelf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1644B2"/>
+      <stop offset="1" stop-color="#1E5AE0"/>
+    </linearGradient>
+    <filter id="recess" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="41" stdDeviation="30" flood-color="#07153D" flood-opacity="0.45"/>
+    </filter>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feDropShadow dx="0" dy="15" stdDeviation="20" flood-color="#EE4A3A" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+  <g id="mark">
+    <rect width="1024" height="1024" fill="url(#glass)"/>
+    <rect x="266.5" y="266.5" width="635" height="635" rx="143" fill="url(#mineral)" filter="url(#recess)"/>
+    <rect x="266.5" y="266.5" width="369" height="369" rx="92" fill="url(#shelf)"/>
+    <rect x="379.5" y="379.5" width="143" height="143" rx="41" fill="#EE4A3A" transform="rotate(45 451 451)" filter="url(#glow)"/>
+  </g>
+</svg>

@@ -8,7 +8,7 @@ test('the Inbox renders the seeded groups', async ({ app, screen }) => {
   await expect(screen.getByTestId('section.todo')).toBeVisible();
   await expect(screen.getByTestId('count.todo')).toHaveText('5');
   await expect(screen.getByTestId('count.saved')).toHaveText('4');
-  await expect(screen.getByTestId('pill.todo')).toHaveText('3 to do');
+  await expect(screen.getByTestId('scope.todo')).toHaveText('To do · 5');
 });
 
 test('ticking a Do task updates the counts', async ({ app, screen }) => {
@@ -16,7 +16,7 @@ test('ticking a Do task updates the counts', async ({ app, screen }) => {
 
   await screen.getByTestId('check.Pay electricity bill').tap();
 
-  await expect(screen.getByTestId('pill.todo')).toHaveText('2 to do');
+  await expect(screen.getByTestId('scope.todo')).toHaveText('To do · 4');
 });
 
 test('the capture bar adds an Inbox item', async ({ app, screen }) => {
@@ -26,4 +26,15 @@ test('the capture bar adds an Inbox item', async ({ app, screen }) => {
   await screen.getByTestId('capture').press('Enter');
 
   await expect(screen.getByTestId('count.saved')).toHaveText('5');
+});
+
+test('the Notes tab opens a note with its backlinks', async ({ app, screen }) => {
+  await app.open();
+
+  await screen.getByLabel('Notes').tap();
+  await expect(screen.getByTestId('count.notes')).toHaveText('4');
+  await screen.getByTestId('note.Nook data model').tap();
+
+  await expect(screen.getByTestId('note.title').first()).toHaveText('Nook data model');
+  await expect(screen.getByTestId('count.note.backlinks')).toHaveText('2');
 });

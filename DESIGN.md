@@ -1,328 +1,161 @@
 ---
 name: Nook
 description: One inbox for your captures, tasks and the day plan.
+direction: "01 · Alcove — Quiet Nordic Glass & Cobalt Ink"
 colors:
-  ground: "#121214"
-  rail-2: "#222226"
-  rail-line: "#2b2b30"
-  chrome-text: "#ececef"
-  chrome-dim: "#a3a3ad"
-  chrome-faint: "#9a9aa5"
-  chrome-active: "#2a2a30"
-  panel: "#ffffff"
-  panel-2: "#f6f6f8"
-  panel-3: "#eeeef1"
-  line: "#e6e6ea"
-  ink: "#18181b"
-  ink-2: "#52525b"
-  ink-3: "#71717a"
-  select-tint: "#eef1fb"
-  do: "#e5484d"
-  do-ink: "#c4282d"
-  do-tint: "#fdecec"
-  plan: "#3e63dd"
-  plan-ink: "#2f4fc0"
-  plan-tint: "#ecf0fd"
-  delegate: "#b97c08"
-  delegate-ink: "#8a5d00"
-  delegate-tint: "#fdf3df"
-  drop: "#7c7e8a"
-  drop-ink: "#5e606b"
-  drop-tint: "#f0f0f3"
-  live: "#3ccf8e"
-  ios-ground: "#f2f2f7"
-  ios-secondary: "#6c6c72"
+  canvas: { light: "#F5F7FA", dark: "#14181F" }
+  surface: { light: "#FFFFFF", dark: "#1C222C" }
+  sidebar: { light: "#E9EEF5", dark: "#11151C" }
+  inspector: { light: "#F8FAFC", dark: "#171C25" }
+  subtle: { light: "#EDF1F7", dark: "#242B37" }
+  line: { light: "#DDE3EC", dark: "#FFFFFF @ 8.5%" }
+  strong-line: { light: "#CBD4E1", dark: "#FFFFFF @ 14%" }
+  ink: { light: "#141923", dark: "#F1F4F8" }
+  ink-2: { light: "#4B5566", dark: "#A6B0C0" }
+  ink-3: { light: "#798599", dark: "#8A95A8" }
+  cobalt: { light: "#1B56D6", dark: "#5E94FF" }
+  cobalt-tint: { light: "#1B56D6 @ 10%", dark: "#5E94FF @ 16%" }
+  live: { light: "#1D9666", dark: "#35C98E" }
+  selection: { light: "#FFFFFF @ 85%", dark: "#FFFFFF @ 9%" }
+  do: { light: "#D63C2F", dark: "#FF6659" }
+  plan: { light: "#1B56D6", dark: "#5E94FF" }
+  delegate: { light: "#B57912", dark: "#E5AA3E" }
+  drop: { light: "#7C8799", dark: "#8A95A8" }
+  quadrant-tint: "quadrant colour @ 9% light, 17% dark"
 typography:
-  headline:
-    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Segoe UI, Helvetica Neue, Arial, sans-serif"
-    fontSize: "22px"
-    fontWeight: 650
-    lineHeight: 1.2
-    letterSpacing: "-0.01em"
-  summary:
-    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Segoe UI, Helvetica Neue, Arial, sans-serif"
-    fontSize: "19px"
-    fontWeight: 400
-    lineHeight: 1.75
-    letterSpacing: "-0.005em"
-  title:
-    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Segoe UI, Helvetica Neue, Arial, sans-serif"
-    fontSize: "15.5px"
-    fontWeight: 600
-    lineHeight: 1.4
-    letterSpacing: "-0.005em"
-  body:
-    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Segoe UI, Helvetica Neue, Arial, sans-serif"
-    fontSize: "14px"
-    fontWeight: 400
-    lineHeight: 1.45
-  body-sm:
-    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Segoe UI, Helvetica Neue, Arial, sans-serif"
-    fontSize: "13.5px"
-    fontWeight: 400
-    lineHeight: 1.6
-  label:
-    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Segoe UI, Helvetica Neue, Arial, sans-serif"
-    fontSize: "12.5px"
-    fontWeight: 600
-    lineHeight: 1.45
-  caption:
-    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Segoe UI, Helvetica Neue, Arial, sans-serif"
-    fontSize: "11.5px"
-    fontWeight: 600
-    lineHeight: 1.3
-    letterSpacing: "0.02em"
-  ios-large-title:
-    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Display, sans-serif"
-    fontSize: "34px"
-    fontWeight: 700
-    letterSpacing: "0.01em"
-  ios-body:
-    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, sans-serif"
-    fontSize: "17px"
-    fontWeight: 400
-    lineHeight: 1.45
-rounded:
-  tag: "6px"
-  nav: "8px"
-  choice: "9px"
-  control: "10px"
-  card: "12px"
-  quadrant: "14px"
-  panel: "16px"
-  full: "99px"
-spacing:
-  hair: "4px"
-  xs: "6px"
-  sm: "8px"
-  gutter: "10px"
-  md: "12px"
-  lg: "16px"
-  section: "22px"
-  panel-x: "32px"
-components:
-  panel:
-    backgroundColor: "{colors.panel}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.panel}"
-    padding: "26px 32px 40px"
-  command-bar:
-    backgroundColor: "{colors.rail-2}"
-    textColor: "{colors.chrome-dim}"
-    rounded: "{rounded.control}"
-    height: "34px"
-    width: "520px"
-    padding: "0 12px"
-  nav-item:
-    textColor: "{colors.chrome-text}"
-    rounded: "{rounded.nav}"
-    height: "32px"
-    padding: "0 10px"
-  nav-item-active:
-    backgroundColor: "{colors.chrome-active}"
-    textColor: "{colors.panel}"
-    rounded: "{rounded.nav}"
-  pill-do:
-    backgroundColor: "{colors.do-tint}"
-    textColor: "{colors.do-ink}"
-    rounded: "{rounded.full}"
-    height: "28px"
-    padding: "0 11px"
-  pill-saved:
-    backgroundColor: "{colors.panel-3}"
-    textColor: "{colors.ink-2}"
-    rounded: "{rounded.full}"
-    height: "28px"
-    padding: "0 11px"
-  tag:
-    backgroundColor: "{colors.panel-3}"
-    textColor: "{colors.ink-2}"
-    typography: "{typography.caption}"
-    rounded: "{rounded.tag}"
-    height: "20px"
-    padding: "0 7px"
-  tag-do:
-    backgroundColor: "{colors.do-tint}"
-    textColor: "{colors.do-ink}"
-  tag-plan:
-    backgroundColor: "{colors.plan-tint}"
-    textColor: "{colors.plan-ink}"
-  tag-delegate:
-    backgroundColor: "{colors.delegate-tint}"
-    textColor: "{colors.delegate-ink}"
-  tag-drop:
-    backgroundColor: "{colors.drop-tint}"
-    textColor: "{colors.drop-ink}"
-  row:
-    rounded: "{rounded.control}"
-    height: "44px"
-    padding: "6px 10px"
-  row-hover:
-    backgroundColor: "{colors.panel-2}"
-  row-selected:
-    backgroundColor: "{colors.select-tint}"
-  ring-check:
-    size: "20px"
-    rounded: "{rounded.full}"
-  date-strip-day:
-    textColor: "{colors.ink-3}"
-    rounded: "{rounded.control}"
-  date-strip-day-current:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.panel}"
-    rounded: "{rounded.control}"
-  time-block-plan:
-    backgroundColor: "{colors.plan-tint}"
-    textColor: "{colors.plan-ink}"
-    rounded: "{rounded.choice}"
-    padding: "5px 9px"
-  segmented:
-    backgroundColor: "{colors.panel-3}"
-    textColor: "{colors.ink-2}"
-    rounded: "{rounded.control}"
-    padding: "3px"
-  ios-capture-bar:
-    backgroundColor: "{colors.panel}"
-    textColor: "{colors.ios-secondary}"
-    rounded: "24px"
-    height: "48px"
+  ui: "SF Pro (system font)"
+  mono: "SF Mono (.monospaced design): timestamps, counts, keycaps, eyebrows only"
+  mac-title: "15pt semibold"
+  phone-title: "32pt bold"
+  note-title: "26pt bold Mac, 24pt bold iPhone"
+  row: "14pt medium title, 12.5pt ink-2 meta"
+  eyebrow: "mono 11pt medium, tracked, uppercase"
+motion:
+  snappy: "spring(response 0.3, damping 1)"
+  move: "spring(response 0.4, damping 1)"
+  land: "spring(response 0.38, damping 0.8)"
+  reduce-motion: "easeInOut 0.15s fade, no travel"
 ---
 
-# Design System: Nook
+# Nook design: Alcove
 
-## Overview
+Quiet Nordic glass with cobalt ink. Chalk (#F5F7FA) and slate (#14181F) grounds, one cobalt accent, system
+materials for anything that floats. Light and Dark are both first-class: every token above has both values,
+and screens are checked in both.
 
-**Creative North Star: "The Daybook on the Desk"**
+The source of truth is `apple/Shared/Theme.swift` (tokens, glyphs, shared views) and
+`apple/Shared/NoteViews.swift` (mentions, note bodies, backlinks). This file describes what they build.
 
-Nook is a graphite desk with white pages laid on it. The window chrome, title bar and sidebar are one dark ground with no separate rail fill; the working surfaces are white panels that float on it with a large radius and a soft drop. Everything the owner reads or acts on lives on white; the dark is only frame and navigation.
+## Principles
 
-Colour is functional, never decorative. Four Eisenhower quadrant hues (Do red, Plan blue, Delegate amber, Drop grey) appear only where a task's quadrant is the information: ring checkboxes, tags, time blocks, counts. The one strong surface is ink black, reserved for the current day.
+- **Native first.** NavigationSplitView, `.inspector`, unified toolbar, TabView, inset grouped lists, system
+  materials. Custom drawing only where the product needs a look the system lacks (glyphs, timeline, matrix).
+- **One accent.** Cobalt marks selection, links, mentions, the primary button and "now". Quadrant colours
+  appear only on glyphs, tints and time chips.
+- **Mono is data.** SF Mono only for timestamps, counts, keycaps and eyebrows. Everything else is SF Pro.
+- **Quiet chrome.** Hairline rules (`line`), no drop shadows on rows, white cards on chalk; in Dark, raised
+  surfaces get lighter, never shadowed.
 
-Density is calm but working: 14px body, 44px rows, 10px gutters between panels. Type is the platform's system face throughout, because the real product is SwiftUI on macOS and iOS; this HTML is a review artifact whose tokens map to native styles.
+## Colour
 
-**Key Characteristics:**
-- Dark graphite chrome, floating white panels (16px radius, soft shadow).
-- A summary sentence whose pill chips are live filters.
-- Quadrant colour on ring checks, tags and time blocks, never as fills of whole surfaces (the Matrix wash fades to white).
-- System type only; numbers tabular.
+Tokens are dynamic colours (`Color(light:dark:)` over NSColor/UIColor providers), so they follow the system
+appearance with no view code. `canvas` is the window ground, `surface` the content column and cards,
+`sidebar` and `inspector` the side columns, `subtle` fills fields and chips. Text uses `ink`, `ink-2`
+(secondary) and `ink-3` (meta, placeholders). `live` is the signed-in and "MCP on" dot.
 
-## Colors
+Quadrants: Do vermilion, Plan cobalt, Delegate amber, Drop slate. Each has a tint at 9% (light) / 17% (dark)
+for chips, drop targets and blocks.
 
-A graphite-and-paper neutral base carrying four quadrant hues, each with a darker ink and a pale tint.
+## Type
 
-### Primary
-- **Ink Black** (ink): primary text and the single solid surface: current date in the strip, toast.
+| Use | Style |
+| --- | --- |
+| Mac toolbar title | 15pt semibold + 13pt ink-3 subtitle |
+| iPhone screen title | mono 11pt cobalt eyebrow over 32pt bold |
+| Section rule | mono 11pt tracked uppercase + count, hairline to the trailing edge |
+| Row | 14pt medium title, 12.5pt ink-2 meta line |
+| Time chip | mono 12pt semibold on the quadrant tint |
+| Keycap | mono 11pt in a `subtle` rounded rect |
+| Note title | 26pt bold (Mac), 24pt bold (iPhone) |
 
-### Secondary (quadrants)
-- **Do Red** (do), **Plan Blue** (plan), **Delegate Amber** (delegate), **Drop Grey** (drop): ring checkbox strokes and fills, quadrant rings in the sidebar and Matrix headers. Delegate and Drop are darkened to hold 3:1 on white.
-- Each has an **ink** for text on its tint (do-ink, plan-ink, delegate-ink, drop-ink) and a **tint** for chip, tag, block and Matrix-wash backgrounds.
-- Plan Blue doubles as the focus colour (focus outline, iPhone active tab). Do Red doubles as alert: the now-line, date-strip markers, iPhone tab badge.
-- **Live Green** (live): status dots only (MCP on, toast check).
+## Glyphs, not rings
 
-### Neutral
-- **Graphite Ground** (ground): window, title bar and sidebar as one surface.
-- **Raised Graphite** (rail-2) with **Graphite Line** (rail-line): the ⌘K bar and other controls sitting on the chrome. **Active Graphite** (chrome-active): current sidebar item.
-- **Chrome Text / Dim / Faint**: sidebar labels, chrome secondary text, counts and group headings.
-- **Paper** (panel), **Mist** (panel-2: hover, free blocks, card faces), **Fog** (panel-3: neutral tags, saved pill, segmented track, icon wells), **Hairline** (line): every border and section rule on white.
-- **Ink 2 / Ink 3**: secondary body and meta text. Ink 3 (#71717a) is the lightest text allowed on white.
-- **Selection Wash** (select-tint): selected row and palette option.
-- iOS surfaces follow system colours: grouped ground (ios-ground), secondary label (ios-secondary).
+`QuadrantGlyph` draws a 17pt mark per quadrant, used for task checks, sidebar rows and the Matrix:
 
-### Named Rules
-**The Colour Means Something Rule.** A quadrant hue appears only on a task's quadrant. Never use it for decoration, emphasis or branding.
+- **Do**: a ring with a diamond dot.
+- **Plan**: a ring, half filled.
+- **Delegate**: a ring with an arrow pointing out.
+- **Drop**: a dashed ring.
 
-**The Three-Part Hue Rule.** Every semantic hue ships as base (rings, dots), ink (text on tint), tint (background). Text never sits in the base hue on a tint.
-
-## Typography
-
-**Display Font:** none; the system face carries every role.
-**Body Font:** SF Pro (via -apple-system, with Segoe UI / Helvetica Neue / Arial fallback)
-
-**Character:** Native and quiet; hierarchy comes from size and weight steps, not a second family. Weights 550 and 650 are used between the standard stops; in SwiftUI map 550 to `.medium`, 650 to `.semibold`.
-
-### Hierarchy
-- **Headline** (650, 22px, -0.01em): view titles (Inbox, Today, Matrix, Notes, Library) and note titles.
-- **Summary** (400, 19px, 1.75): the Inbox summary sentence, max 62ch; pills inside it are 15px/600.
-- **Title** (600, 15.5px, 1.4): card titles. Today panel heading uses 17px/650; detail heading 18px/650.
-- **Body** (400, 14px, 1.45): default UI text; row titles at 550.
-- **Body Small** (400, 13.5px): day note (1.6).
-- **Label** (600, 12.5px): section headings (To do, Saved), meta and secondary row lines at 400.
-- **Caption** (600, 11.5px, 0.02em on sidebar group heads): tags, sidebar group headings, palette group heads, hour labels (11px).
-- **iOS Large Title** (700, 34px) and **iOS Body** (17px): iPhone follows Dynamic Type sizes; grouped list headers are 13px uppercase, the native iOS inset-list idiom.
-
-### Named Rules
-**The System Face Rule.** SF Pro only. No webfont, no display face; the native build uses `Font.system` text styles.
-
-**The Tabular Count Rule.** Every count, time and date numeral uses tabular figures.
-
-## Layout
-
-Mac window: 52px title bar (traffic lights, centred ⌘K bar max 520px, status right), then a three-column body: 232px sidebar, flexible main panel, 360px Today panel (Inbox only; other views drop to two columns). Panels sit 10px apart and 10px from the window edge; the sidebar has no panel, it is the ground.
-
-Inside a panel: 26px top, 32px sides, content max 880px (1100px for Matrix, Notes, Library). Sections separate by 22px with a label heading followed by a hairline rule. Rows are 44px minimum with 12px internal gap and bleed 10px into the gutter so hover washes reach the edges. Matrix is a 2x2 grid with 12px gaps; Library an auto-fill grid of 190px-minimum cards with 14px gaps; Notes a 260px list beside the editor.
-
-Responsive: under 1180px the sidebar narrows to 200px and Today to 320px; under 920px sidebar and Today panel hide, panel padding drops to 20px, Matrix and Notes stack to one column.
-
-iPhone: system layout (390pt frame), large title, inset grouped lists, the capture bar, native four-tab bar (Inbox, Today, Matrix, Library).
-
-## Elevation & Depth
-
-Two layers only: graphite ground and floating paper. Panels carry one soft shadow; everything on a panel is flat, separated by hairlines and tints. Overlays (⌘K palette, toast) lift higher with a broader shadow.
-
-### Shadow Vocabulary
-- **Panel float** (`box-shadow: 0 1px 1px rgba(0,0,0,.18), 0 8px 24px -6px rgba(0,0,0,.45)`): white panels on the ground.
-- **Card hover** (`box-shadow: 0 6px 18px -8px rgba(0,0,0,.25)` plus 1px rise): Library cards on hover only.
-- **Overlay** (`box-shadow: 0 24px 60px -12px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.06)`): ⌘K palette over a 45% graphite scrim.
-- **Toast** (`box-shadow: 0 10px 30px -8px rgba(0,0,0,.5)`).
-- **Segment thumb** (`box-shadow: 0 1px 2px rgba(0,0,0,.12)`).
-
-### Named Rules
-**The Flat Page Rule.** Nothing on a white panel has a drop shadow at rest; the segmented thumb's 1px lift is the one exception. Depth inside a panel is tint and hairline; time blocks use a 1px inset tint ring, not a drop.
-
-## Shapes
-
-Rounded rectangles stepped by scale: tags 6, nav items 8, icon wells and time blocks 9, controls, rows and date cells 10, Library cards 12, Matrix quadrants 14, panels and palette 16. Pills, counts, status chips and checkboxes are fully round. Borders are 1px hairlines on white; the only 2px strokes are ring checkboxes, quadrant rings and the pressed-pill inset ring. iPhone uses native radii: 12 lists and controls, 24 capture bar.
-
-**The Ring Rule.** A task's checkbox is an open ring stroked in its quadrant colour that fills solid with a white check when done. Quadrant identity is always a ring or a tint, never a square swatch.
+Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to the target quadrant.
 
 ## Components
 
-### Command bar (⌘K)
-Raised graphite field centred in the title bar, 34px, control radius, search icon, "Search, or capture anything", ⌘K keycap. Hover lightens border and fill. Opens a white palette (16px radius, 54px input row, results in 38px options, keycap footer).
+- **TaskCheck / TaskRow**: glyph, title, meta (due, block, backlinks), trailing time chip and tag chip.
+- **SavedRow**: kind thumbnail (link, image, whiteboard, video, text), title, `libraryMeta` (host or size,
+  never the kind repeated), and a green dot for agent captures.
+- **SectionRule**: eyebrow plus count, hairline rule.
+- **Timeline**: hour rows in mono, block cards with a quadrant edge, a Do-red now-line with a mono time badge.
+- **DayCell**: week strip day. Today is a filled cobalt pill.
+- **MentionToken**: inline chip for an @mention. Task mentions use the quadrant colour, others cobalt with
+  an icon per kind (link, note, day).
+- **NoteBody**: renders `##` headings, `- [ ]` / `- [x]` checklists (tappable) and paragraphs with mentions.
+  Raw markdown never shows.
+- **BacklinkCard**: the note or task that mentions this one, with a snippet.
+- **Toast**: surface-coloured text on an ink capsule, bottom centre.
 
-### Sidebar navigation
-Items 32px on the ground, 8px radius, 16px stroke icon, count right-aligned in faint chrome. Hover a near-ground wash; current item Active Graphite with white text. Groups (Quadrants with quadrant rings and counts, Library kinds) under caption headings.
+## Mac
 
-### Summary sentence with pills
-Signature component. A plain sentence at summary size where each count is a pill button (28px, full radius, 15px/600) in its semantic tint: Do, saved. A pill is a live filter; pressed state is a 2px inset ring in its own text colour.
+- **Window**: NavigationSplitView (sidebar 200–280pt) with a unified toolbar. The toolbar holds the title,
+  the ⌘K search field, a cobalt Capture button and the inspector toggle.
+- **Sidebar**: Inbox, Today, Matrix, Notes, Library; then Quadrants and Library kinds with mono counts.
+  Footer shows the account host with a "MCP" chip when signed in, or the sign-in prompt.
+- **Inbox**: scope bar (All, To do, Saved), quadrant load readout ("3 Do · 1 Plan · 1 Del"), To do and Saved
+  sections. The `.inspector` shows Today (week strip, timeline, day note) or the selected item's detail.
+- **Today**: week strip, planned total, timeline, the day note and what it links to.
+- **Matrix**: one continuous 2×2 plane with axis labels (urgent → , important ↑) and a crosshair. Drags track
+  the pointer 1:1, lift the row (scale 1.02, tilt −1.8°), glow the target quadrant and land with momentum
+  (`Motion.project`). Every row also has "Move to" accessibility actions.
+- **Notes**: a 284pt list (title, mono date, snippet, backlink count) beside the note: eyebrow
+  ("EDITED … · N MENTIONS · N BACKLINKS"), title, body, "Mentioned in" cards.
+- **Library**: kind segments over a card grid.
+- **⌘K palette**: frosted panel, search plus capture. ↵ to Inbox, ⌘↵ to Do.
+- **⌘⇧Space capture HUD**: a 680pt frosted (`.hudWindow`) panel from anywhere. Destination pill on the
+  trailing edge, chips for ↵ Inbox, ⌘1 Do, ⌘2 Plan, ⌘T Today (Today adds a 30-minute block at the next free
+  half hour). A clipboard URL is offered as a link capture.
 
-### Buttons
-- **Back / ghost**: Ink 3 text, Mist on hover.
-- **Segmented control**: Fog track, white pressed thumb with segment shadow.
+## iPhone
 
-### Rows and ring checks
-44px rows: ring check (20px, 2px quadrant stroke), title and meta, then tags. Done rows strike through in Ink 3. Saved rows lead with a 32px icon well or thumbnail. Hover Mist, selected Selection Wash.
+- **TabView**: Inbox (badge: open Do count), Today, Matrix, Notes, Library.
+- **Inbox**: header with Settings, segmented To do / Saved, inset grouped sections, and a capture bar in the
+  bottom safe area that expands to destination pills, mic and send.
+- **Today**: week strip, timeline card, day note card.
+- **Matrix**: a 2×2 switcher of quadrant cards (count, job) over the selected quadrant's list. Rows swipe,
+  drag onto a card, or use Move actions.
+- **Notes**: search, recently edited list, note screen with body and "Mentioned in" backlinks.
+- **Library**: kind segments over rows.
 
-### Tags and @mentions
-Tags: 20px, 6px radius, caption type, Fog neutral or quadrant tint plus ink. Mentions: inline tint chips (plan for saves, Do for tasks).
+## Motion
 
-### Today panel
-Today heading, date strip of seven cells (current day solid ink, Do-red marker dot under days with work), hour grid with tinted time blocks by kind and a Do-red now-line, then the day note.
+Springs only, so every animation can be interrupted and redirected:
 
-### iPhone
-Native tab bar with Plan Blue active tint and Do-red badge. Capture bar: white, 48px, full round, mic in a black circle.
+- `snappy` (0.3s, no bounce) for state changes.
+- `move` (0.4s, no bounce) when something changes place.
+- `land` (0.38s, slight bounce) after a drag or flick that carried momentum.
 
-## Do's and Don'ts
+Drags follow the finger 1:1, and the release projects momentum with Apple's deceleration rate (0.998).
+With Reduce Motion, `Motion.pick` swaps every spring for a 0.15s cross-fade and nothing travels.
+Capture, quadrant switches and moves give haptic feedback (`sensoryFeedback`); on Mac, hovering a drop target snaps with an alignment tick.
 
-### Do:
-- **Do** keep chrome (title bar, sidebar) one graphite ground and put every readable surface on floating white panels (16px radius, panel float shadow).
-- **Do** use quadrant colour as ring, tint and ink only.
-- **Do** make counts in the summary sentence pill filters, not static text.
-- **Do** map type to SF system text styles and colours to named asset colours when porting to SwiftUI; use native controls (tab bar, segmented, lists) on iPhone.
-- **Do** keep text on white at Ink 3 (#71717a) or darker.
+## Icon and launch
 
-### Don't:
-- **Don't** give the sidebar its own fill or a panel; it is the ground.
-- **Don't** put drop shadows on elements inside a panel at rest (segmented thumb excepted).
-- **Don't** use the base quadrant hue as text on its tint; use the ink.
-- **Don't** load a webfont or display face.
+`apple/Design/AppIcon.svg`: a cobalt glass tile, a mineral-white niche, a cobalt shelf and a vermilion
+diamond (the Do mark). `apple/Design/render.sh` renders the asset catalogs, the launch mark and
+`AppIcon-256.png` (the OAuth logo). The iOS launch screen is the mark on `canvas`.
+
+## Accessibility
+
+- Identifiers are part of the test contract (`task.<title>`, `scope.<s>`, `quadrant.<q>`, `note.title`, …);
+  keep them stable.
+- Quadrants differ by glyph shape as well as colour; task checks read "Done: <title>".
+- Text contrast is checked in Light and Dark.

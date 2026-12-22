@@ -8,7 +8,7 @@ test('signed out, Settings offers Sign in with Google and the seeded data still 
 
   await expect(screen.getByTestId('count.todo')).toHaveText('5');
   await screen.getByTestId('check.Pay electricity bill').tap();
-  await expect(screen.getByTestId('pill.todo')).toHaveText('2 to do');
+  await expect(screen.getByTestId('scope.todo')).toHaveText('To do · 4');
 
   await screen.getByRole('button', 'Settings').tap();
   await expect(screen.getByRole('button', 'Sign in with Google')).toBeVisible();

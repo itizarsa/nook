@@ -50,13 +50,13 @@ final class NookMacUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts["section.\(id)"].waitForExistence(timeout: 5), id)
             waitFor("count.\(id)", toBe: count)
         }
-        waitFor("pill.todo", toBe: "3 tasks")
+        waitFor("load.do", toBe: "3 Do")
         XCTAssertTrue(app.descendants(matching: .any)["today-panel"].exists)
     }
 
     func testTickingDoTaskUpdatesCounts() {
         app.buttons["check.Pay electricity bill"].firstMatch.click()
-        waitFor("pill.todo", toBe: "2 tasks")
+        waitFor("load.do", toBe: "2 Do")
         waitFor("nav.quadrant.do", toBe: "2")
         waitFor("nav.inbox", toBe: "8")
     }
@@ -76,7 +76,7 @@ final class NookMacUITests: XCTestCase {
         require(field)
         field.typeText("Call the plumber")
         field.typeKey(.return, modifierFlags: .command)
-        waitFor("pill.todo", toBe: "4 tasks")
+        waitFor("load.do", toBe: "4 Do")
         XCTAssertTrue(app.descendants(matching: .any)["task.Call the plumber"].waitForExistence(timeout: 5))
     }
 
@@ -103,5 +103,29 @@ final class NookMacUITests: XCTestCase {
         require(app.buttons["auth.signIn"])
         XCTAssertFalse(app.descendants(matching: .any)["auth.account"].exists)
         require(app.buttons["auth.prompt"])
+    }
+
+    func testDraggingATaskMovesItToAnotherQuadrant() {
+        app.buttons["nav.matrix"].firstMatch.click()
+        let row = app.descendants(matching: .any)["matrix.task.Pay electricity bill"].firstMatch
+        require(row)
+        let target = app.descendants(matching: .any)["quadrant.delegate"].firstMatch
+        require(target)
+        // Grab the row past its glyph and drop it in the middle of Delegate.
+        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.2, thenDragTo: target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)),
+                    withVelocity: XCUIGestureVelocity(400), thenHoldForDuration: 0.3)
+        waitFor("matrix.count.do", toBe: "2")
+        waitFor("matrix.count.delegate", toBe: "3")
+    }
+
+    func testNotesRenderMarkdownAndBacklinks() {
+        app.buttons["nav.notes"].firstMatch.click()
+        waitFor("count.notes", toBe: "4")
+        require(app.descendants(matching: .any)["note.title"])
+        // Headings and checklists render; no raw markdown reaches the screen.
+        XCTAssertTrue(app.staticTexts["Storage & sync"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '##' OR label CONTAINS '- ['")).firstMatch.exists)
+        XCTAssertTrue(app.descendants(matching: .any).containing(NSPredicate(format: "label BEGINSWITH 'Capture panel ergonomics'")).firstMatch.exists)
     }
 }

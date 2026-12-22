@@ -11,11 +11,11 @@ struct NookMacApp: App {
             RootView()
                 .environment(delegate.model)
                 .environment(delegate.ui)
-                .frame(minWidth: 920, minHeight: 600)
+                .frame(minWidth: 960, minHeight: 600)
+                .tint(Theme.cobalt)
         }
-        .windowStyle(.hiddenTitleBar)
-        .windowBackgroundDragBehavior(.enabled)
-        .defaultSize(width: 1360, height: 860)
+        .windowToolbarStyle(.unified)
+        .defaultSize(width: 1240, height: 780)
         .commands {
             CommandGroup(after: .newItem) {
                 Button("Search or Capture…") { delegate.ui.paletteOpen.toggle() }
@@ -57,6 +57,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         hotKey = HotKey { [weak self] in self?.showCapturePanel() }
+        #if DEBUG
+        // Screenshots without input: `-nookScreen matrix`, `-nookPalette YES`, `-nookCapture "text"`, `-nookSelect <title>`.
+        let d = UserDefaults.standard
+        if let mode = d.string(forKey: "nookAppearance") { NSApp.appearance = NSAppearance(named: mode == "dark" ? .darkAqua : .aqua) }
+        if let size = d.string(forKey: "nookWindowSize")?.split(separator: "x").compactMap({ Double($0) }), size.count == 2 {
+            // Re-applied after a window manager has had its say.
+            for delay in [0.3, 1.5, 2.5] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                    guard let w = NSApp.windows.first(where: { $0.isVisible && !($0 is NSPanel) }), let screen = w.screen ?? NSScreen.main else { return }
+                    let f = screen.visibleFrame
+                    w.setFrame(NSRect(x: f.midX - size[0] / 2, y: f.midY - size[1] / 2, width: size[0], height: size[1]), display: true)
+                }
+            }
+        }
+        if let name = d.string(forKey: "nookScreen"), let screen = UIState.Screen(rawValue: name) { ui.screen = screen }
+        if d.bool(forKey: "nookPalette") { ui.paletteOpen = true }
+        if let title = d.string(forKey: "nookSelect") {
+            ui.highlight = model.snapshot.inbox.todo.first { $0.title == title }?.id
+        }
+        if let text = d.string(forKey: "nookCapture") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                self?.showCapturePanel()
+                self?.capturePanel?.prefill(text, destination: CaptureDestination(rawValue: d.string(forKey: "nookDestination") ?? "") ?? .inbox)
+            }
+        }
+        #endif
     }
 
     func showCapturePanel() {
@@ -70,24 +96,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 /// View state that isn't data: current screen, filters, selection, palette, toast.
 @MainActor @Observable
 final class UIState {
-    enum Screen: String, CaseIterable { case inbox, today, matrix, notes, library }
+    enum Screen: String, CaseIterable {
+        case inbox, today, matrix, notes, library
+        var title: String { rawValue.capitalized }
+    }
     enum Filter: String { case todo, saved }
 
     var screen: Screen = .inbox { didSet { selection = nil; filter = nil } }
     var filter: Filter?
     var selection: String?
+    /// A row shown as focused without opening its detail (keyboard focus, debug screenshots).
+    var highlight: String?
+    var inspectorShown = true
     var libraryKind: Kind?
     var paletteOpen = false
     var toastMessage: String?
     @ObservationIgnored var toastTask: Task<Void, Never>?
 
     func toast(_ message: String) {
-        withAnimation(.easeOut(duration: 0.2)) { toastMessage = message }
+        withAnimation(Motion.snappy) { toastMessage = message }
         toastTask?.cancel()
         toastTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(2.2))
             guard !Task.isCancelled else { return }
-            withAnimation(.easeOut(duration: 0.2)) { self?.toastMessage = nil }
+            withAnimation(Motion.snappy) { self?.toastMessage = nil }
         }
     }
 
@@ -96,6 +128,7 @@ final class UIState {
         guard url.scheme == "nook", let id = url.pathComponents.last, model.item(id) != nil else { return .systemAction }
         screen = .inbox
         selection = id
+        inspectorShown = true
         return .handled
     }
 }
