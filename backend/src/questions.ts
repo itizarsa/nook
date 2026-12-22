@@ -1,6 +1,5 @@
 import { Clock, Effect } from "effect"
 import { BadRequest, type Item, NotFound } from "./domain.ts"
-import { Ntfy } from "./Ntfy.ts"
 import { Store } from "./Store.ts"
 
 /** Creates an Inbox item (agent captures and questions). */
@@ -38,7 +37,6 @@ export const ask = Effect.fn("ask")(function*(input: {
       ...(input.context === undefined ? {} : { context: input.context })
     }
   })
-  yield* (yield* Ntfy).question(item)
   return item
 })
 

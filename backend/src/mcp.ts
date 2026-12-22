@@ -1,7 +1,6 @@
 import { Effect, Layer, Schema } from "effect"
 import { McpProtocol, McpServer, Tool, Toolkit } from "effect/ai"
 import { Item, NotFound, Quadrant } from "./domain.ts"
-import { Ntfy } from "./Ntfy.ts"
 import { ask, create } from "./questions.ts"
 import { Store } from "./Store.ts"
 
@@ -71,7 +70,7 @@ const notFound = (e: NotFound) => Effect.fail({ error: "not_found", message: e.m
 
 const ToolHandlers = NookTools.toLayer(Effect.gen(function*() {
   const store = yield* Store
-  const services = yield* Effect.context<Store | Ntfy>()
+  const services = yield* Effect.context<Store>()
   return NookTools.of({
     ask: (input) => ask(input).pipe(Effect.map((item) => ({ id: item.id })), Effect.provide(services)),
     wait_for_answer: Effect.fn(function*({ id, timeoutSec }) {

@@ -5,14 +5,12 @@ import { HttpRouter, HttpServer } from "effect/http"
 import type { Env } from "../alchemy.run.ts"
 import { Auth, Bindings, RestRoutes } from "./http.ts"
 import { McpRoutes } from "./mcp.ts"
-import { Ntfy } from "./Ntfy.ts"
 import { Store } from "./Store.ts"
 
 const bindings = env as unknown as Env
 
 const Services = Store.layer.pipe(
   Layer.provideMerge(D1Client.layer({ db: bindings.DB })),
-  Layer.merge(Ntfy.layer({ topic: bindings.NTFY_TOPIC ?? "", server: bindings.NTFY_URL ?? "https://ntfy.sh" })),
   Layer.merge(Layer.succeed(Bindings, Bindings.of({ token: bindings.NOOK_TOKEN, media: bindings.MEDIA })))
 )
 

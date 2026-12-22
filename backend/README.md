@@ -11,7 +11,7 @@ bun install
 ## Dev
 
 ```sh
-echo 'NOOK_TOKEN=dev-token' > .env   # NTFY_TOPIC=... to try push
+echo 'NOOK_TOKEN=dev-token' > .env
 bun run dev                          # alchemy dev: workerd + local D1/R2 at http://localhost:1337
 curl -H 'Authorization: Bearer dev-token' localhost:1337/v1/changes
 ```
@@ -27,7 +27,7 @@ bun run typecheck
 bun run test
 ```
 
-The tests are end to end: `test/setup.ts` starts two `alchemy dev` stages (one with `NTFY_TOPIC` set, one without) in their own `.alchemy/test-*` dirs, plus a local server that captures ntfy posts, then hits the Workers over HTTP.
+The tests are end to end: `test/setup.ts` starts an `alchemy dev` stage in its own `.alchemy/test-*` dir, then hits the Worker over HTTP.
 
 ## Layout
 

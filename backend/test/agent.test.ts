@@ -1,8 +1,5 @@
-import { expect, inject, test } from "vitest"
+import { expect, test } from "vitest"
 import { api, mcpSession } from "./client.ts"
-
-const ntfyPosts = async (): Promise<Array<{ path: string; headers: Record<string, string>; body: string }>> =>
-  (await fetch(inject("ntfyUrl"))).json<any>()
 
 test("ask, see it in the inbox and changes, wait, answer over REST, wait returns the answer", async () => {
   const mcp = await mcpSession()
@@ -45,11 +42,6 @@ test("ask, see it in the inbox and changes, wait, answer over REST, wait returns
 
   expect(await waiting).toEqual({ status: "answered", answer: item.meta.answer })
   expect(await mcp.call("wait_for_answer", { id })).toEqual({ status: "answered", answer: item.meta.answer })
-
-  const posts = (await ntfyPosts()).filter((p) => p.body === question)
-  expect(posts).toHaveLength(1)
-  expect(posts[0]).toMatchObject({ path: "/nook-test" })
-  expect(posts[0]!.headers.click).toBe(`nook://item/${id}`)
 })
 
 test("answer validation", async () => {
@@ -70,11 +62,4 @@ test("capture lands in the inbox", async () => {
   expect(items.find((i: any) => i.id === id)).toMatchObject({ kind: "link", meta: { url: "https://effect.website" } })
   const task = await mcp.call("capture", { kind: "task", title: "Pay rent", quadrant: "do" })
   expect(await mcp.call("get_item", { id: task.id })).toMatchObject({ kind: "task", quadrant: "do", backlinks: [] })
-})
-
-test("no ntfy post when NTFY_TOPIC is unset", async () => {
-  const mcp = await mcpSession(inject("quietUrl"))
-  const question = `Quiet? ${crypto.randomUUID()}`
-  await mcp.call("ask", { question, choices: ["yes"], agent: "claude" })
-  expect((await ntfyPosts()).filter((p) => p.body === question)).toEqual([])
 })
