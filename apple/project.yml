@@ -1,0 +1,69 @@
+name: Nook
+options:
+  bundleIdPrefix: dev.itizarsa.nook
+  deploymentTarget:
+    macOS: "15.0"
+    iOS: "18.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGN_IDENTITY: ""
+    ENABLE_USER_SCRIPT_SANDBOXING: "YES"
+    GENERATE_INFOPLIST_FILE: "YES"
+    DEAD_CODE_STRIPPING: "YES"
+packages:
+  NookKit:
+    path: NookKit
+targets:
+  NookMac:
+    type: application
+    platform: macOS
+    sources: [Mac, Shared]
+    dependencies:
+      - package: NookKit
+    settings:
+      base:
+        PRODUCT_NAME: Nook
+        PRODUCT_BUNDLE_IDENTIFIER: dev.itizarsa.nook.mac
+        INFOPLIST_KEY_CFBundleDisplayName: Nook
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        INFOPLIST_KEY_NSHumanReadableCopyright: ""
+  NookiOS:
+    type: application
+    platform: iOS
+    sources: [iOS, Shared]
+    dependencies:
+      - package: NookKit
+    settings:
+      base:
+        PRODUCT_NAME: Nook
+        PRODUCT_BUNDLE_IDENTIFIER: dev.itizarsa.nook.ios
+        TARGETED_DEVICE_FAMILY: "1"
+        INFOPLIST_KEY_CFBundleDisplayName: Nook
+        INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+  NookMacUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [MacUITests]
+    dependencies:
+      - target: NookMac
+    settings:
+      base:
+        TEST_TARGET_NAME: NookMac
+        PRODUCT_BUNDLE_IDENTIFIER: dev.itizarsa.nook.mac.uitests
+schemes:
+  NookMac:
+    build:
+      targets:
+        NookMac: all
+    test:
+      targets: [NookMacUITests]
+  NookiOS:
+    build:
+      targets:
+        NookiOS: all

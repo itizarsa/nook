@@ -1,0 +1,5 @@
+build/
+out/
+Nook.xcodeproj/
+NookKit/.build/
+NookKit/.swiftpm/
