@@ -139,7 +139,7 @@ public actor OAuthClient {
     let now: @Sendable () -> Date
     var refreshing: Task<OAuthTokens, Error>?
 
-    public init(server: URL, store: any SecretStore, session: URLSession = .shared, now: @escaping @Sendable () -> Date = Date.init) {
+    public init(server: URL, store: any SecretStore, session: URLSession = .shared, now: @escaping @Sendable () -> Date = { Date() }) {
         self.server = server
         self.store = store
         self.session = session

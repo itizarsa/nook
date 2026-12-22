@@ -48,7 +48,7 @@ public final class MemoryStore: SecretStore, @unchecked Sendable {
 }
 
 /// Server URL and the Advanced service token. The OAuth login lives in the same secret store (see `OAuthClient`).
-public struct SyncSettings: Sendable {
+public struct SyncSettings: @unchecked Sendable { // UserDefaults is thread-safe
     public static let defaultServer = URL(string: "https://nook.arshath.me")!
     public static let urlKey = "nook.serverURL"
     public static let clientIdKey = "nook.accessClientId"
