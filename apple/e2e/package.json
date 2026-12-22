@@ -1,0 +1,16 @@
+{
+  "name": "nook-apple-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:ios": "e2e run --target ios",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@e2e-dev/mobile": "0.13.1",
+    "@types/node": "^22.0.0",
+    "ai": "^7.0.0",
+    "e2e": "0.26.1",
+    "typescript": "^5.9.0"
+  }
+}

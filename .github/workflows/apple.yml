@@ -1,0 +1,139 @@
+name: apple
+
+on:
+  pull_request:
+    paths: ['apple/**', 'docs/api.md', '.github/workflows/apple.yml']
+  push:
+    branches: [main]
+    paths: ['apple/**', 'docs/api.md', '.github/workflows/apple.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  E2E_TELEMETRY_DISABLED: '1'
+  HOMEBREW_NO_AUTO_UPDATE: '1'
+  HOMEBREW_NO_INSTALL_CLEANUP: '1'
+  NSUnbufferedIO: 'YES'
+
+jobs:
+  apple:
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash # -eo pipefail, so a failure piped into xcbeautify fails the step
+        working-directory: apple
+    steps:
+      - uses: actions/checkout@v7
+
+      # Boots while the code builds.
+      - name: Boot an iOS 18 simulator
+        run: |
+          set -euo pipefail
+          UDID=$(xcrun simctl list devices available -j | jq -r '
+            [.devices | to_entries[] | select(.key | test("SimRuntime.iOS-18")) | .value[] | select(.name == "iPhone 16")]
+            | last | .udid')
+          echo "SIMULATOR_UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/spm
+            apple/NookKit/.build
+          key: spm-${{ runner.os }}-${{ hashFiles('apple/NookKit/Package.swift', 'apple/NookKit/Package.resolved') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      - run: brew install xcodegen
+
+      - name: NookKit tests
+        working-directory: apple/NookKit
+        run: swift test 2>&1 | xcbeautify
+
+      - id: xcodegen
+        run: xcodegen generate
+
+      - name: Mac app and UI tests
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild test -project Nook.xcodeproj -scheme NookMac -destination 'platform=macOS' \
+            -derivedDataPath build -clonedSourcePackagesDirPath ~/spm \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+            2>&1 | tee build/mac-test.log | xcbeautify || {
+              grep -A60 -m1 -E 'Inbox never appeared|error: .*missing' build/mac-test.log
+              exit 1
+            }
+
+      - name: iOS app for the simulator
+        if: ${{ !cancelled() && steps.xcodegen.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          xcodebuild build -project Nook.xcodeproj -scheme NookiOS -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64 \
+            -derivedDataPath build -clonedSourcePackagesDirPath ~/spm CODE_SIGNING_ALLOWED=NO \
+            | xcbeautify
+
+      - uses: actions/setup-node@v7
+        if: ${{ !cancelled() && steps.xcodegen.outcome == 'success' }}
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apple/e2e/package-lock.json
+
+      # agent-device compiles its XCUITest runner on first use; keep only that build.
+      - uses: actions/cache@v6
+        if: ${{ !cancelled() && steps.xcodegen.outcome == 'success' }}
+        with:
+          path: ~/.agent-device/apple-runner/derived
+          key: agent-device-runner-${{ runner.os }}-${{ hashFiles('apple/e2e/package-lock.json') }}
+
+      - name: iOS e2e
+        if: ${{ !cancelled() && steps.xcodegen.outcome == 'success' }}
+        working-directory: apple/e2e
+        run: |
+          set -euo pipefail
+          npm ci
+          xcrun simctl bootstatus "$SIMULATOR_UDID"
+          xcrun simctl install "$SIMULATOR_UDID" ../build/Build/Products/Debug-iphonesimulator/Nook.app
+          npx e2e run --target ios --reporter list,junit
+
+      - name: Upload test evidence
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-evidence
+          path: |
+            apple/e2e/.e2e
+            ~/.agent-device/daemon.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # Unsigned builds to sideload, on main only.
+      - name: Release builds
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          for args in "-scheme NookMac -destination generic/platform=macOS" "-scheme NookiOS -sdk iphoneos -destination generic/platform=iOS"; do
+            xcodebuild build -project Nook.xcodeproj $args -configuration Release \
+              -derivedDataPath build -clonedSourcePackagesDirPath ~/spm CODE_SIGNING_ALLOWED=NO | xcbeautify
+          done
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/Nook.app out/Payload/
+          (cd out && zip -qry Nook.ipa Payload)
+          ditto -c -k --keepParent build/Build/Products/Release/Nook.app out/Nook-mac.zip
+
+      - name: Upload apps
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: nook-apps
+          path: |
+            apple/out/Nook.ipa
+            apple/out/Nook-mac.zip
+          retention-days: 30
