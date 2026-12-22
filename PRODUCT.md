@@ -13,7 +13,7 @@ Native Apple app: macOS 15+ (primary, SwiftUI + AppKit) and iOS 18+ (SwiftUI + U
 - Clients: SwiftUI for Mac and iPhone. The iPhone app is sideloaded through SideStore with a free Apple ID (no paid Developer Program), so: no CloudKit, no APNs; widget + Share Extension + app fit the 3-app limit.
 - Backend: Effect (TypeScript) on a Cloudflare Worker, D1 for data, R2 for full media copies, deployed with Alchemy. Durable Objects only if needed.
 - Agent access: remote MCP server on the Worker. Agent questions wait via D1 + a long-poll `wait_for_answer` tool.
-- Agent-question alerts on iPhone: ntfy push, tap opens the app by URL scheme.
+- No push alerts: agent questions show when the app is open; the waiting card and tab badge surface them.
 - Swift builds and simulators need the Mac; the backend and prototypes build on the Linux devbox.
 
 ## Users

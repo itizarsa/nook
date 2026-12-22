@@ -78,7 +78,3 @@ Sessionless protocol `2026-07-28` only. Workers spread requests across isolates,
 | `search` | `{ query }` | `{ items: [{ id, kind, title }] }` |
 | `get_item` | `{ id }` | Item with `backlinks: [{ id, title }]` |
 | `list_inbox` | `{}` | `{ items }` in the Inbox, newest first |
-
-## Push
-
-When a question is created, the Worker posts to ntfy (`NTFY_TOPIC` secret) with a click URL `nook://item/<id>`. Optional: skipped when the secret is unset.
