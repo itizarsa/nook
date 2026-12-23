@@ -1,5 +1,14 @@
 name: release
 
+# A pushed v* tag builds the Mac zip, Nook.ipa and the AltStore source and publishes them as a release.
+#
+# The Mac app is signed with the self-signed `nook-codesign` certificate from the CODESIGN_P12_BASE64 and
+# CODESIGN_P12_PASSWORD secrets (no Apple Developer ID, so it isn't notarized; the Homebrew cask clears its
+# quarantine). Every release has to carry that one identity: an ad-hoc signature is a new identity per build,
+# and macOS then asks for the login keychain password before an upgrade can read its `app.nook.sync` item.
+#
+# macos-26 for the macOS 26 SDK: an app built against an older SDK runs in the old-look compatibility mode on
+# macOS 26 and later, without the integrated toolbar and with the window chrome laid out differently.
 on:
   push:
     tags: ['v*']
@@ -13,7 +22,7 @@ env:
 
 jobs:
   release:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 45
     defaults:
       run:
@@ -22,9 +31,39 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - run: brew install xcodegen && xcodegen generate
+      - run: brew install xcodegen && xcodegen generate && xcodebuild -version
 
-      # Mac: ad-hoc signed so it launches on Apple silicon. iOS: unsigned, for sideloading.
+      - name: Import signing certificate
+        working-directory: .
+        env:
+          P12_BASE64: ${{ secrets.CODESIGN_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.CODESIGN_P12_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$P12_BASE64" ] || [ -z "$P12_PASSWORD" ]; then
+            echo "::error::Set the CODESIGN_P12_BASE64 and CODESIGN_P12_PASSWORD secrets: a release must carry the nook-codesign identity."
+            exit 1
+          fi
+          umask 077
+          keychain="$RUNNER_TEMP/codesign.keychain-db"
+          keychain_password=$(openssl rand -hex 24)
+          echo "::add-mask::$keychain_password"
+          printf '%s' "$P12_BASE64" | base64 --decode > "$RUNNER_TEMP/codesign.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/codesign.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign > /dev/null
+          rm -f "$RUNNER_TEMP/codesign.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" > /dev/null
+          existing=$(security list-keychains -d user | tr -d '"' | xargs)
+          # shellcheck disable=SC2086 # one path per word
+          security list-keychains -d user -s "$keychain" $existing
+          security find-identity -p codesigning "$keychain" | grep -q '"nook-codesign"' || {
+            echo "::error::The certificate in CODESIGN_P12_BASE64 isn't the nook-codesign identity."
+            exit 1
+          }
+
+      # Mac: built unsigned, then signed with nook-codesign (nested code first). iOS: unsigned, for sideloading.
       - name: Build
         run: |
           set -euo pipefail
@@ -33,12 +72,17 @@ jobs:
           common=(-project Nook.xcodeproj -configuration Release -derivedDataPath build
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER")
           xcodebuild build "${common[@]}" -scheme NookMac -destination generic/platform=macOS \
-            CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= | xcbeautify
+            CODE_SIGNING_ALLOWED=NO | xcbeautify
           xcodebuild build "${common[@]}" -scheme NookiOS -sdk iphoneos -destination generic/platform=iOS \
             CODE_SIGNING_ALLOWED=NO | xcbeautify
           app=build/Build/Products/Release/Nook.app
           lipo -archs "$app/Contents/MacOS/Nook"
-          codesign -dv "$app"
+          find "$app/Contents" -depth \( -name '*.framework' -o -name '*.dylib' -o -name '*.appex' -o -name '*.xpc' \) \
+            -exec codesign --force --timestamp=none --sign nook-codesign {} \;
+          codesign --force --timestamp=none --sign nook-codesign "$app"
+          codesign --verify --deep --strict "$app"
+          codesign -dvv "$app" 2>&1 | grep -E "^(Identifier|Authority|Signature)=" | tee -a "$GITHUB_STEP_SUMMARY"
+          codesign -d -r- "$app" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
           scripts/package-ipa.sh
           ditto -c -k --keepParent "$app" "out/Nook-$VERSION.zip"
 
