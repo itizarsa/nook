@@ -8,7 +8,7 @@ Native Apple app: macOS 15+ (primary, SwiftUI + AppKit) and iOS 18+ (SwiftUI + U
 
 ## Stack
 
-- Clients: SwiftUI for Mac and iPhone. The iPhone app is sideloaded through SideStore with a free Apple ID (no paid Developer Program), so: no CloudKit, no APNs; widget + Share Extension + app fit the 3-app limit.
+- Clients: SwiftUI for Mac and iPhone. The iPhone app is sideloaded through AltStore Classic with a free Apple ID (no paid Developer Program), so: no CloudKit, no APNs. The free ID allows 3 active apps and AltStore, the app and each extension each count, so Nook gets exactly one extension: the Share Extension. No widget.
 - Backend: Effect (TypeScript) on a Cloudflare Worker, D1 for data, R2 for full media copies, deployed with Alchemy. Durable Objects only if needed.
 - Agent access: agents can capture into and read from the inbox over MCP.
 - No push alerts.
@@ -29,7 +29,7 @@ Everything the owner and their agents capture lands in ONE inbox. Notes, tasks, 
 ## Operating Context
 
 - Mac: global ⌘⇧Space capture panel, menu bar, ⌘K "Search, or capture anything".
-- iPhone: Share Extension (images, videos, links, text kept as full copies), widget, Shortcuts.
+- iPhone: Share Extension (images, videos, links, text kept as full copies, with an optional note), Shortcuts. The extension works offline: it leaves each share in the App Group and the app files it into the Inbox and uploads the media.
 - Agents (local and on a remote EC2 devbox) connect over MCP to capture, search and read items.
 
 ## Capabilities and Constraints

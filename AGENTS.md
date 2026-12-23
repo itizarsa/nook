@@ -14,5 +14,5 @@ Personal capture, Eisenhower tasks, day planner, and one inbox that coding agent
 - Deploy prod (`nook.arshath.me`) only when the owner asks, from the main checkout on the devbox: Alchemy's state lives only in its `backend/.alchemy/`. Command: `cd backend && set -a && . ~/.config/nook/env && set +a && mise x node@26.15.1 -- bun alchemy deploy --stage prod --no-input --yes < /dev/null`. Tests use local emulation (`alchemy dev`).
 - Releases: push a `v*` tag; `release.yml` publishes the Mac zip, `Nook.ipa` and the AltStore source `altstore.json`, then bump `Casks/nook.rb` in github.com/itizarsa/homebrew-tap.
 - Prefer end-to-end tests: real HTTP against the local Worker for `backend/`, and [e2e](https://github.com/e2e-inc/e2e) (`*.e2e.ts`, locator-only steps so CI needs no model) for the apps.
-- iOS ships sideloaded with a free Apple ID: no CloudKit, no APNs, no paid entitlements. Keep app + extensions at 3 or fewer.
+- iOS ships sideloaded with AltStore and a free Apple ID: no CloudKit, no APNs, no paid entitlements. The ID allows 3 apps and AltStore, the app and each extension count, so Nook keeps its one Share Extension and adds no other.
 - Look up library docs with Context7 before using Effect, Alchemy, GRDB or e2e APIs; they move fast.
