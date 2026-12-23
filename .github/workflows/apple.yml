@@ -123,9 +123,7 @@ jobs:
             xcodebuild build -project Nook.xcodeproj $args -configuration Release \
               -derivedDataPath build -clonedSourcePackagesDirPath ~/spm CODE_SIGNING_ALLOWED=NO | xcbeautify
           done
-          mkdir -p out/Payload
-          cp -R build/Build/Products/Release-iphoneos/Nook.app out/Payload/
-          (cd out && zip -qry Nook.ipa Payload)
+          scripts/package-ipa.sh
           ditto -c -k --keepParent build/Build/Products/Release/Nook.app out/Nook-mac.zip
 
       - name: Upload apps

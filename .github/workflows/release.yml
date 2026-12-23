@@ -39,21 +39,24 @@ jobs:
           app=build/Build/Products/Release/Nook.app
           lipo -archs "$app/Contents/MacOS/Nook"
           codesign -dv "$app"
-          mkdir -p out/Payload
-          cp -R build/Build/Products/Release-iphoneos/Nook.app out/Payload/
-          (cd out && zip -qry Nook.ipa Payload)
+          scripts/package-ipa.sh
           ditto -c -k --keepParent "$app" "out/Nook-$VERSION.zip"
 
       # AltStore source, served from releases/latest/download/altstore.json. AltStore refuses an
-      # install whose privacy keys differ from the source's, so they are read from the built app.
+      # install whose entitlements or privacy keys differ from the source's, so they are read from the
+      # entitlements files and the built app and its Share Extension.
       - name: AltStore source
         run: |
           python3 - <<'PY'
-          import datetime, json, os, plistlib
+          import datetime, glob, json, os, plistlib
           repo, tag, version = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_REF_NAME"], os.environ["VERSION"]
-          with open("out/Payload/Nook.app/Info.plist", "rb") as f:
-              info = plistlib.load(f)
-          privacy = {k: v for k, v in info.items() if k.startswith("NS") and k.endswith("UsageDescription")}
+          def plist(path):
+              with open(path, "rb") as f:
+                  return plistlib.load(f)
+          info = plist("out/Payload/Nook.app/Info.plist")
+          bundles = [info] + [plist(p) for p in glob.glob("out/Payload/Nook.app/PlugIns/*.appex/Info.plist")]
+          privacy = {k: v for b in bundles for k, v in b.items() if k.startswith("NS") and k.endswith("UsageDescription")}
+          entitlements = sorted({k for p in ["iOS/Nook.entitlements", "Share/NookShare.entitlements"] for k in plist(p)})
           raw = f"https://raw.githubusercontent.com/{repo}/main"
           source = {
               "name": "Nook",
@@ -78,7 +81,7 @@ jobs:
                       "size": os.path.getsize("out/Nook.ipa"),
                       "minOSVersion": info["MinimumOSVersion"],
                   }],
-                  "appPermissions": {"entitlements": [], "privacy": privacy},
+                  "appPermissions": {"entitlements": entitlements, "privacy": privacy},
               }],
               "news": [],
           }
