@@ -8,6 +8,7 @@ import { devAccess } from "./dev/accessKey.ts"
 export const Db = Cloudflare.D1.Database("Db", { migrations: "./migrations" })
 export const Media = Cloudflare.R2.Bucket("Media")
 
+const ACCOUNT_ID = "9e844c5a52252b9b8acf442810977400"
 const DOMAIN = "nook.arshath.me"
 const TEAM_DOMAIN = "https://arshath.cloudflareaccess.com"
 const OWNER_EMAIL = "accounts@arshath.me"
@@ -38,7 +39,11 @@ const worker = (env: Record<string, unknown>, deployed: boolean) =>
 
 export default Alchemy.Stack(
   "nook",
-  { providers: Cloudflare.providers(), state: State.localState() },
+  {
+    providers: Cloudflare.providers(),
+    // `alchemy dev` (and the tests) keep local state; deploys share the Cloudflare store.
+    state: process.env.ALCHEMY_DEV === "true" ? State.localState() : Cloudflare.state({ accountId: ACCOUNT_ID })
+  },
   Effect.gen(function* () {
     if (yield* Alchemy.ALCHEMY_DEV) {
       const api = yield* worker({
