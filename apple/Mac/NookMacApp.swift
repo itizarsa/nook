@@ -156,7 +156,10 @@ final class UIState {
 
     /// Opens a `nook://item/<id>` mention.
     func open(_ url: URL, model: NookModel) -> OpenURLAction.Result {
-        guard url.scheme == "nook", let id = url.pathComponents.last, model.item(id) != nil else { return .systemAction }
+        guard url.scheme == "nook", let id = url.pathComponents.last, model.item(id) != nil else {
+            openExternally(url)
+            return .handled
+        }
         screen = .inbox
         selection = id
         inspectorShown = true

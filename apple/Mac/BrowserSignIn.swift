@@ -21,7 +21,7 @@ final class BrowserSignIn {
         defer { timer.cancel() }
         return try await withCheckedThrowingContinuation { continuation in
             waiting = continuation
-            if !NSWorkspace.shared.open(url) {
+            if !openExternally(url) {
                 finish(.failure(OAuthError.denied("Couldn't open the browser.")))
             }
         }

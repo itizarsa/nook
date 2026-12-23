@@ -205,5 +205,14 @@ struct SavedRow: View {
 /// A link item opens in the browser as well as in the detail panel.
 @MainActor func openInBrowser(_ item: Item) {
     guard item.kind == .link, let url = item.url.flatMap(URL.init(string:)), ["http", "https"].contains(url.scheme?.lowercased()) else { return }
-    NSWorkspace.shared.open(url)
+    openExternally(url)
+}
+
+/// Opens `url` in its default app. Under `-uitest` it only logs, so UI tests and automation never open the browser.
+@MainActor @discardableResult func openExternally(_ url: URL) -> Bool {
+    if ProcessInfo.processInfo.arguments.contains("-uitest") {
+        NSLog("-uitest: not opening %@", url.absoluteString)
+        return true
+    }
+    return NSWorkspace.shared.open(url)
 }

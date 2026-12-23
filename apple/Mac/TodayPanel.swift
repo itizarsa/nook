@@ -202,7 +202,7 @@ struct DetailPanel: View {
             Label(item.meta["siteName"]?.stringValue.flatMap { $0.isEmpty ? nil : $0 } ?? link?.host() ?? url, systemImage: "link")
                 .font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.cobalt).lineLimit(1)
                 .accessibilityIdentifier("detail.site")
-            Button { if let link { NSWorkspace.shared.open(link) } } label: {
+            Button { if let link { openExternally(link) } } label: {
                 Label("Open in Browser", systemImage: "safari").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.white)
                     .padding(.horizontal, 12).frame(height: 28)
                     .background(Theme.cobalt, in: Capsule())

@@ -552,8 +552,8 @@ struct LibraryCard: View {
 
     var body: some View {
         Button {
+            // Only the detail panel, as on iPhone: its Open in Browser button opens a link.
             withAnimation(Motion.snappy) { ui.selection = item.id }
-            openInBrowser(item)
         } label: { card }
         .buttonStyle(.plain)
         .onHover { h in withAnimation(Motion.snappy) { hover = h } }
