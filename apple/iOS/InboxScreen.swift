@@ -133,13 +133,11 @@ struct CaptureBar: View {
                     .submitLabel(.done)
                     .onSubmit(submit)
                     .accessibilityIdentifier("capture")
-                if !focused { mic(filled: true) }
             }
             if focused {
                 HStack(spacing: 7) {
                     ForEach(Destination.allCases, id: \.self) { pill($0) }
                     Spacer(minLength: 0)
-                    mic(filled: false)
                     Button(action: submit) {
                         Image(systemName: "arrow.up").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
                             .frame(width: 32, height: 32).background(Theme.cobalt, in: Circle())
@@ -150,25 +148,12 @@ struct CaptureBar: View {
                 .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
         }
-        .padding(.leading, 16).padding(.trailing, focused ? 16 : 7).padding(.vertical, focused ? 16 : 7)
+        .padding(.horizontal, 16).padding(.vertical, focused ? 16 : 13)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: focused ? 20 : 23, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: focused ? 20 : 23, style: .continuous).strokeBorder(Theme.line, lineWidth: 0.8))
         .shadow(color: .black.opacity(focused ? 0.14 : 0.08), radius: focused ? 18 : 10, y: 4)
         .animation(Motion.pick(Motion.snappy, reduce: reduceMotion), value: focused)
         .sensoryFeedback(.success, trigger: count)
-    }
-
-    func mic(filled: Bool) -> some View {
-        Button {} label: {
-            Image(systemName: "mic.fill").font(.system(size: 14))
-                .foregroundStyle(filled ? .white : Theme.ink2)
-                .frame(width: 32, height: 32)
-                .background(filled ? Theme.cobalt : Theme.subtle, in: Circle())
-                .frame(width: 44, height: 44).contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .padding(-6)
-        .accessibilityLabel("Dictate")
     }
 
     func pill(_ d: Destination) -> some View {
