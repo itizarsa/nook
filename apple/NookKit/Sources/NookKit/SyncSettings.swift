@@ -11,7 +11,13 @@ public protocol SecretStore: Sendable {
 public struct KeychainStore: SecretStore {
     let service: String
 
-    public init(service: String = "app.nook.sync") { self.service = service }
+    public init(service: String = "app.nook.sync") {
+        // Tests use MemoryStore: the login keychain asks for the owner's password when a test runner reads it.
+        let name = ProcessInfo.processInfo.processName
+        precondition(!name.contains("swiftpm-testing-helper") && !name.hasSuffix("xctest") && NSClassFromString("XCTestCase") == nil,
+                     "KeychainStore in a test run; use MemoryStore")
+        self.service = service
+    }
 
     func query(_ account: String) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]
@@ -56,7 +62,8 @@ public struct SyncSettings: @unchecked Sendable { // UserDefaults is thread-safe
     public let secrets: any SecretStore
     let defaults: UserDefaults
 
-    public init(secrets: any SecretStore = KeychainStore(), defaults: UserDefaults = .standard) {
+    /// No default store: a test that forgot one would read the real `app.nook.sync` item and raise a keychain prompt.
+    public init(secrets: any SecretStore, defaults: UserDefaults = .standard) {
         self.secrets = secrets
         self.defaults = defaults
     }

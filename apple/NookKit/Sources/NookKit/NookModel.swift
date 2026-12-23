@@ -54,7 +54,7 @@ public final class NookModel {
 
     /// `networking: false` keeps sync and sign-in off the network (UI tests).
     /// `captures` are shares from the Share Extension; `media` keeps their files until sync uploads them.
-    public init(db: AppDatabase, settings: SyncSettings = SyncSettings(), networking: Bool = true, now: Date = Date(),
+    public init(db: AppDatabase, settings: SyncSettings, networking: Bool = true, now: Date = Date(),
                 captures: PendingCaptures? = nil, media: LocalMedia? = nil) {
         self.db = db
         self.store = Store(db)
@@ -95,7 +95,7 @@ public final class NookModel {
             let db = try AppDatabase.onDisk()
             if seedIfEmpty, try SampleData.isEmpty(db) { try SampleData.load(into: db) }
             let captures = PendingCaptures.shared()
-            return NookModel(db: db, captures: captures, media: captures == nil ? nil : try LocalMedia.onDisk())
+            return NookModel(db: db, settings: SyncSettings(secrets: KeychainStore()), captures: captures, media: captures == nil ? nil : try LocalMedia.onDisk())
         } catch {
             fatalError("Could not open the Nook database: \(error)")
         }

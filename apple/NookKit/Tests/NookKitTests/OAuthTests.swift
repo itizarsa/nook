@@ -234,8 +234,9 @@ struct OAuthTests {
         #expect(await engine.sync() == .signedOut)
     }
 
-    @Test func signOutClearsTheKeychain() async throws {
-        let keychain = KeychainStore(service: "app.nook.tests.\(UUID().uuidString)")
+    @Test func signOutClearsTheStoredTokens() async throws {
+        // A MemoryStore, never KeychainStore: tests must not touch the login keychain.
+        let keychain = MemoryStore()
         let oauth = OAuthClient(server: server, store: keychain, session: stub.session())
         _ = try await oauth.prepareSignIn()
         oauth.storeTokens(OAuthTokens(accessToken: "a", refreshToken: "r", expiresAt: .distantFuture, email: "owner@example.com"))
@@ -247,7 +248,6 @@ struct OAuthTests {
         #expect(keychain.load(OAuthClient.tokensAccount) == nil)
         #expect(oauth.registration?.clientId == "client-123") // registration survives sign-out
         #expect(formFields(try #require(stub.requests("/revoke").last).body)["token"] == "r")
-        keychain.save(OAuthClient.clientAccount, nil)
     }
 
     @Test func reRegistersAClientFromTheLoopbackRedirect() async throws {

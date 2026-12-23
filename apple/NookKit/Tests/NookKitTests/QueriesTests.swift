@@ -83,7 +83,8 @@ struct QueriesTests {
         cal.timeZone = .current
         let now = cal.date(bySettingHour: 10, minute: 42, second: 0, of: Date())!
         try SampleData.load(into: db, now: now)
-        let model = NookModel(db: db, networking: false, now: now)
+        let model = NookModel(db: db, settings: SyncSettings(secrets: MemoryStore(), defaults: UserDefaults(suiteName: "nook.tests.\(UUID().uuidString)")!),
+                              networking: false, now: now)
         model.captureTask("Check SideStore pairing file", quadrant: .plan, today: true, now: now)
         let blocks = try db.writer.read { try Queries.blocks($0, date: dayString(now)) }
         let added = try #require(blocks.first { $0.title == "Check SideStore pairing file" })
