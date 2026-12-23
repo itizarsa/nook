@@ -16,6 +16,8 @@ One inbox for captures, Eisenhower tasks and the day plan, that your coding agen
 
 ## Install
 
+The apps need a server of their own. See [Set up your server](#set-up-your-server).
+
 **Mac** (macOS 15+):
 
 ```sh
@@ -36,41 +38,47 @@ AltStore refreshes the app every 7 days over Wi-Fi while AltServer is running on
 appear under My Apps › Updates. Without the source, download `Nook.ipa` from the
 [latest release](https://github.com/itizarsa/nook/releases/latest) and tap My Apps › + to pick it.
 
-## Sign in
+## Set up your server
 
-Settings › Sign in with Google. The server is single-user: Cloudflare Access lets in only the owner's
-Google account. Signing in turns on sync with the server that agents talk to.
+Nook is single-user. Every install talks to a server its owner deploys on their own Cloudflare account, and
+the apps sign in to it with that owner's Google account. The builds above point at mine
+(`nook.arshath.me`) by default, and only my account gets past its sign-in. To use Nook, deploy your
+own server:
+
+1. You need:
+   - A Cloudflare account with a domain on it.
+   - Zero Trust set up with Google as a login method.
+   - [Bun](https://bun.sh).
+2. In Zero Trust:
+   - Copy the Google login method's ID from Settings › Authentication.
+   - Create a reusable Access policy (Access › Policies) that allows your Google email, and copy its ID.
+3. In `backend/alchemy.run.ts`, set:
+   - `DOMAIN`: the hostname to serve on, e.g. `nook.example.com`.
+   - `TEAM_DOMAIN`: `https://<team>.cloudflareaccess.com`.
+   - `OWNER_EMAIL`: your Google email.
+   - `GOOGLE_IDP`: the login method ID from step 2.
+   - `ALLOW_OWNER_POLICY`: the policy ID from step 2.
+4. Deploy. This creates the Worker, D1, R2, the Access app and its service token:
+
+   ```sh
+   cd backend && bun install
+   bun alchemy profile edit --add Cloudflare   # browser login, once
+   bun alchemy deploy --stage prod
+   ```
+
+5. In each app, open Settings, set Server URL to `https://<DOMAIN>`, then choose Sign in with Google. Sign-in goes through your Access app, so only `OWNER_EMAIL` gets in.
+
+If you build the apps yourself, you can change the default server instead. It is `defaultServer` in
+`apple/NookKit/Sources/NookKit/SyncSettings.swift`.
 
 ## Connect an agent
 
 ```sh
-claude mcp add --scope user --transport http nook https://nook.arshath.me/mcp
+claude mcp add --scope user --transport http nook https://<DOMAIN>/mcp
 ```
 
 Then in Claude Code run `/mcp`, pick nook › Authenticate and sign in with Google.
 Tools: `capture` (note, task, link or text into the Inbox), `search`, `get_item`, `list_inbox`.
-
-## Self-host
-
-You need a Cloudflare account with a domain and Zero Trust (Access) set up with a Google identity provider.
-
-1. In `backend/alchemy.run.ts`, change:
-   - `DOMAIN`: the hostname the Worker serves.
-   - `TEAM_DOMAIN`: your `https://<team>.cloudflareaccess.com`.
-   - `OWNER_EMAIL`: the one Google account allowed in.
-   - `GOOGLE_IDP`: your Zero Trust Google identity provider ID.
-   - `ALLOW_OWNER_POLICY`: the ID of a reusable Access policy that allows `OWNER_EMAIL`.
-2. Deploy:
-
-   ```sh
-   cd backend
-   bun install
-   bun alchemy profile edit --add Cloudflare
-   bun alchemy deploy --stage prod
-   ```
-
-3. In the apps, set Settings › Advanced › Server URL to `https://<DOMAIN>` (the default is
-   `https://nook.arshath.me`, in `apple/NookKit/Sources/NookKit/SyncSettings.swift`).
 
 ## Develop
 
