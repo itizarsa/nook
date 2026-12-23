@@ -7,7 +7,17 @@ public protocol SecretStore: Sendable {
     func save(_ account: String, _ value: String?)
 }
 
-/// Generic passwords in the Keychain under one service.
+/// The app's Keychain store: `security` on the Mac (see `SecurityCLIStore`), `SecItem` on iOS.
+public func systemSecretStore() -> any SecretStore {
+    #if os(macOS)
+    SecurityCLIStore()
+    #else
+    KeychainStore()
+    #endif
+}
+
+/// Generic passwords in the Keychain under one service, through `SecItem`. iOS only in the apps: on the Mac
+/// every unsigned build is a new identity and would prompt after each upgrade.
 public struct KeychainStore: SecretStore {
     let service: String
 
@@ -62,7 +72,7 @@ public struct SyncSettings: @unchecked Sendable { // UserDefaults is thread-safe
     public let secrets: any SecretStore
     let defaults: UserDefaults
 
-    /// No default store: a test that forgot one would read the real `app.nook.sync` item and raise a keychain prompt.
+    /// No default store: a test that forgot one would read the real Keychain item and raise a keychain prompt.
     public init(secrets: any SecretStore, defaults: UserDefaults = .standard) {
         self.secrets = secrets
         self.defaults = defaults

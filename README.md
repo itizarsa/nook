@@ -24,8 +24,10 @@ The apps need a server of their own. See [Set up your server](#set-up-your-serve
 brew trust --cask itizarsa/tap/nook && brew install --cask itizarsa/tap/nook
 ```
 
-After `brew upgrade --cask nook`, a running Nook quits and reopens as the new version. The first launch of a new
-version can ask for your login keychain password for `app.nook.sync`; choose Always Allow, or Nook stays signed out.
+After `brew upgrade --cask nook`, a running Nook quits and reopens as the new version. Upgrades don't ask for
+your login keychain password: the Mac app keeps its sign-in under `app.nook.sync.v2` through `/usr/bin/security`.
+The update that moved it there starts signed out once, so sign in again after it. The old `app.nook.sync` items
+are no longer used; delete them in Keychain Access if you like.
 
 **iPhone** (iOS 18+), sideloaded with AltStore Classic and a free Apple ID:
 

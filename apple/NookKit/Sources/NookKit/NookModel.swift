@@ -95,7 +95,7 @@ public final class NookModel {
             let db = try AppDatabase.onDisk()
             if seedIfEmpty, try SampleData.isEmpty(db) { try SampleData.load(into: db) }
             let captures = PendingCaptures.shared()
-            return NookModel(db: db, settings: SyncSettings(secrets: KeychainStore()), captures: captures, media: captures == nil ? nil : try LocalMedia.onDisk())
+            return NookModel(db: db, settings: SyncSettings(secrets: systemSecretStore()), captures: captures, media: captures == nil ? nil : try LocalMedia.onDisk())
         } catch {
             fatalError("Could not open the Nook database: \(error)")
         }

@@ -3,6 +3,27 @@ import NookKit
 import SwiftUI
 
 @main
+enum Entry {
+    static func main() {
+        if let command = ProcessInfo.processInfo.environment["NOOK_KEYCHAIN_SELFTEST"] { keychainSelfTest(command) }
+        NookMacApp.main()
+    }
+
+    /// `NOOK_KEYCHAIN_SELFTEST=write:<value>|read|delete` runs one Keychain call on the throwaway
+    /// `app.nook.sync.selftest` service, prints the result and quits. It checks that a differently signed build
+    /// reads an item without a prompt, and can never touch Nook's real items.
+    static func keychainSelfTest(_ command: String) -> Never {
+        let store = SecurityCLIStore(service: "app.nook.sync.selftest")
+        if command.hasPrefix("write:") {
+            store.save("selftest", String(command.dropFirst(6)))
+        } else if command == "delete" {
+            store.save("selftest", nil)
+        }
+        print(store.load("selftest") ?? "<none>")
+        exit(0)
+    }
+}
+
 struct NookMacApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
 

@@ -4,8 +4,8 @@ name: release
 #
 # The Mac app is signed with the self-signed `nook-codesign` certificate from the CODESIGN_P12_BASE64 and
 # CODESIGN_P12_PASSWORD secrets (no Apple Developer ID, so it isn't notarized; the Homebrew cask clears its
-# quarantine). Every release has to carry that one identity: an ad-hoc signature is a new identity per build,
-# and macOS then asks for the login keychain password before an upgrade can read its `app.nook.sync` item.
+# quarantine). Every release carries that one identity. The Keychain doesn't depend on it: the Mac app reaches
+# its items through the Apple-signed /usr/bin/security (SecurityCLIStore), so upgrades read them without a prompt.
 #
 # macos-26 for the macOS 26 SDK: an app built against an older SDK runs in the old-look compatibility mode on
 # macOS 26 and later, without the integrated toolbar and with the window chrome laid out differently.
