@@ -128,4 +128,28 @@ final class NookMacUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '##' OR label CONTAINS '- ['")).firstMatch.exists)
         XCTAssertTrue(app.descendants(matching: .any).containing(NSPredicate(format: "label BEGINSWITH 'Capture panel ergonomics'")).firstMatch.exists)
     }
+
+    func testLibraryCardOpensItsDetail() {
+        app.buttons["nav.library"].firstMatch.click()
+        let card = app.descendants(matching: .any)["library.card.Ledger migration notes from Claude"].firstMatch
+        require(card)
+        card.click()
+        require(app.descendants(matching: .any)["detail-panel"])
+        waitFor("detail.title", toBe: "Ledger migration notes from Claude")
+        require(app.descendants(matching: .any)["detail.text"])
+        app.buttons["detail.back"].firstMatch.click()
+        XCTAssertTrue(app.descendants(matching: .any)["detail-panel"].waitForNonExistence(timeout: 5))
+    }
+
+    func testSavedItemMovesOutOfInbox() {
+        app.descendants(matching: .any)["saved.“Ship the smallest thing that answers the question.”"].firstMatch.click()
+        require(app.descendants(matching: .any)["detail-panel"])
+        app.buttons["detail.file"].firstMatch.click()
+        waitFor("count.saved", toBe: "3")
+    }
+
+    func testCaptureButtonOpensThePanel() {
+        app.buttons["toolbar.capture"].firstMatch.click()
+        require(app.descendants(matching: .any)["capture-panel.input"])
+    }
 }

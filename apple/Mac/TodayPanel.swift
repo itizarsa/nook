@@ -1,4 +1,6 @@
+import AVKit
 import NookKit
+import QuickLook
 import SwiftUI
 
 /// The Inbox's inspector: week strip, today's blocks, day note.
@@ -73,29 +75,55 @@ struct WeekStrip: View {
 }
 
 /// An Inbox item's detail, in place of the Today panel.
+/// The selected item, in the Inbox's inspector or beside the Library: a task with its block and quadrant, or a
+/// link (site, Open), image (Quick Look viewer), video (player) or text (in full). Any item can be edited
+/// (title, note), moved out of the Inbox and deleted from the ⋯ menu, as on iPhone.
 struct DetailPanel: View {
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
     let item: Item
 
+    @State var editing = false
+    @State var confirmDelete = false
+    @State var file: URL?
+    @State var image: NSImage?
+    @State var player: AVPlayer?
+    @State var loaded = false
+    @State var preview: URL?
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Button { withAnimation(Motion.snappy) { ui.selection = nil } } label: {
-                    Label("Today", systemImage: "chevron.left").font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink3)
+                HStack {
+                    Button { close() } label: {
+                        Label(ui.screen == .inbox ? "Today" : "Close", systemImage: "chevron.left")
+                            .font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink3)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("detail.back")
+                    Spacer()
+                    Menu {
+                        Button("Edit…", systemImage: "pencil") { editing = true }
+                        if item.inboxAt != nil {
+                            Button("Move out of Inbox", systemImage: "tray.and.arrow.up") { moveOut() }
+                        }
+                        Divider()
+                        Button("Delete…", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                    } label: {
+                        Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink3)
+                    }
+                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                    .accessibilityLabel("More")
+                    .accessibilityIdentifier("detail.more")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("detail.back")
 
-                if item.kind == .image {
-                    WhiteboardThumb().frame(height: 180)
-                } else if item.kind == .video {
-                    VideoThumb().frame(height: 180)
-                }
+                if item.kind == .image || item.kind == .video { media }
                 HStack(alignment: .top, spacing: 10) {
                     if item.kind == .task { TaskCheck(item: item, size: 18) { model.toggleDone(item) }.padding(.top, 2) }
                     Text(item.title).font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.ink)
                         .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("detail.title")
                 }
                 HStack(spacing: 6) {
                     if let b = model.block(for: item), let q = item.quadrant {
@@ -104,14 +132,31 @@ struct DetailPanel: View {
                     if item.kind != .task { TagChip(text: item.kind.rawValue.capitalized) }
                     ForEach(item.tags, id: \.self) { TagChip(text: "#\($0)") }
                 }
-                if let url = item.url, let link = URL(string: url) {
-                    Link(destination: link) { Label(link.host() ?? url, systemImage: "link") }.font(.system(size: 13)).tint(Theme.cobalt)
-                }
-                if !item.body.isEmpty {
+                if item.kind == .link, let url = item.url { linkActions(url) }
+                if item.kind == .text {
+                    Text(item.body).font(.system(size: 14)).foregroundStyle(Theme.ink).lineSpacing(4)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(14)
+                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.line))
+                        .accessibilityIdentifier("detail.text")
+                } else if !item.body.isEmpty {
                     Text(mentionText(item.body)).font(.system(size: 13.5)).foregroundStyle(Theme.ink2).lineSpacing(4).textSelection(.enabled)
+                        .accessibilityIdentifier("detail.note")
                 }
                 if item.kind == .task {
                     QuadrantPicker(item: item).padding(.top, 4)
+                } else if item.inboxAt != nil {
+                    Button { moveOut() } label: {
+                        Label("Move out of Inbox", systemImage: "tray.and.arrow.up")
+                            .font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink2)
+                            .padding(.horizontal, 11).frame(height: 28)
+                            .background(Theme.subtle, in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("detail.file")
                 }
                 let backlinks = model.backlinks(item.id)
                 if !backlinks.isEmpty {
@@ -129,6 +174,136 @@ struct DetailPanel: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityIdentifier("detail-panel")
+        .confirmationDialog("Delete “\(item.title)”?", isPresented: $confirmDelete) {
+            Button("Delete", role: .destructive) {
+                let id = item.id
+                close()
+                model.delete(id)
+                ui.toast("Deleted")
+            }
+            .accessibilityIdentifier("detail.delete.confirm")
+        }
+        .sheet(isPresented: $editing) { EditItemSheet(item: item) }
+        .quickLookPreview($preview)
+        .task(id: item.id) { await loadMedia() }
+    }
+
+    func close() { withAnimation(Motion.snappy) { ui.selection = nil } }
+
+    func moveOut() {
+        model.file(item.id)
+        ui.toast("Moved out of Inbox")
+    }
+
+    func linkActions(_ url: String) -> some View {
+        let link = URL(string: url)
+        return VStack(alignment: .leading, spacing: 10) {
+            Label(item.meta["siteName"]?.stringValue.flatMap { $0.isEmpty ? nil : $0 } ?? link?.host() ?? url, systemImage: "link")
+                .font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.cobalt).lineLimit(1)
+                .accessibilityIdentifier("detail.site")
+            Button { if let link { NSWorkspace.shared.open(link) } } label: {
+                Label("Open in Browser", systemImage: "safari").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.white)
+                    .padding(.horizontal, 12).frame(height: 28)
+                    .background(Theme.cobalt, in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .disabled(link == nil)
+            .accessibilityIdentifier("detail.open")
+        }
+    }
+
+    @ViewBuilder var media: some View {
+        let ratio = mediaRatio
+        Group {
+            if item.kind == .image, let image {
+                Image(nsImage: image).resizable().scaledToFit()
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+                    .onTapGesture { preview = file }
+                    .help("Open in a viewer (Space)")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityLabel("Open image")
+                    .accessibilityIdentifier("detail.image")
+            } else if item.kind == .video, let player {
+                VideoPlayer(player: player).aspectRatio(ratio ?? 16 / 9, contentMode: .fit)
+                    .accessibilityIdentifier("detail.video")
+            } else {
+                ZStack {
+                    if item.kind == .image { WhiteboardThumb().padding(18) } else { VideoThumb() }
+                    if !loaded {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Text("Not downloaded yet").font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.ink3)
+                            .padding(.horizontal, 9).padding(.vertical, 4).background(Theme.surface, in: Capsule())
+                            .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 10)
+                    }
+                }
+                .frame(height: 180)
+                .accessibilityIdentifier("detail.media.placeholder")
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.line, lineWidth: 0.75))
+    }
+
+    var mediaRatio: CGFloat? {
+        guard let w = item.meta["width"]?.numberValue, let h = item.meta["height"]?.numberValue, w > 0, h > 0 else { return nil }
+        return w / h
+    }
+
+    func loadMedia() async {
+        file = nil; image = nil; player = nil; loaded = false
+        guard item.kind == .image || item.kind == .video else { loaded = true; return }
+        defer { loaded = true }
+        guard let src = await model.mediaFile(for: item) else { return }
+        let typed = typedMediaFile(src, mime: item.meta["mime"]?.stringValue, title: item.title)
+        file = typed
+        if item.kind == .image {
+            image = await Task.detached { NSImage(contentsOf: typed) }.value
+        } else {
+            player = AVPlayer(url: typed)
+        }
+    }
+}
+
+/// Title and note (for a text item, the text).
+struct EditItemSheet: View {
+    @Environment(NookModel.self) var model
+    @Environment(\.dismiss) var dismiss
+    let item: Item
+    @State var title = ""
+    @State var note = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Edit").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+            TextField("Title", text: $title, axis: .vertical).lineLimit(1...4)
+                .textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier("detail.edit.title")
+            Text(item.kind == .text ? "Text" : "Note").font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.ink3)
+            TextEditor(text: $note).font(.system(size: 13))
+                .frame(minHeight: 140)
+                .scrollContentBackground(.hidden)
+                .padding(6)
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.line))
+                .accessibilityIdentifier("detail.edit.note")
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Save") {
+                    model.edit(item.id, title: title, body: note.trimmingCharacters(in: .whitespacesAndNewlines))
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityIdentifier("detail.edit.save")
+            }
+        }
+        .padding(20)
+        .frame(width: 440)
+        .onAppear { title = item.title; note = item.body }
     }
 }
 

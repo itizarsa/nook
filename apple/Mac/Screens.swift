@@ -519,8 +519,18 @@ struct LibraryView: View {
             }
             .padding(.horizontal, 26).padding(.top, 20).padding(.bottom, 40)
         }
+        .frame(minWidth: 0)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { ui.besideInspectorWidth = $0 }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("library")
+        .inspector(isPresented: Binding(get: { ui.selection != nil }, set: { if !$0 { ui.selection = nil } })) {
+            Group {
+                if let id = ui.selection, let item = model.item(id), item.deletedAt == nil { DetailPanel(item: item) }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Theme.inspector)
+            .inspectorColumnWidth(min: 300, ideal: 332, max: 420)
+        }
     }
 
     func kindSegment(_ kind: Kind?, _ label: String) -> some View {
@@ -543,10 +553,26 @@ struct LibraryView: View {
 }
 
 struct LibraryCard: View {
+    @Environment(UIState.self) var ui
     let item: Item
     @State var hover = false
 
     var body: some View {
+        Button {
+            withAnimation(Motion.snappy) { ui.selection = item.id }
+            openInBrowser(item)
+        } label: { card }
+        .buttonStyle(.plain)
+        .onHover { h in withAnimation(Motion.snappy) { hover = h } }
+        .accessibilityLabel(item.title)
+        .accessibilityValue(libraryMeta(item))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("library.card.\(item.title)")
+    }
+
+    var selected: Bool { ui.selection == item.id }
+
+    var card: some View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .topLeading) {
                 Theme.subtle
@@ -571,14 +597,16 @@ struct LibraryCard: View {
                 Text(libraryMeta(item)).font(.system(size: 12)).foregroundStyle(Theme.ink3).lineLimit(1)
                     .accessibilityIdentifier("library.meta")
             }
+            // Two lines' height for every kind, so a grid row's cards line up.
+            .frame(maxWidth: .infinity, minHeight: 33, alignment: .topLeading)
             .padding(10)
         }
         .background(Theme.surface)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.line))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(selected ? Theme.cobalt.opacity(0.6) : Theme.line, lineWidth: selected ? 1.5 : 1))
         .shadow(color: .black.opacity(hover ? 0.12 : 0.03), radius: hover ? 12 : 3, y: hover ? 6 : 1)
         .offset(y: hover ? -1 : 0)
-        .onHover { h in withAnimation(Motion.snappy) { hover = h } }
-        .accessibilityElement(children: .combine)
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
