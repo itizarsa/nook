@@ -29,10 +29,12 @@ brew trust --cask itizarsa/tap/nook && brew install --cask itizarsa/tap/nook
 3. From the AltServer menu bar icon, choose Install AltStore › your iPhone.
 4. On the iPhone, trust the profile in Settings › General › VPN & Device Management, then turn on
    Settings › Privacy & Security › Developer Mode and restart.
-5. Download `Nook.ipa` from the [latest release](https://github.com/itizarsa/nook/releases/latest), then
-   in AltStore tap My Apps › + and pick it.
+5. In AltStore, open Sources, tap +, and add
+   `https://github.com/itizarsa/nook/releases/latest/download/altstore.json`. Then install Nook from it.
 
-AltStore refreshes the app every 7 days over Wi-Fi while AltServer is running on the Mac.
+AltStore refreshes the app every 7 days over Wi-Fi while AltServer is running on the Mac. New releases
+appear under My Apps › Updates. Without the source, download `Nook.ipa` from the
+[latest release](https://github.com/itizarsa/nook/releases/latest) and tap My Apps › + to pick it.
 
 ## Sign in
 
