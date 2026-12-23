@@ -39,6 +39,10 @@ struct InboxView: View {
             .padding(.horizontal, 26).padding(.top, 20).padding(.bottom, 40)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        // A zero minimum: rows clip instead. Wider than the column beside the inspector (a ~1000pt window),
+        // the split view and the inspector resize each other until AppKit throws.
+        .frame(minWidth: 0)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { ui.besideInspectorWidth = $0 }
         .accessibilityIdentifier("inbox")
         .inspector(isPresented: $ui.inspectorShown) {
             Group {

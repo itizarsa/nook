@@ -523,13 +523,13 @@ func whenText(_ at: Millis, now: Date = Date()) -> String {
     return date.formatted(.dateTime.day().month(.abbreviated))
 }
 
-/// The current time. Debug builds take `-nookNow HH:mm` so screenshots show a fixed moment of today.
+/// The current time. `-nookNow HH:mm` pins a moment of today, so screenshots show the same one.
 enum Clock {
+    private static let pinned: [Int]? = UserDefaults.standard.string(forKey: "nookNow")
+        .map { $0.split(separator: ":").compactMap { Int($0) } }.flatMap { $0.count == 2 ? $0 : nil }
+
     static var now: Date {
-        #if DEBUG
-        if let s = UserDefaults.standard.string(forKey: "nookNow"), let parts = Optional(s.split(separator: ":").compactMap { Int($0) }), parts.count == 2,
-           let d = Calendar.current.date(bySettingHour: parts[0], minute: parts[1], second: 0, of: Date()) { return d }
-        #endif
+        if let p = pinned, let d = Calendar.current.date(bySettingHour: p[0], minute: p[1], second: 0, of: Date()) { return d }
         return Date()
     }
 

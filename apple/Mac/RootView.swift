@@ -8,18 +8,18 @@ struct RootView: View {
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
     @State var columns = NavigationSplitViewVisibility.all
-    @State var detailWidth: CGFloat = 900
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
             Sidebar()
+                .background(Theme.sidebar.ignoresSafeArea())
                 .navigationSplitViewColumnWidth(min: 200, ideal: 224, max: 280)
         } detail: {
             mainView
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .background(Theme.surface)
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { detailWidth = $0 }
-                .toolbar { MainToolbar(width: detailWidth) }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { ui.detailWidth = $0 }
+                .toolbar { MainToolbar(sidebarHidden: columns == .detailOnly) }
                 .navigationTitle(ui.screen.title)
                 .toolbar(removing: .title)
         }
@@ -41,66 +41,78 @@ struct RootView: View {
 }
 
 struct MainToolbar: ToolbarContent {
-    /// The detail column's width. The title and ⌘K field share one leading item spanning it, so the field
-    /// sits centred over the content on every macOS (a principal item can be dropped beside an inspector).
-    let width: CGFloat
+    /// The traffic lights and sidebar toggle then sit at the content column's leading edge.
+    let sidebarHidden: Bool
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
-    @Environment(\.openWindow) var openWindow
 
     var body: some ToolbarContent {
+        // The whole toolbar is one item sized to the content column (the inspector excluded), so nothing is left to
+        // AppKit's overflow: the title, the ⌘K field centred, then Capture and the Today toggle at the trailing edge.
+        // A principal item is dropped beside the inspector, and items AppKit places itself overflowed into a » menu
+        // or moved between the content and inspector sections as widths changed. When the column is narrow the
+        // subtitle truncates and the field narrows, then goes (⌘K still opens the palette).
         ToolbarItem(placement: .navigation) {
-            let trailing: CGFloat = ui.screen == .inbox && ui.inspectorShown ? 24 : 170
-            HStack(spacing: 16) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(ui.screen.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(subtitle).font(.system(size: 12.5)).foregroundStyle(Theme.ink3).lineLimit(1)
-                        .accessibilityIdentifier("toolbar.subtitle")
-                }
-                .fixedSize()
+            // Slack for the toolbar's own insets: a tight fit overflows the item.
+            let width = max(ui.contentWidth - (sidebarHidden ? 150 : 0) - 56, 120)
+            let field = min(310, width - 400)
+            HStack(spacing: 12) {
+                title
                 Spacer(minLength: 0)
-                SearchField()
+                if field >= 170 { SearchField(width: field) }
                 Spacer(minLength: 0)
+                captureButton
+                inspectorButton
             }
-            .padding(.horizontal, 6)
-            .frame(width: max(width - trailing - 40, 420))
+            // Flexible down to the title and buttons: its width trails a live resize by a pass, and a fixed size that no
+            // longer fits sends the item to the » menu, where AppKit leaves it.
+            .frame(minWidth: 220, idealWidth: width, maxWidth: width)
         }
         .plainToolbarItem()
+    }
 
-        ToolbarItem(placement: .primaryAction) {
-            Button { NSApp.delegate.flatMap { $0 as? AppDelegate }?.showCapturePanel() } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "plus").font(.system(size: 12, weight: .semibold))
-                    Text("Capture").font(.system(size: 12.5, weight: .medium))
-                }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 10).frame(height: 28)
-                .background(Theme.cobalt, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+    var captureButton: some View {
+        Button { ui.showCapturePanel() } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "plus").font(.system(size: 12, weight: .semibold))
+                Text("Capture").font(.system(size: 12.5, weight: .medium))
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 10).frame(height: 28)
+            .background(Theme.cobalt, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .help("Quick capture (⌘⇧Space)")
+        .accessibilityIdentifier("toolbar.capture")
+    }
+
+    var inspectorButton: some View {
+        let on = ui.screen == .inbox && ui.inspectorShown
+        return Button { withAnimation(Motion.snappy) { ui.inspectorShown.toggle() } } label: {
+            Image(systemName: "sidebar.trailing").font(.system(size: 13.5, weight: .medium))
+                .foregroundStyle(on ? Theme.cobalt : Theme.ink3)
+                .frame(width: 28, height: 28)
+                .background(on ? Theme.cobaltTint : .clear, in: RoundedRectangle(cornerRadius: 6))
                 .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help("Quick capture (⌘⇧Space)")
-            .accessibilityIdentifier("toolbar.capture")
         }
-        .plainToolbarItem()
+        .buttonStyle(.plain)
+        .disabled(ui.screen != .inbox)
+        .help("Show the Today panel")
+        .accessibilityLabel("Today panel")
+        .accessibilityIdentifier("toolbar.inspector")
+    }
 
-        ToolbarItem(placement: .primaryAction) {
-            @Bindable var ui = ui
-            Button { withAnimation(Motion.snappy) { ui.inspectorShown.toggle() } } label: {
-                Image(systemName: "sidebar.trailing").font(.system(size: 13.5, weight: .medium))
-                    .foregroundStyle(ui.screen == .inbox && ui.inspectorShown ? Theme.cobalt : Theme.ink3)
-                    .frame(width: 28, height: 28)
-                    .background(ui.screen == .inbox && ui.inspectorShown ? Theme.cobaltTint : .clear, in: RoundedRectangle(cornerRadius: 6))
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(ui.screen != .inbox)
-            .help("Show the Today panel")
-            .accessibilityLabel("Today panel")
-            .accessibilityIdentifier("toolbar.inspector")
+    var title: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(ui.screen.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+                .fixedSize()
+                .accessibilityAddTraits(.isHeader)
+            Text(subtitle).font(.system(size: 12.5)).foregroundStyle(Theme.ink3).lineLimit(1)
+                .accessibilityIdentifier("toolbar.subtitle")
         }
-        .plainToolbarItem()
+        .layoutPriority(1)
     }
 
     var subtitle: String {
@@ -133,6 +145,7 @@ extension ToolbarContent {
 
 /// "Search, or capture anything ⌘K" in the toolbar; opens the palette.
 struct SearchField: View {
+    var width: CGFloat = 310
     @Environment(UIState.self) var ui
     @State var hover = false
 
@@ -140,13 +153,13 @@ struct SearchField: View {
         Button { ui.paletteOpen = true } label: {
             HStack(spacing: 7) {
                 Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium))
-                Text("Search, or capture anything").font(.system(size: 12.5))
+                Text("Search, or capture anything").font(.system(size: 12.5)).lineLimit(1)
                 Spacer(minLength: 8)
                 Keycap(text: "⌘K")
             }
             .foregroundStyle(Theme.ink3)
             .padding(.horizontal, 10)
-            .frame(width: 310, height: 30)
+            .frame(minWidth: 120, maxWidth: width).frame(height: 30)
             .background(hover ? Theme.line : Theme.subtle, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Theme.line, lineWidth: 0.75))
             .contentShape(Rectangle())

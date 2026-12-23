@@ -56,10 +56,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        ui.showCapturePanel = { [weak self] in self?.showCapturePanel() }
         hotKey = HotKey { [weak self] in self?.showCapturePanel() }
         Relaunch.shared.start()
-        #if DEBUG
-        // Screenshots without input: `-nookScreen matrix`, `-nookPalette YES`, `-nookCapture "text"`, `-nookSelect <title>`.
+        // Screenshots without input: `-nookScreen matrix`, `-nookPalette YES`, `-nookCapture "text"`, `-nookSelect <title>`,
+        // `-nookAppearance dark`, `-nookWindowSize 1240x780`. In every build, so screenshots come from the Release app.
         let d = UserDefaults.standard
         if let mode = d.string(forKey: "nookAppearance") { NSApp.appearance = NSAppearance(named: mode == "dark" ? .darkAqua : .aqua) }
         if let size = d.string(forKey: "nookWindowSize")?.split(separator: "x").compactMap({ Double($0) }), size.count == 2 {
@@ -83,7 +84,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.capturePanel?.prefill(text, destination: CaptureDestination(rawValue: d.string(forKey: "nookDestination") ?? "") ?? .inbox)
             }
         }
-        #endif
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -113,9 +113,17 @@ final class UIState {
     /// A row shown as focused without opening its detail (keyboard focus, debug screenshots).
     var highlight: String?
     var inspectorShown = true
+    /// Widths of the detail column and of a screen's content beside its inspector, for the toolbar.
+    var detailWidth: CGFloat = 900
+    var besideInspectorWidth: CGFloat = 600
+    var inspectorOpen: Bool { screen == .inbox ? inspectorShown : screen == .library && selection != nil }
+    /// The content column's width, the inspector excluded.
+    var contentWidth: CGFloat { inspectorOpen ? besideInspectorWidth : detailWidth }
     var libraryKind: Kind?
     var paletteOpen = false
     var toastMessage: String?
+    /// Set by the app delegate. `NSApp.delegate` is SwiftUI's adaptor, not ours, so views can't reach it.
+    @ObservationIgnored var showCapturePanel: () -> Void = {}
     @ObservationIgnored var toastTask: Task<Void, Never>?
 
     func toast(_ message: String) {
