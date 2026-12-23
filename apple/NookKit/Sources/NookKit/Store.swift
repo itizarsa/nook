@@ -48,6 +48,28 @@ public struct Store: Sendable {
         return try save(item)
     }
 
+    /// Saves an Inbox task in `quadrant`. `today` (the capture's moment) also blocks the next free half hour on
+    /// that day's plan, as the Today pill does.
+    @discardableResult
+    public func addTask(id: String = newID(), title: String, body: String = "", quadrant: Quadrant, createdAt: Millis = nowMillis(),
+                        today: Date? = nil, calendar: Calendar = .current) throws -> Item {
+        let item = try save(Item(id: id, kind: .task, title: title.trimmingCharacters(in: .whitespacesAndNewlines), body: body,
+                                 quadrant: quadrant, inboxAt: nowMillis(), createdAt: createdAt))
+        if let today { try blockNextHalfHour(item, at: today, calendar: calendar) }
+        return item
+    }
+
+    /// A 30-minute block for `item` at the first free half hour from `now`, if one is left today.
+    func blockNextHalfHour(_ item: Item, at now: Date, calendar: Calendar) throws {
+        let date = dayString(now, calendar: calendar)
+        let taken = try db.writer.read { try Queries.blocks($0, date: date) }
+        let c = calendar.dateComponents([.hour, .minute], from: now)
+        var start = ((c.hour ?? 9) * 60 + (c.minute ?? 0) + 29) / 30 * 30
+        while let clash = taken.first(where: { $0.startMin < start + 30 && $0.endMin > start }) { start = (clash.endMin + 29) / 30 * 30 }
+        guard start + 30 <= 24 * 60 else { return }
+        try save(Block(date: date, startMin: start, endMin: start + 30, itemId: item.id, title: item.title))
+    }
+
     public func toggleDone(_ id: String) throws {
         guard var item = try self.item(id) else { return }
         item.doneAt = item.doneAt == nil ? nowMillis() : nil

@@ -28,11 +28,7 @@ final class HotKey {
     }
 }
 
-/// Where a quick capture lands.
-enum CaptureDestination: String, CaseIterable {
-    case inbox, `do`, plan, today
-
-    var label: String { self == .inbox ? "Inbox" : self == .today ? "Today" : rawValue.capitalized }
+extension CaptureDestination {
     var key: String {
         switch self {
         case .inbox: "↵"
@@ -41,7 +37,6 @@ enum CaptureDestination: String, CaseIterable {
         case .today: "⌘T"
         }
     }
-    var quadrant: Quadrant? { self == .do ? .do : self == .plan ? .plan : nil }
 }
 
 /// Holds what the panel's SwiftUI view shows, so presenting can reset and animate it.
@@ -198,13 +193,9 @@ struct CaptureField: View {
     func done(_ d: CaptureDestination) {
         let t = state.text.trimmingCharacters(in: .whitespaces)
         guard !t.isEmpty else { return onDone(nil) }
-        switch d {
-        case .inbox: model.capture(t)
-        case .do, .plan: model.captureTask(t, quadrant: d.quadrant!)
-        case .today: model.captureTask(t, quadrant: .do, today: true)
-        }
+        model.capture(t, to: d)
         state.text = ""
-        onDone(d == .inbox ? "Captured to Inbox" : d == .today ? "Added to Today" : "Added to \(d.label)")
+        onDone(d.toast)
     }
 }
 

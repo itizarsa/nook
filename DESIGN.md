@@ -134,6 +134,9 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
   drag onto a card, or use Move actions.
 - **Notes**: search, recently edited list, note screen with body and "Mentioned in" backlinks.
 - **Library**: kind segments over rows.
+- **Share Extension**: the capture bar as a compose card: title (prefilled with the page title or text), note,
+  the same Inbox / Do / Plan / Today pills (`DestinationPills`), then what is attached. Inbox saves each
+  attachment; Do, Plan and Today make one task that @mentions each attachment, kept in the Library.
 
 ## Motion
 

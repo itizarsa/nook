@@ -12,8 +12,23 @@ test('shares left by the Share Extension land in the Inbox on launch', async ({ 
   });
 
   await expect(screen.getByTestId('count.saved')).toHaveText('7');
+  await screen.getByTestId('scope.saved').tap();
   await expect(screen.getByTestId('saved.Swift Testing')).toBeVisible();
   await expect(screen.getByTestId('saved.Shared quote')).toBeVisible();
   await expect(screen.getByTestId('saved.Shared photo')).toBeVisible();
 });
 
+
+test('a share sent to Do lands as a Do task with the link attached', async ({ device, screen }) => {
+  await device.openApp('dev.itizarsa.nook.ios', {
+    relaunch: true,
+    launchArguments: ['-uitest', 'YES', '-uitestCaptures', 'YES'],
+  });
+
+  await expect(screen.getByTestId('task.Try Swift Charts')).toBeVisible();
+  await expect(screen.getByTestId('count.todo')).toHaveText('6');
+  await expect(screen.getByTestId('count.saved')).toHaveText('7');
+
+  await screen.getByLabel('Matrix').tap();
+  await expect(screen.getByTestId('matrix.task.Try Swift Charts')).toBeVisible();
+});

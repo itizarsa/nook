@@ -35,6 +35,9 @@ struct Draft: Identifiable {
     var file: URL?
     var mime: String?
 
+    /// What the title field starts with: the page title or URL, the text's first line, or the file name.
+    var suggestedTitle: String { PendingCapture(kind: kind, title: title, text: text, url: url).suggestedTitle }
+
     var nookKind: Kind {
         switch kind {
         case .link: .link
@@ -70,7 +73,9 @@ final class ShareModel {
 
     var phase = Phase.loading
     var drafts: [Draft] = []
+    var title = ""
     var note = ""
+    var destination = CaptureDestination.inbox
     let captures = PendingCaptures.shared()
     let finish: (Bool) -> Void
 
@@ -93,6 +98,7 @@ final class ShareModel {
         // Safari sends the page both as a URL and as its text: keep the link.
         let links = Set(drafts.compactMap(\.url))
         drafts.removeAll { $0.kind == .text && links.contains($0.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "") }
+        title = drafts.first?.suggestedTitle ?? ""
         phase = drafts.isEmpty ? .failed("Nook can't save this.") : .ready
     }
 
@@ -100,9 +106,15 @@ final class ShareModel {
         guard let captures, phase == .ready else { return }
         do {
             let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
-            for d in drafts {
-                try captures.add(PendingCapture(kind: d.kind, title: d.title, text: d.text, url: d.url,
-                                                note: note.isEmpty ? nil : note, mime: d.mime), media: d.file)
+            let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+            // Do, Plan and Today make one task that mentions every attachment; Inbox saves each as it is.
+            let task = destination == .inbox ? nil
+                : PendingCapture.TaskTarget(title: title.isEmpty ? drafts[0].suggestedTitle : title, destination: destination)
+            for (i, d) in drafts.enumerated() {
+                // In the Inbox the typed title names the first item (the only one, for almost every share).
+                let itemTitle = task == nil && i == 0 && !title.isEmpty ? title : d.title
+                try captures.add(PendingCapture(kind: d.kind, title: itemTitle, text: d.text, url: d.url,
+                                                note: note.isEmpty ? nil : note, mime: d.mime, task: task), media: d.file)
             }
             phase = .saved
             Task {
@@ -171,14 +183,45 @@ final class ShareModel {
     }
 }
 
-/// Alcove's compose card: Cancel and Save over what is being saved and an optional note.
+/// Alcove's compose card, laid out like the iPhone capture bar: a title, what is attached, a note, and the
+/// Inbox, Do, Plan and Today pills.
 struct ShareView: View {
     @Bindable var model: ShareModel
-    @FocusState var noteFocused: Bool
+    @FocusState var focus: Field?
+
+    enum Field { case title, note }
+
+    var ready: Bool { model.phase == .ready || model.phase == .saved }
 
     var body: some View {
         NavigationStack {
             List {
+                if ready {
+                    Section {
+                        TextField("Title", text: $model.title, axis: .vertical)
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(Theme.ink)
+                            .lineLimit(1...3)
+                            .focused($focus, equals: .title)
+                            .accessibilityIdentifier("share.title")
+                        TextField("Add a note", text: $model.note, axis: .vertical)
+                            .font(.system(size: 15))
+                            .lineLimit(1...5)
+                            .focused($focus, equals: .note)
+                            .accessibilityIdentifier("share.note")
+                    }
+                    .listRowBackground(Theme.surface)
+
+                    Section {
+                        DestinationPills(selection: $model.destination, idPrefix: "share")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+                            .listRowBackground(Color.clear)
+                    } footer: {
+                        Text(hint).font(.system(size: 12)).foregroundStyle(Theme.ink3)
+                    }
+                }
+
                 Section {
                     switch model.phase {
                     case .loading:
@@ -200,26 +243,16 @@ struct ShareView: View {
                         }
                     }
                 } header: {
-                    Text("TO INBOX").font(.mono(11.5, .semibold)).foregroundStyle(Theme.ink3)
+                    Text(model.destination == .inbox ? "TO INBOX" : "ATTACHED").font(.mono(11.5, .semibold)).foregroundStyle(Theme.ink3)
                 }
                 .listRowBackground(Theme.surface)
-
-                if model.phase == .ready || model.phase == .saved {
-                    Section {
-                        TextField("Add a note", text: $model.note, axis: .vertical)
-                            .lineLimit(1...5)
-                            .focused($noteFocused)
-                            .accessibilityIdentifier("share.note")
-                    }
-                    .listRowBackground(Theme.surface)
-                }
             }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .background(Theme.canvas)
             .overlay {
                 if model.phase == .saved {
-                    Label("Saved to Inbox", systemImage: "checkmark")
+                    Label(model.destination.toast, systemImage: "checkmark")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Theme.surface)
                         .padding(.horizontal, 14).padding(.vertical, 10)
@@ -229,7 +262,9 @@ struct ShareView: View {
                 }
             }
             .animation(Motion.snappy, value: model.phase)
+            .animation(Motion.snappy, value: model.destination)
             .sensoryFeedback(.success, trigger: model.phase == .saved)
+            .sensoryFeedback(.selection, trigger: model.destination)
             .navigationTitle("Nook")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -237,7 +272,7 @@ struct ShareView: View {
                     Button("Cancel") { model.cancel() }.disabled(model.phase == .saved)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { noteFocused = false; model.save() }
+                    Button(model.destination == .inbox ? "Save" : "Add") { focus = nil; model.save() }
                         .fontWeight(.semibold)
                         .disabled(model.phase != .ready)
                         .accessibilityIdentifier("share.save")
@@ -245,5 +280,14 @@ struct ShareView: View {
             }
         }
         .tint(Theme.cobalt)
+    }
+
+    var hint: String {
+        switch model.destination {
+        case .inbox: "Saved to the Inbox and the Library."
+        case .do: "A task in Do, with this attached."
+        case .plan: "A task in Plan, with this attached."
+        case .today: "A Do task, blocked at the next free half hour today."
+        }
     }
 }

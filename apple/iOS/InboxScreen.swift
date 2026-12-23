@@ -113,11 +113,9 @@ struct CaptureBar: View {
     @Environment(Toaster.self) var toaster
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @State var text = ""
-    @State var destination: Destination = .inbox
+    @State var destination: CaptureDestination = .inbox
     @State var count = 0
     @FocusState var focused: Bool
-
-    enum Destination: String, CaseIterable { case inbox, `do`, plan, today }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -136,7 +134,7 @@ struct CaptureBar: View {
             }
             if focused {
                 HStack(spacing: 7) {
-                    ForEach(Destination.allCases, id: \.self) { pill($0) }
+                    DestinationPills(selection: $destination)
                     Spacer(minLength: 0)
                     Button(action: submit) {
                         Image(systemName: "arrow.up").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
@@ -156,33 +154,13 @@ struct CaptureBar: View {
         .sensoryFeedback(.success, trigger: count)
     }
 
-    func pill(_ d: Destination) -> some View {
-        let on = destination == d
-        let color: Color = d == .do ? Theme.q(.do) : d == .plan ? Theme.cobalt : Theme.ink2
-        return Button { withAnimation(Motion.snappy) { destination = on ? .inbox : d } } label: {
-            Text(d == .inbox ? "Inbox" : d == .today ? "Today" : d.rawValue.capitalized)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(on ? .white : color)
-                .padding(.horizontal, 11).frame(height: 30)
-                .background(on ? color : Theme.subtle, in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityIdentifier("capture.\(d.rawValue)")
-    }
-
     func submit() {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { focused = false; return }
-        switch destination {
-        case .inbox: model.capture(t)
-        case .do: model.captureTask(t, quadrant: .do)
-        case .plan: model.captureTask(t, quadrant: .plan)
-        case .today: model.captureTask(t, quadrant: .do, today: true)
-        }
+        model.capture(t, to: destination)
         text = ""
         count += 1
-        toaster.show(destination == .inbox ? "Captured to Inbox" : destination == .today ? "Added to Today" : "Added to \(destination.rawValue.capitalized)")
+        toaster.show(destination.toast)
         destination = .inbox
     }
 }

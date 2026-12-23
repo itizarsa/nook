@@ -125,4 +125,91 @@ struct PendingCapturesTests {
         #expect(server.items[capture.id]?.meta["mediaKey"] != nil)
         #expect(server.items[capture.id]?.meta["bytes"] == .number(4096))
     }
+
+    // MARK: Destinations
+
+    /// 10:10 on a fixed day in UTC, so the Today block lands at 10:30.
+    static let calendar: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!; return c }()
+    static let morning = Date(timeIntervalSince1970: 1_797_984_000 + 36_600) // 2026-12-23 10:10 UTC
+
+    func ingest() -> [Item] { captures.ingest(into: store, media: media, now: Self.morning, calendar: Self.calendar) }
+
+    @Test(arguments: [(CaptureDestination.do, Quadrant.do), (.plan, .plan), (.today, .do)])
+    func aLinkSentToATaskPillBecomesThatTask(destination: CaptureDestination, quadrant: Quadrant) throws {
+        let target = PendingCapture.TaskTarget(title: "Read the Swift Testing guide", destination: destination)
+        let link = PendingCapture(kind: .link, title: "Swift Testing", url: "https://developer.apple.com/xcode/swift-testing/", note: "Before Friday", task: target)
+        try captures.add(link)
+        let stored = ingest()
+        #expect(Set(stored.map(\.id)) == [target.id, link.id] && captures.all().isEmpty)
+
+        let task = try #require(try store.item(target.id))
+        #expect(task.kind == .task && task.quadrant == quadrant && task.title == "Read the Swift Testing guide" && task.inboxAt != nil)
+        #expect(task.body == "Before Friday\n\n@[Swift Testing](nook://item/\(link.id))")
+        let l = try #require(try store.item(link.id))
+        #expect(l.kind == .link && l.url == "https://developer.apple.com/xcode/swift-testing/" && l.title == "Swift Testing")
+        #expect(l.inboxAt == nil && l.body.isEmpty, "the link waits in the Library; the note is on the task")
+        #expect(try db.writer.read { try Queries.backlinks($0, to: link.id) }.map(\.id) == [task.id])
+
+        let inbox = try db.writer.read(Queries.inbox)
+        #expect(inbox.todo.map(\.id).contains(task.id) && inbox.saved.isEmpty)
+        #expect(try db.writer.read(Queries.matrix)[quadrant]?.map(\.id).contains(task.id) == true)
+        #expect(try db.writer.read(Queries.library).map(\.id) == [link.id])
+
+        let blocks = try db.writer.read { try Queries.blocks($0, date: dayString(Self.morning, calendar: Self.calendar)) }
+        if destination == .today {
+            #expect(blocks.count == 1 && blocks[0].itemId == task.id && blocks[0].startMin == 630 && blocks[0].endMin == 660)
+        } else {
+            #expect(blocks.isEmpty)
+        }
+    }
+
+    @Test func mediaSentToDoIsAttachedAndUploadable() throws {
+        let target = PendingCapture.TaskTarget(title: "Frame the whiteboard", destination: .do)
+        let first = PendingCapture(kind: .image, title: "Board", mime: "image/png", createdAt: 1, task: target)
+        let second = PendingCapture(kind: .image, title: "Board [2]", mime: "image/png", createdAt: 2, task: target)
+        try captures.add(first, media: try png())
+        try captures.add(second, media: try png())
+        ingest()
+
+        let task = try #require(try store.item(target.id))
+        #expect(task.quadrant == .do)
+        #expect(task.body == "@[Board](nook://item/\(first.id))\n@[Board (2)](nook://item/\(second.id))", "one task mentions every attachment")
+        for c in [first, second] {
+            let i = try #require(try store.item(c.id))
+            #expect(i.kind == .image && i.inboxAt == nil && i.meta["width"] == .number(1))
+            #expect(try Data(contentsOf: try #require(media.file(for: c.id))) == Self.pngBytes, "the local copy waits for upload")
+        }
+        #expect(try db.writer.read { try Item.fetchCount($0) } == 3)
+    }
+
+    @Test func aShareTakenInAfterACrashKeepsOneTaskAndOneMention() throws {
+        let target = PendingCapture.TaskTarget(title: "Watch", destination: .plan)
+        let capture = PendingCapture(kind: .link, url: "https://example.com/talk", task: target)
+        // The app stored the task, then died before storing the link.
+        let item = PendingCaptures.item(for: capture, mediaURL: nil)
+        _ = try PendingCaptures.attach(item, note: nil, to: target, store: store, now: Self.morning, calendar: Self.calendar)
+        try captures.add(capture)
+        ingest()
+
+        let task = try #require(try store.item(target.id))
+        #expect(task.body == "@[https://example.com/talk](nook://item/\(capture.id))")
+        #expect(try store.item(capture.id) != nil)
+        #expect(try db.writer.read { try Item.fetchCount($0) } == 2)
+    }
+
+    /// A capture.json as v0.2.1's Share Extension wrote it: no `task` key.
+    @Test func v021FilesAreStillTakenIn() throws {
+        let id = newID()
+        let folder = captures.dir.appendingPathComponent(id, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let json = #"{"id":"\#(id)","kind":"link","title":"Old share","url":"https://example.com","note":"From v0.2.1","createdAt":5}"#
+        try Data(json.utf8).write(to: folder.appendingPathComponent("capture.json"))
+
+        let pending = captures.all()
+        #expect(pending.count == 1 && pending[0].task == nil)
+        ingest()
+        let item = try #require(try store.item(id))
+        #expect(item.kind == .link && item.title == "Old share" && item.body == "From v0.2.1" && item.inboxAt != nil)
+        #expect(try db.writer.read(Queries.inbox).saved.map(\.id) == [id])
+    }
 }

@@ -117,12 +117,14 @@ public enum SampleData {
         }
     }
 
-    /// Shares as the Share Extension leaves them: a link with a note, some text and a 1×1 PNG.
+    /// Shares as the Share Extension leaves them: a link with a note, some text, a 1×1 PNG, and a link sent to Do.
     public static func captures(into captures: PendingCaptures) throws {
         try captures.add(PendingCapture(kind: .link, title: "Swift Testing", url: "https://developer.apple.com/xcode/swift-testing/", note: "Read before the NookKit tests"))
         try captures.add(PendingCapture(kind: .text, text: "Shared quote\nfrom a book"))
         let png = FileManager.default.temporaryDirectory.appendingPathComponent("\(newID()).png")
         try Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")!.write(to: png)
         try captures.add(PendingCapture(kind: .image, title: "Shared photo", mime: "image/png"), media: png)
+        try captures.add(PendingCapture(kind: .link, title: "Swift Charts", url: "https://developer.apple.com/documentation/charts", note: "For the weekly review",
+                                        task: .init(title: "Try Swift Charts", destination: .do)))
     }
 }

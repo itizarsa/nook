@@ -163,7 +163,7 @@ struct MatrixTab: View {
 
     func meta(_ task: Item) -> String {
         if let b = model.block(for: task) { return "\(hourText(b.startMin))–\(hourText(b.endMin))" }
-        return task.subtitle
+        return plainText(task.subtitle)
     }
 
     @discardableResult

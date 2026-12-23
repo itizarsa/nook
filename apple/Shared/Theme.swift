@@ -578,7 +578,7 @@ extension NookModel {
     /// The second line of a task row: its own note, else when it's blocked; plus backlinks.
     func taskMeta(_ item: Item) -> String {
         var parts: [String] = []
-        if !item.subtitle.isEmpty { parts.append(item.subtitle) }
+        if !item.subtitle.isEmpty { parts.append(plainText(item.subtitle)) }
         else if let b = block(for: item) { parts.append("Blocked \(hourText(b.startMin))–\(hourText(b.endMin))") }
         let n = backlinks(item.id).count
         if n > 0, item.subtitle.isEmpty { parts.append("\(n) backlink\(n == 1 ? "" : "s")") }

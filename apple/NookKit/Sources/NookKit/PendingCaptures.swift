@@ -34,9 +34,27 @@ public struct PendingCapture: Codable, Hashable, Sendable {
     public var mediaFile: String?
     public var mime: String?
     public var createdAt: Millis
+    /// Set when the share was sent to Do, Plan or Today: the capture becomes a Library item and the task mentions
+    /// it. Nil (and absent from files written by v0.2.1) keeps a plain Inbox item.
+    public var task: TaskTarget?
+
+    /// The task a share becomes. Every capture from one share names the same task, so it is made once and
+    /// mentions each of them.
+    public struct TaskTarget: Codable, Hashable, Sendable {
+        public var id: String
+        public var title: String
+        public var destination: CaptureDestination
+
+        public init(id: String = newID(), title: String, destination: CaptureDestination) {
+            self.id = id
+            self.title = title
+            self.destination = destination
+        }
+    }
 
     public init(id: String = newID(), kind: Kind, title: String? = nil, text: String? = nil, url: String? = nil,
-                note: String? = nil, mediaFile: String? = nil, mime: String? = nil, createdAt: Millis = nowMillis()) {
+                note: String? = nil, mediaFile: String? = nil, mime: String? = nil, createdAt: Millis = nowMillis(),
+                task: TaskTarget? = nil) {
         self.id = id
         self.kind = kind
         self.title = title
@@ -46,6 +64,21 @@ public struct PendingCapture: Codable, Hashable, Sendable {
         self.mediaFile = mediaFile
         self.mime = mime
         self.createdAt = createdAt
+        self.task = task
+    }
+
+    /// The title its item gets when none was typed: the page title or URL, the text's first line, or the
+    /// file name. The Share Extension prefills its title field with it.
+    public var suggestedTitle: String {
+        if let title, !title.isEmpty { return title }
+        switch kind {
+        case .link: return url ?? ""
+        case .text:
+            let text = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return String((text.split(separator: "\n", maxSplits: 1).first.map(String.init) ?? "").prefix(80))
+        case .image: return "Image"
+        case .video: return "Video"
+        }
     }
 }
 
@@ -101,15 +134,20 @@ public struct PendingCaptures: Sendable {
         try? FileManager.default.removeItem(at: dir.appendingPathComponent(id, isDirectory: true))
     }
 
-    /// Turns every pending capture into an Inbox item, then deletes the capture. Returns the items stored now.
+    /// Turns every pending capture into its item, then deletes the capture. A plain capture becomes an Inbox item;
+    /// one sent to Do, Plan or Today becomes a Library item mentioned by its task. Returns the items stored now.
     @discardableResult
-    public func ingest(into store: Store, media: LocalMedia) -> [Item] {
+    public func ingest(into store: Store, media: LocalMedia, now: Date = Date(), calendar: Calendar = .current) -> [Item] {
         var stored: [Item] = []
         for capture in all() {
             do {
                 if try store.item(capture.id) == nil {
                     if let src = mediaURL(capture) { try media.copy(src, for: capture.id) }
-                    stored.append(try store.save(Self.item(for: capture, mediaURL: mediaURL(capture))))
+                    let item = Self.item(for: capture, mediaURL: mediaURL(capture))
+                    // The task first: if the app dies before the item is stored, the next run finds the mention
+                    // already there and only stores the item.
+                    if let target = capture.task { stored.append(try Self.attach(item, note: capture.note, to: target, store: store, now: now, calendar: calendar)) }
+                    stored.append(try store.save(item))
                 }
                 remove(capture.id)
             } catch {
@@ -119,22 +157,41 @@ public struct PendingCaptures: Sendable {
         return stored
     }
 
+    /// Makes the share's task, set up as the capture bar sets up a task for the same pill, or adds the mention of
+    /// `item` to the task another capture of the share already made.
+    static func attach(_ item: Item, note: String?, to target: PendingCapture.TaskTarget, store: Store, now: Date, calendar: Calendar) throws -> Item {
+        // The server derives this link from the body on push; keep it locally now so the backlink shows offline.
+        try store.db.writer.write { try MentionLink(fromId: target.id, toId: item.id).save($0) }
+        let mention = "@[\(item.title.replacingOccurrences(of: "[", with: "(").replacingOccurrences(of: "]", with: ")"))](nook://item/\(item.id))"
+        if var task = try store.item(target.id) {
+            guard !task.body.contains("nook://item/\(item.id))") else { return task }
+            task.body += "\n" + mention
+            return try store.save(task)
+        }
+        let note = note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let title = target.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return try store.addTask(id: target.id, title: title.isEmpty ? item.title : title,
+                                 body: [note, mention].filter { !$0.isEmpty }.joined(separator: "\n\n"),
+                                 quadrant: target.destination.taskQuadrant ?? .do,
+                                 today: target.destination == .today ? now : nil, calendar: calendar)
+    }
+
     static func item(for c: PendingCapture, mediaURL: URL?) -> Item {
-        let note = c.note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let now = nowMillis()
-        func item(_ kind: Kind, _ title: String, body: String = note, meta: JSONObject = [:]) -> Item {
-            Item(id: c.id, kind: kind, title: title, body: body, meta: meta, inboxAt: now, createdAt: c.createdAt)
+        // Sent to a task, the note goes on the task and the item waits in the Library, not the Inbox.
+        let note = c.task == nil ? c.note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" : ""
+        let inboxAt: Millis? = c.task == nil ? nowMillis() : nil
+        let title = c.suggestedTitle
+        func item(_ kind: Kind, body: String = note, meta: JSONObject = [:]) -> Item {
+            Item(id: c.id, kind: kind, title: title, body: body, meta: meta, inboxAt: inboxAt, createdAt: c.createdAt)
         }
         switch c.kind {
         case .link:
             let url = c.url ?? ""
             let host = URL(string: url)?.host() ?? ""
-            return item(.link, c.title.flatMap { $0.isEmpty ? nil : $0 } ?? url, meta: ["url": .string(url), "siteName": .string(host)])
+            return item(.link, meta: ["url": .string(url), "siteName": .string(host)])
         case .text:
             let text = (c.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let first = text.split(separator: "\n", maxSplits: 1).first.map(String.init) ?? ""
-            let title = c.title.flatMap { $0.isEmpty ? nil : $0 } ?? String(first.prefix(80))
-            return item(.text, title, body: [text, note].filter { !$0.isEmpty }.joined(separator: "\n\n"))
+            return item(.text, body: [text, note].filter { !$0.isEmpty }.joined(separator: "\n\n"))
         case .image, .video:
             var meta: JSONObject = ["mime": .string(c.mime ?? (c.kind == .image ? "image/jpeg" : "video/mp4"))]
             if let mediaURL, let size = try? mediaURL.resourceValues(forKeys: [.fileSizeKey]).fileSize {
@@ -144,8 +201,7 @@ public struct PendingCaptures: Sendable {
                 meta["width"] = .number(Double(w))
                 meta["height"] = .number(Double(h))
             }
-            let fallback = c.kind == .image ? "Image" : "Video"
-            return item(c.kind == .image ? .image : .video, c.title.flatMap { $0.isEmpty ? nil : $0 } ?? fallback, meta: meta)
+            return item(c.kind == .image ? .image : .video, meta: meta)
         }
     }
 
