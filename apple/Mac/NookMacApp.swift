@@ -134,12 +134,9 @@ final class UIState {
     /// A row shown as focused without opening its detail (keyboard focus, debug screenshots).
     var highlight: String?
     var inspectorShown = true
-    /// Widths of the detail column and of a screen's content beside its inspector, for the toolbar.
+    /// The detail column's width, side panel included, for the toolbar.
     var detailWidth: CGFloat = 900
-    var besideInspectorWidth: CGFloat = 600
     var inspectorOpen: Bool { screen == .inbox ? inspectorShown : screen == .library && selection != nil }
-    /// The content column's width, the inspector excluded.
-    var contentWidth: CGFloat { inspectorOpen ? besideInspectorWidth : detailWidth }
     var libraryKind: Kind?
     var paletteOpen = false
     var toastMessage: String?

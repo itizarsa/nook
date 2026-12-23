@@ -54,8 +54,10 @@ struct MainToolbar: ToolbarContent {
         // subtitle truncates and the field narrows, then goes (⌘K still opens the palette).
         ToolbarItem(placement: .navigation) {
             // Slack for the toolbar's own insets: a tight fit overflows the item.
-            let width = max(ui.contentWidth - (sidebarHidden ? 150 : 0) - 56, 120)
-            let field = min(310, width - 400)
+            let width = max(ui.detailWidth - (sidebarHidden ? 150 : 0) - 56, 120)
+            // The item spans the side panel too, so its width doesn't change as the panel opens; the controls stop short.
+            let panel = ui.inspectorOpen ? sidePanelWidth + 1 : 0
+            let field = min(310, width - panel - 400)
             HStack(spacing: 12) {
                 title
                 Spacer(minLength: 0)
@@ -64,6 +66,7 @@ struct MainToolbar: ToolbarContent {
                 captureButton
                 inspectorButton
             }
+            .padding(.trailing, panel)
             // Flexible down to the title and buttons: its width trails a live resize by a pass, and a fixed size that no
             // longer fits sends the item to the » menu, where AppKit leaves it.
             .frame(minWidth: 220, idealWidth: width, maxWidth: width)
@@ -123,6 +126,28 @@ struct MainToolbar: ToolbarContent {
         case .matrix: return "\(model.openTasks) open tasks · Drag across axes to reprioritise"
         case .notes: return "\(model.snapshot.notes.count) notes"
         case .library: return "Full copies of everything you share in"
+        }
+    }
+}
+
+let sidePanelWidth: CGFloat = 332
+
+extension View {
+    /// A panel at the trailing edge of the content, laid out by SwiftUI in an `HStack` rather than as an `.inspector`.
+    /// An inspector opened at run time keeps the content's width and takes its own from the window; in a window too
+    /// narrow for that (~1000pt) it pushed the sidebar under its minimum and the panel off the window's edge, and on
+    /// the macOS 15 runner the app died opening a Library card. Here the content just narrows.
+    func sidePanel<Panel: View>(_ shown: Bool, @ViewBuilder panel: () -> Panel) -> some View {
+        HStack(spacing: 0) {
+            self.frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+            if shown {
+                Rectangle().fill(Theme.line).frame(width: 1).ignoresSafeArea()
+                panel()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .frame(width: sidePanelWidth)
+                    .background(Theme.inspector.ignoresSafeArea())
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
         }
     }
 }

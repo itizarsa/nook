@@ -57,7 +57,8 @@ public enum SampleData {
         _ = add(Item(kind: .image, title: "Electricity bill, December", body: "612 KB", meta: ["mediaKey": .string("sample/bill"), "mime": .string("image/jpeg"), "bytes": .number(612_000)], createdAt: t - 10 * min))
         _ = add(Item(kind: .link, title: "alchemy.run: Infrastructure as Effects", meta: ["url": .string("https://alchemy.run"), "siteName": .string("alchemy.run")], createdAt: t - 11 * min))
         _ = add(Item(kind: .link, title: "SideStore: install guide", meta: ["url": .string("https://docs.sidestore.io"), "siteName": .string("docs.sidestore.io")], createdAt: t - 12 * min))
-        _ = add(Item(kind: .text, title: "Ledger migration notes from Claude", meta: ["source": .string("Terminal")], createdAt: t - 13 * min))
+        _ = add(Item(kind: .text, title: "Ledger migration notes from Claude",
+                     body: "Import March before renaming the columns, then check the totals against the bank CSV.", meta: ["source": .string("Terminal")], createdAt: t - 13 * min))
 
         // Notes: ids first, so bodies can mention each other and the day note.
         let modelID = newID(), ledgerID = newID(), captureID = newID(), dayNoteID = newID()

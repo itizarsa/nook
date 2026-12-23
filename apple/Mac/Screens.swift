@@ -519,17 +519,10 @@ struct LibraryView: View {
             }
             .padding(.horizontal, 26).padding(.top, 20).padding(.bottom, 40)
         }
-        .frame(minWidth: 0)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { ui.besideInspectorWidth = $0 }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("library")
-        .inspector(isPresented: Binding(get: { ui.selection != nil }, set: { if !$0 { ui.selection = nil } })) {
-            Group {
-                if let id = ui.selection, let item = model.item(id), item.deletedAt == nil { DetailPanel(item: item) }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(Theme.inspector)
-            .inspectorColumnWidth(min: 300, ideal: 332, max: 420)
+        .sidePanel(ui.selection != nil) {
+            if let id = ui.selection, let item = model.item(id), item.deletedAt == nil { DetailPanel(item: item) }
         }
     }
 
