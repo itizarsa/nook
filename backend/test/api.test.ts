@@ -73,6 +73,13 @@ describe("items", () => {
     expect(items.find((i: any) => i.id === item.id)).toEqual(deleted)
   })
 
+  test("treats left-out nullable fields as null, as Swift's Codable sends them", async () => {
+    const { quadrant, doneAt, deletedAt, ...item } = newItem({ title: "From the phone", inboxAt: 1000 })
+    const res = await putJson(`/v1/items/${item.id}`, item)
+    expect(res.status).toBe(200)
+    expect(await res.json<any>()).toEqual({ ...item, quadrant: null, doneAt: null, deletedAt: null })
+  })
+
   test("rejects invalid bodies and mismatched ids", async () => {
     const item = newItem()
     expect((await putJson(`/v1/items/${crypto.randomUUID()}`, item)).status).toBe(400)

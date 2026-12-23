@@ -1,8 +1,10 @@
-import { Schema } from "effect"
+import { Effect, Schema } from "effect"
 
 export const Id = Schema.String.check(Schema.isUUID(4))
 const Millis = Schema.Int
 const Meta = Schema.Record(Schema.String, Schema.Unknown)
+/** Nullable field that may also be left out. Swift's Codable omits nil keys, which means null. */
+const Nullable = <S extends Schema.Top>(s: S) => Schema.NullOr(s).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null)))
 
 export const Kind = Schema.Literals(["note", "task", "link", "image", "video", "text"])
 export const Quadrant = Schema.Literals(["do", "plan", "delegate", "drop"])
@@ -13,12 +15,12 @@ export const Item = Schema.Struct({
   title: Schema.String,
   body: Schema.String,
   meta: Meta,
-  quadrant: Schema.NullOr(Quadrant),
-  doneAt: Schema.NullOr(Millis),
-  inboxAt: Schema.NullOr(Millis),
+  quadrant: Nullable(Quadrant),
+  doneAt: Nullable(Millis),
+  inboxAt: Nullable(Millis),
   createdAt: Millis,
   updatedAt: Millis,
-  deletedAt: Schema.NullOr(Millis)
+  deletedAt: Nullable(Millis)
 })
 export type Item = typeof Item.Type
 
@@ -27,10 +29,10 @@ export const Block = Schema.Struct({
   date: Schema.String.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/)),
   startMin: Schema.Int,
   endMin: Schema.Int,
-  itemId: Schema.NullOr(Id),
+  itemId: Nullable(Id),
   title: Schema.String,
   updatedAt: Millis,
-  deletedAt: Schema.NullOr(Millis)
+  deletedAt: Nullable(Millis)
 })
 export type Block = typeof Block.Type
 
