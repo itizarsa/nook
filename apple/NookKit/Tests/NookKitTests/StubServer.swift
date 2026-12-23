@@ -3,7 +3,7 @@ import Foundation
 
 /// An in-process fake of the Worker behind a URLProtocol: LWW on updatedAt, 409 with the stored row.
 final class StubServer: @unchecked Sendable {
-    struct Request { var method: String; var path: String; var query: String?; var body: Data? }
+    struct Request { var method: String; var path: String; var query: String?; var body: Data?; var mime: String? = nil }
 
     private let lock = NSLock()
     var items: [String: Item] = [:]
@@ -12,17 +12,22 @@ final class StubServer: @unchecked Sendable {
     var version = 0
     var changedAt: [String: Int] = [:]
     var requests: [Request] = []
+    var media: [String: (mime: String, data: Data)] = [:]
     var offline = false
 
-    nonisolated(unsafe) static var current: StubServer?
+    /// Servers by id; each session sends its server's id, so suites running in parallel don't share one.
+    nonisolated(unsafe) static var servers: [String: StubServer] = [:]
+    static let registry = NSLock()
+    let id = newID()
 
     func withLock<T>(_ f: () throws -> T) rethrows -> T { lock.lock(); defer { lock.unlock() }; return try f() }
 
     func seed(_ item: Item) { withLock { version += 1; items[item.id] = item; changedAt[item.id] = version } }
 
     func session() -> URLSession {
-        StubServer.current = self
+        StubServer.registry.withLock { StubServer.servers[id] = self }
         let config = URLSessionConfiguration.ephemeral
+        config.httpAdditionalHeaders = ["X-Stub-Server": id]
         config.protocolClasses = [StubProtocol.self]
         return URLSession(configuration: config)
     }
@@ -45,6 +50,10 @@ final class StubServer: @unchecked Sendable {
                 if let stored = items[item.id], stored.updatedAt > item.updatedAt { return (409, try! enc.encode(stored)) }
                 version += 1; items[item.id] = item; changedAt[item.id] = version
                 return (200, try! enc.encode(item))
+            case ("POST", "media"):
+                let key = newID(), data = req.body ?? Data()
+                media[key] = (req.mime ?? "", data)
+                return (200, try! enc.encode(UploadedMedia(mediaKey: key, bytes: data.count, mime: req.mime ?? "")))
             case ("PUT", "blocks"):
                 let block = try! JSONDecoder().decode(Block.self, from: req.body!)
                 if let stored = blocks[block.id], stored.updatedAt > block.updatedAt { return (409, try! enc.encode(stored)) }
@@ -62,7 +71,8 @@ final class StubProtocol: URLProtocol {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
-        guard let server = StubServer.current else { return }
+        let id = request.value(forHTTPHeaderField: "X-Stub-Server") ?? ""
+        guard let server = StubServer.registry.withLock({ StubServer.servers[id] }) else { return }
         if server.offline {
             client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
             return
@@ -72,7 +82,8 @@ final class StubProtocol: URLProtocol {
         let authorized = request.value(forHTTPHeaderField: "CF-Access-Client-Id") == "test-client.access"
             && request.value(forHTTPHeaderField: "CF-Access-Client-Secret") == "test-secret"
         let (status, data): (Int, Data) = authorized
-            ? server.handle(.init(method: request.httpMethod ?? "GET", path: url.path(), query: url.query(), body: body))
+            ? server.handle(.init(method: request.httpMethod ?? "GET", path: url.path(), query: url.query(), body: body,
+                                mime: request.value(forHTTPHeaderField: "Content-Type")))
             : (401, Data(#"{"error":"unauthorized"}"#.utf8))
         let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)

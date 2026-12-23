@@ -8,12 +8,15 @@ struct NookiOSApp: App {
     #else
     @State var model = NookModel.launch(seedIfEmpty: false)
     #endif
+    @Environment(\.scenePhase) var scenePhase
 
     var body: some Scene {
         WindowGroup {
             RootTabs()
                 .environment(model)
         }
+        // Shares saved by the Share Extension while Nook was in the background.
+        .onChange(of: scenePhase) { _, phase in if phase == .active { model.ingestCaptures() } }
     }
 }
 

@@ -1,0 +1,19 @@
+import { test } from '@e2e-dev/mobile';
+import { expect } from 'e2e';
+
+// The Share Extension only writes pending captures into the App Group; the app takes them in on launch.
+// `-uitestCaptures` leaves three (a link with a note, text and an image) through the same NookKit code
+// the extension uses, so this drives the app's side of the hand-off.
+
+test('shares left by the Share Extension land in the Inbox on launch', async ({ device, screen }) => {
+  await device.openApp('dev.itizarsa.nook.ios', {
+    relaunch: true,
+    launchArguments: ['-uitest', 'YES', '-uitestCaptures', 'YES'],
+  });
+
+  await expect(screen.getByTestId('count.saved')).toHaveText('7');
+  await expect(screen.getByTestId('saved.Swift Testing')).toBeVisible();
+  await expect(screen.getByTestId('saved.Shared quote')).toBeVisible();
+  await expect(screen.getByTestId('saved.Shared photo')).toBeVisible();
+});
+

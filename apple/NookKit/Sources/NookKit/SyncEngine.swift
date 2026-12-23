@@ -15,17 +15,23 @@ public enum SyncStatus: Equatable, Sendable {
 public actor SyncEngine {
     let db: AppDatabase
     let client: APIClient
+    let captures: PendingCaptures?
+    let media: LocalMedia?
     public private(set) var status: SyncStatus = .idle
 
-    public init(db: AppDatabase, client: APIClient) {
+    /// `captures` are taken into the Inbox before each round; `media` holds files still to upload.
+    public init(db: AppDatabase, client: APIClient, captures: PendingCaptures? = nil, media: LocalMedia? = nil) {
         self.db = db
         self.client = client
+        self.captures = captures
+        self.media = media
     }
 
     /// One full round. Network failures leave the queue intact for the next round.
     @discardableResult
     public func sync() async -> SyncStatus {
         status = .syncing
+        if let captures, let media { captures.ingest(into: Store(db), media: media) }
         do {
             try await push()
             try await pull()
@@ -49,7 +55,8 @@ public actor SyncEngine {
         for p in queue {
             switch p.entity {
             case .item:
-                guard let item = try await db.writer.read({ try Item.fetchOne($0, key: p.id) }) else { try drop(p); continue }
+                guard var item = try await db.writer.read({ try Item.fetchOne($0, key: p.id) }) else { try drop(p); continue }
+                item = try await uploadMedia(item)
                 do {
                     try await storeAccepted(item: client.put(item), for: p)
                 } catch APIError.conflict(let data) {
@@ -63,6 +70,23 @@ public actor SyncEngine {
                     try storeAccepted(block: decodeConflict(data, as: Block.self), for: p)
                 }
             }
+        }
+    }
+
+    /// An image or video captured on this device has no `mediaKey` yet: upload its local copy first and record
+    /// the key locally, so a failed upload leaves the row queued and a later round never uploads it twice.
+    func uploadMedia(_ item: Item) async throws -> Item {
+        guard [.image, .video].contains(item.kind), item.meta["mediaKey"] == nil,
+              let file = media?.file(for: item.id) else { return item }
+        let mime = item.meta["mime"]?.stringValue ?? "application/octet-stream"
+        let uploaded = try await client.uploadMedia(file: file, mime: mime)
+        return try await db.writer.write { db in
+            var current = try Item.fetchOne(db, key: item.id) ?? item
+            current.meta["mediaKey"] = .string(uploaded.mediaKey)
+            current.meta["bytes"] = .number(Double(uploaded.bytes))
+            current.meta["mime"] = .string(uploaded.mime)
+            try current.save(db)
+            return current
         }
     }
 

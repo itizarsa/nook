@@ -45,19 +45,26 @@ public final class NookModel {
 
     @ObservationIgnored let settings: SyncSettings
     @ObservationIgnored let networking: Bool
+    @ObservationIgnored let captures: PendingCaptures?
+    @ObservationIgnored let media: LocalMedia?
     @ObservationIgnored var oauth: OAuthClient
     @ObservationIgnored var engine: SyncEngine?
     @ObservationIgnored var loop: Task<Void, Never>?
 
     /// `networking: false` keeps sync and sign-in off the network (UI tests).
-    public init(db: AppDatabase, settings: SyncSettings = SyncSettings(), networking: Bool = true, now: Date = Date()) {
+    /// `captures` are shares from the Share Extension; `media` keeps their files until sync uploads them.
+    public init(db: AppDatabase, settings: SyncSettings = SyncSettings(), networking: Bool = true, now: Date = Date(),
+                captures: PendingCaptures? = nil, media: LocalMedia? = nil) {
         self.db = db
         self.store = Store(db)
         self.settings = settings
         self.networking = networking
+        self.captures = captures
+        self.media = media
         self.oauth = OAuthClient(server: settings.serverURL, store: settings.secrets)
         self.selectedDate = now
         observe()
+        ingestCaptures()
         configureSync()
     }
 
@@ -76,11 +83,18 @@ public final class NookModel {
                 }
                 let defaults = UserDefaults(suiteName: "nook.uitest") ?? .standard
                 defaults.removePersistentDomain(forName: "nook.uitest")
-                return NookModel(db: db, settings: SyncSettings(secrets: secrets, defaults: defaults), networking: false)
+                // `-uitestCaptures` leaves shares as the Share Extension would, for the launch to take in.
+                let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("uitest", isDirectory: true)
+                try? FileManager.default.removeItem(at: tmp)
+                let captures = PendingCaptures(dir: tmp.appendingPathComponent("Captures"))
+                if args.contains("-uitestCaptures") { try SampleData.captures(into: captures) }
+                return NookModel(db: db, settings: SyncSettings(secrets: secrets, defaults: defaults), networking: false,
+                                 captures: captures, media: LocalMedia(dir: tmp.appendingPathComponent("Media")))
             }
             let db = try AppDatabase.onDisk()
             if seedIfEmpty, try SampleData.isEmpty(db) { try SampleData.load(into: db) }
-            return NookModel(db: db)
+            let captures = PendingCaptures.shared()
+            return NookModel(db: db, captures: captures, media: captures == nil ? nil : try LocalMedia.onDisk())
         } catch {
             fatalError("Could not open the Nook database: \(error)")
         }
@@ -114,6 +128,12 @@ public final class NookModel {
     }
 
     // MARK: Writes
+
+    /// Takes shares from the Share Extension into the Inbox. Runs on launch, on foreground and before each sync.
+    public func ingestCaptures() {
+        guard let captures, let media else { return }
+        if !captures.ingest(into: store, media: media).isEmpty { syncSoon() }
+    }
 
     public func toggleDone(_ item: Item) { perform { try $0.toggleDone(item.id) } }
 
@@ -203,7 +223,7 @@ public final class NookModel {
             syncStatus = connected ? .idle : .off
             return
         }
-        let engine = SyncEngine(db: db, client: APIClient(baseURL: settings.serverURL, credentials: credentials))
+        let engine = SyncEngine(db: db, client: APIClient(baseURL: settings.serverURL, credentials: credentials), captures: captures, media: media)
         self.engine = engine
         loop = Task { [weak self] in
             while !Task.isCancelled {

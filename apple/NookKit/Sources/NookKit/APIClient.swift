@@ -7,6 +7,13 @@ public struct Changes: Codable, Sendable {
     public var cursor: String?
 }
 
+/// The `POST /v1/media` response.
+public struct UploadedMedia: Codable, Sendable {
+    public var mediaKey: String
+    public var bytes: Int
+    public var mime: String
+}
+
 public enum APIError: Error, Equatable {
     case unauthorized
     case conflict(Data)
@@ -52,6 +59,19 @@ public struct APIClient: Sendable {
         try await send(request("PUT", "/v1/blocks/\(block.id)", body: block), as: Block.self)
     }
 
+    /// `POST /v1/media`: streams the file to R2 and returns where it was stored.
+    public func uploadMedia(file: URL, mime: String) async throws -> UploadedMedia {
+        let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        return try await send(as: UploadedMedia.self, timeout: 300) {
+            var r = URLRequest(url: url("/v1/media"))
+            r.httpMethod = "POST"
+            r.setValue(mime, forHTTPHeaderField: "Content-Type")
+            r.setValue(String(size), forHTTPHeaderField: "Content-Length")
+            r.httpBodyStream = InputStream(url: file)
+            return r
+        }
+    }
+
     func url(_ path: String) -> URL { baseURL.appending(path: path) }
 
     func request(_ method: String, _ path: String, body: some Encodable) throws -> URLRequest {
@@ -63,11 +83,16 @@ public struct APIClient: Sendable {
     }
 
     func send<T: Decodable>(_ request: URLRequest, as type: T.Type) async throws -> T {
-        var (data, status) = try await perform(request)
+        try await send(as: type) { request }
+    }
+
+    /// `make` builds the request afresh for the retry, so a body stream is never read twice.
+    func send<T: Decodable>(as type: T.Type, timeout: TimeInterval = 30, _ make: () throws -> URLRequest) async throws -> T {
+        var (data, status) = try await perform(make(), timeout: timeout)
         if status == 401, case .oauth(let oauth) = credentials {
             // The access token may have been revoked or expired early: refresh once and retry.
             try await oauth.refresh()
-            (data, status) = try await perform(request)
+            (data, status) = try await perform(make(), timeout: timeout)
         }
         switch status {
         case 200..<300: return try JSONDecoder().decode(T.self, from: data)
@@ -77,7 +102,7 @@ public struct APIClient: Sendable {
         }
     }
 
-    func perform(_ request: URLRequest) async throws -> (Data, Int) {
+    func perform(_ request: URLRequest, timeout: TimeInterval = 30) async throws -> (Data, Int) {
         var request = request
         switch credentials {
         case .serviceToken(let id, let secret):
@@ -87,7 +112,7 @@ public struct APIClient: Sendable {
             let token = try await oauth.accessToken()
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
-        request.timeoutInterval = 30
+        request.timeoutInterval = timeout
         do {
             let (data, response) = try await session.data(for: request)
             return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
