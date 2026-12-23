@@ -24,6 +24,8 @@ The apps need a server of their own. See [Set up your server](#set-up-your-serve
 brew trust --cask itizarsa/tap/nook && brew install --cask itizarsa/tap/nook
 ```
 
+After `brew upgrade --cask nook`, a running Nook quits and reopens as the new version.
+
 **iPhone** (iOS 18+), sideloaded with AltStore Classic and a free Apple ID:
 
 1. Install [AltServer](https://altstore.io) on the Mac and run it.

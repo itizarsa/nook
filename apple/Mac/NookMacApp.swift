@@ -57,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         hotKey = HotKey { [weak self] in self?.showCapturePanel() }
+        Relaunch.shared.start()
         #if DEBUG
         // Screenshots without input: `-nookScreen matrix`, `-nookPalette YES`, `-nookCapture "text"`, `-nookSelect <title>`.
         let d = UserDefaults.standard
@@ -83,6 +84,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         #endif
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        Relaunch.shared.willTerminate()
     }
 
     func showCapturePanel() {
