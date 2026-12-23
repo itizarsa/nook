@@ -35,6 +35,9 @@ struct InboxScreen: View {
                 if scope != .saved {
                     Section {
                         ForEach(inbox.todo) { item in PhoneTaskRow(item: item) }
+                        if inbox.todo.isEmpty {
+                            Text("No tasks. Capture one below.").font(.subheadline).foregroundStyle(Theme.ink3).listRowBackground(Theme.surface)
+                        }
                     } header: {
                         GroupLabel(title: "To do", count: inbox.todo.count, id: "todo")
                     }
@@ -56,6 +59,10 @@ struct InboxScreen: View {
                             }
                             .listRowBackground(Theme.surface)
                             .accessibilityIdentifier("saved.\(item.title)")
+                        }
+                        if inbox.saved.isEmpty {
+                            Text("Nothing saved. Share links, images or text into Nook.").font(.subheadline).foregroundStyle(Theme.ink3)
+                                .listRowBackground(Theme.surface)
                         }
                     } header: {
                         GroupLabel(title: "Saved", count: inbox.saved.count, id: "saved")

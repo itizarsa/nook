@@ -36,14 +36,21 @@ struct TodayScreen: View {
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                     Spacer(minLength: 12)
-                    Text("\(s.blocks.count) blocks · \(planned / 60)h \(planned % 60)m planned").font(.mono(12)).foregroundStyle(Theme.ink3)
+                    Text("\(counted(s.blocks.count, "block")) · \(planned / 60)h \(planned % 60)m planned").font(.mono(12)).foregroundStyle(Theme.ink3)
                         .lineLimit(1)
                 }
                 .padding(.bottom, 22)
 
                 HStack(alignment: .top, spacing: 32) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Label3("Time blocks").padding(.bottom, 6)
+                        HStack {
+                            Label3("Time blocks")
+                            Spacer()
+                            if s.blocks.isEmpty {
+                                Text("Nothing scheduled").font(.system(size: 11.5)).foregroundStyle(Theme.ink3)
+                            }
+                        }
+                        .padding(.bottom, 6)
                         Timeline(hourHeight: 54, compact: false) { open($0) }
                     }
                     .frame(maxWidth: .infinity)
@@ -230,6 +237,10 @@ struct QuadrantCell: View {
                 ForEach(tasks) { task in
                     MatrixTaskRow(task: task, quadrant: quadrant, target: target, drag: drag)
                 }
+                if tasks.isEmpty && !targeted {
+                    Text(model.openTasks == 0 ? "No tasks" : "No tasks. Drag one here.").font(.system(size: 12)).foregroundStyle(Theme.ink3)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 2).padding(.top, 2)
+                }
                 if targeted {
                     HStack(spacing: 6) {
                         Image(systemName: "arrow.down.to.line.compact").font(.system(size: 11, weight: .semibold))
@@ -366,7 +377,7 @@ struct NotesView: View {
                     Text("ALL NOTES").font(.system(size: 10.5, weight: .semibold)).tracking(0.6).foregroundStyle(Theme.ink3)
                     Text("\(notes.count)").font(.mono(11, .medium)).foregroundStyle(Theme.ink3).accessibilityIdentifier("count.notes")
                     Spacer()
-                    Text("Edited").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.ink3)
+                    if !notes.isEmpty { Text("Edited").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.ink3) }
                     Button { ui.paletteOpen = true } label: {
                         Image(systemName: "square.and.pencil").font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.cobalt)
                             .frame(width: 24, height: 24).background(Theme.cobaltTint, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
@@ -381,6 +392,7 @@ struct NotesView: View {
                         ForEach(Array(notes.enumerated()), id: \.element.id) { i, note in
                             noteRow(note, on: note.id == current?.id, last: i == notes.count - 1)
                         }
+                        if notes.isEmpty { EmptyRow("No notes yet") }
                     }
                     .padding(.horizontal, 10)
                 }
@@ -404,6 +416,13 @@ struct NotesView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .id(current.id)
                         .transition(.opacity)
+                } else {
+                    VStack(spacing: 14) {
+                        EmptyState(icon: "doc.text", title: "No notes yet",
+                                   message: "Capture a note with ⌘K, or share one in. Link notes to anything with @mentions.")
+                        Button("New Note") { ui.paletteOpen = true }.controlSize(.large)
+                    }
+                    .padding(.top, 120)
                 }
             }
         }
@@ -463,7 +482,7 @@ struct NoteDetail: View {
         let backlinks = model.backlinks(note.id)
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Text("EDITED \(model.editedText(note).uppercased()) · \(mentions.count) MENTIONS · \(backlinks.count) BACKLINKS")
+                Text("EDITED \(model.editedText(note).uppercased()) · \(counted(mentions.count, "MENTION", "MENTIONS")) · \(counted(backlinks.count, "BACKLINK", "BACKLINKS"))")
                     .font(.mono(11, .medium)).foregroundStyle(Theme.ink3).lineLimit(1)
                 Spacer()
                 Text("Type @ to mention").font(.system(size: 11.5)).foregroundStyle(Theme.ink3)
@@ -512,6 +531,12 @@ struct LibraryView: View {
                 .padding(3)
                 .background(Theme.subtle, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .padding(.bottom, 18)
+                if items.isEmpty {
+                    EmptyState(icon: ui.libraryKind.map(Theme.symbol) ?? "books.vertical",
+                               title: ui.libraryKind == nil ? "Library is empty" : "No \(kindName.lowercased()) yet",
+                               message: "Share links, images, videos and text in from the share menu, or capture with ⌘K. Nook keeps a full copy.")
+                        .padding(.top, 80)
+                }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 14)], spacing: 14) {
                     ForEach(items) { LibraryCard(item: $0) }
                 }
@@ -523,6 +548,15 @@ struct LibraryView: View {
         .accessibilityIdentifier("library")
         .sidePanel(ui.selection != nil) {
             if let id = ui.selection, let item = model.item(id), item.deletedAt == nil { DetailPanel(item: item) }
+        }
+    }
+
+    var kindName: String {
+        switch ui.libraryKind {
+        case .link: "Links"
+        case .image: "Images"
+        case .video: "Videos"
+        default: "Text"
         }
     }
 

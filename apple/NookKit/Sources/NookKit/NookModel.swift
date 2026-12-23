@@ -70,13 +70,13 @@ public final class NookModel {
     }
 
     /// The model the apps launch with. `-uitest` gives a fresh seeded in-memory database, no network and
-    /// no Keychain; `-uitestSignedIn` adds a fake Google login.
+    /// no Keychain; `-uitestSignedIn` adds a fake Google login, `-uitestEmpty` skips the seed.
     public static func launch(seedIfEmpty: Bool) -> NookModel {
         let args = ProcessInfo.processInfo.arguments
         do {
             if args.contains("-uitest") {
                 let db = try AppDatabase.inMemory()
-                try SampleData.load(into: db)
+                if !args.contains("-uitestEmpty") { try SampleData.load(into: db) }
                 let secrets = MemoryStore()
                 if args.contains("-uitestSignedIn") {
                     let fake = OAuthTokens(accessToken: "uitest", refreshToken: "uitest", expiresAt: .distantFuture, email: "owner@example.com")

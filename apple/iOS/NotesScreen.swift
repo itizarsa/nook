@@ -12,7 +12,7 @@ struct NotesTab: View {
         NavigationStack {
             List {
                 Section {
-                    PhoneHeader(eyebrow: "\(all.count) notes", title: "Notes").bareRow(top: 4)
+                    PhoneHeader(eyebrow: counted(all.count, "note"), title: "Notes").bareRow(top: 4)
                     HStack(spacing: 8) {
                         Image(systemName: "magnifyingglass").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink3)
                         TextField("Search notes & @mentions", text: $query).font(.system(size: 16)).foregroundStyle(Theme.ink)
@@ -27,6 +27,10 @@ struct NotesTab: View {
                         NavigationLink(value: note.id) { NoteListRow(note: note) }
                             .listRowBackground(Theme.surface)
                             .accessibilityIdentifier("note.\(note.title)")
+                    }
+                    if notes.isEmpty {
+                        Text(all.isEmpty ? "No notes yet. Capture one from the Inbox." : "No notes match “\(q)”.")
+                            .font(.subheadline).foregroundStyle(Theme.ink3).listRowBackground(Theme.surface)
                     }
                 } header: {
                     GroupLabel(title: "Recently edited", count: notes.count, id: "notes")
@@ -127,7 +131,7 @@ struct NoteScreen: View {
                         .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.cobalt)
                         .padding(.horizontal, 9).padding(.vertical, 4)
                         .background(Theme.cobaltTint, in: Capsule())
-                        .accessibilityLabel("\(backlinks.count) backlinks")
+                        .accessibilityLabel(counted(backlinks.count, "backlink"))
                 }
             }
         }

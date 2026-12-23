@@ -13,7 +13,7 @@ struct TodayTab: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     PhoneHeader(eyebrow: model.selectedDate.formatted(.dateTime.month(.wide).year()), title: "Today") {
-                        Text("\(model.blocksLeft) blocks left").font(.mono(12, .medium)).foregroundStyle(Theme.ink3).padding(.bottom, 6)
+                        Text("\(counted(model.blocksLeft, "block")) left").font(.mono(12, .medium)).foregroundStyle(Theme.ink3).padding(.bottom, 6)
                     }
                     .padding(.horizontal, 4)
                     HStack(spacing: 4) {
@@ -73,7 +73,7 @@ struct MatrixTab: View {
         NavigationStack {
             List {
                 Section {
-                    PhoneHeader(eyebrow: "\(model.openTasks) open tasks", title: "Matrix").bareRow(top: 4)
+                    PhoneHeader(eyebrow: counted(model.openTasks, "open task"), title: "Matrix").bareRow(top: 4)
                     Grid(horizontalSpacing: 8, verticalSpacing: 8) {
                         GridRow { card(.do, s); card(.plan, s) }
                         GridRow { card(.delegate, s); card(.drop, s) }
@@ -185,7 +185,7 @@ struct LibraryTab: View {
         NavigationStack {
             List {
                 Section {
-                    PhoneHeader(eyebrow: "\(model.snapshot.library.count) full copies", title: "Library").bareRow(top: 4)
+                    PhoneHeader(eyebrow: counted(model.snapshot.library.count, "full copy", "full copies"), title: "Library").bareRow(top: 4)
                     Segmented(options: [(nil, "All"), (.link, "Links"), (.image, "Images"), (.video, "Videos"), (.text, "Text")],
                               selection: $kind) { "library.kind.\($0?.rawValue ?? "all")" }
                         .bareRow(top: 6, bottom: 2)
@@ -201,6 +201,10 @@ struct LibraryTab: View {
                         }
                         .listRowBackground(Theme.surface)
                         .accessibilityIdentifier("library.\(item.title)")
+                    }
+                    if items.isEmpty {
+                        Text("Nothing here yet. Share links, images, videos or text into Nook to keep a full copy.")
+                            .font(.subheadline).foregroundStyle(Theme.ink3).listRowBackground(Theme.surface)
                     }
                 } header: {
                     GroupLabel(title: kind.map { "\($0.rawValue)s" } ?? "Everything", count: items.count, id: "library")

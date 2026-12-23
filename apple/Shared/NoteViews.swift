@@ -210,7 +210,7 @@ extension NookModel {
 
     func editedText(_ note: Item) -> String {
         let date = Date(timeIntervalSince1970: Double(note.updatedAt) / 1000)
-        if Calendar.current.isDateInToday(date) { return "Today · \(date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute()))" }
+        if Calendar.current.isDateInToday(date) { return "Today · \(hourText(Calendar.current.component(.hour, from: date) * 60 + Calendar.current.component(.minute, from: date)))" }
         return whenText(note.updatedAt)
     }
 }

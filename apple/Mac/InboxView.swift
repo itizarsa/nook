@@ -23,6 +23,7 @@ struct InboxView: View {
                     SectionRule(title: "To do", count: inbox.todo.count, id: "todo").padding(.bottom, 8)
                     VStack(spacing: 2) {
                         ForEach(inbox.todo) { TaskRow(item: $0) }
+                        if inbox.todo.isEmpty { EmptyRow("No tasks. Capture one with ⌘K, or ⌘↵ to drop it straight into Do.") }
                     }
                     .padding(.bottom, 22)
                 }
@@ -30,6 +31,7 @@ struct InboxView: View {
                     SectionRule(title: "Saved", count: inbox.saved.count, id: "saved").padding(.bottom, 8)
                     VStack(spacing: 2) {
                         ForEach(inbox.saved) { SavedRow(item: $0) }
+                        if inbox.saved.isEmpty { EmptyRow("Nothing saved. Links, images and text you share in land here.") }
                     }
                 }
             }

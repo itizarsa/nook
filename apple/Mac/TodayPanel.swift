@@ -16,7 +16,7 @@ struct TodayPanel: View {
                         .font(.system(size: 14.5, weight: .semibold)).foregroundStyle(Theme.ink)
                         .accessibilityAddTraits(.isHeader)
                     Spacer()
-                    Text("\(model.blocksLeft) blocks left").font(.mono(11.5)).foregroundStyle(Theme.ink3)
+                    Text("\(counted(model.blocksLeft, "block")) left").font(.mono(11.5)).foregroundStyle(Theme.ink3)
                         .accessibilityIdentifier("today.left")
                 }
                 .padding(.bottom, 12)

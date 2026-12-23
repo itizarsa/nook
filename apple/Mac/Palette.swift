@@ -49,6 +49,11 @@ struct Palette: View {
                         if case .item = opt, i == (q.isEmpty ? 0 : 2) { heading(q.isEmpty ? "Recent" : "Matches") }
                         row(opt, selected: i == index).onTapGesture { run(opt, asTask: false) }
                     }
+                    if opts.isEmpty {
+                        Text("Nothing captured yet. Type to capture.").font(.system(size: 13)).foregroundStyle(Theme.ink3)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 10).padding(.vertical, 8)
+                    }
                     if opts.count <= 2 && !q.isEmpty {
                         Text("Nothing matches. Press ↵ to capture it.").font(.system(size: 13)).foregroundStyle(Theme.ink3)
                             .padding(.horizontal, 10).padding(.vertical, 8)

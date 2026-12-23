@@ -235,7 +235,43 @@ struct SectionRule: View {
     }
 }
 
-/// The square leading a saved row: a drawn thumbnail for images and video, else the kind's symbol.
+/// "1 note", "3 notes".
+func counted(_ n: Int, _ one: String, _ many: String? = nil) -> String { "\(n) \(n == 1 ? one : many ?? one + "s")" }
+
+/// What an empty list or pane shows instead of a blank: a symbol, a title and how to fill it.
+struct EmptyState: View {
+    let icon: String
+    let title: String
+    var message: String? = nil
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: icon).font(.system(size: 22, weight: .regular)).foregroundStyle(Theme.ink3).padding(.bottom, 2)
+            Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink2)
+            if let message {
+                Text(message).font(.system(size: 12.5)).foregroundStyle(Theme.ink3)
+                    .multilineTextAlignment(.center).frame(maxWidth: 260)
+            }
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("empty")
+    }
+}
+
+/// One muted line where an empty section's rows would be.
+struct EmptyRow: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text).font(.system(size: 12.5)).foregroundStyle(Theme.ink3)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 10).padding(.vertical, 6)
+    }
+}
+
+/// The square leading a saved row:a drawn thumbnail for images and video, else the kind's symbol.
 struct KindThumb: View {
     let item: Item
     var width: CGFloat = 36
