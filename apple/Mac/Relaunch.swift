@@ -75,12 +75,13 @@ final class Relaunch {
 
     /// Termination is final: if it's for a new version, a helper opens it once this process is gone.
     func willTerminate() {
-        guard pending, let id = Bundle.main.bundleIdentifier else { return }
+        guard pending else { return }
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
         // `open` before this process is gone would only raise the dying app; give up waiting after 10s.
-        p.arguments = ["-c", "i=0; while kill -0 \"$1\" 2>/dev/null && [ \"$i\" -lt 100 ]; do sleep 0.1; i=$((i+1)); done; exec /usr/bin/open -b \"$2\"",
-                       "sh", String(ProcessInfo.processInfo.processIdentifier), id]
+        // By path, not `-b`: Launch Services could pick another copy (an Xcode build) for the bundle id.
+        p.arguments = ["-c", "i=0; while kill -0 \"$1\" 2>/dev/null && [ \"$i\" -lt 100 ]; do sleep 0.1; i=$((i+1)); done; exec /usr/bin/open \"$2\"",
+                       "sh", String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundleURL.path]
         p.standardInput = FileHandle.nullDevice
         p.standardOutput = FileHandle.nullDevice
         p.standardError = FileHandle.nullDevice
