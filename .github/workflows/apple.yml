@@ -108,9 +108,12 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: test-evidence
+          # The Mac UI tests' results and the app's crash reports, for a test that ends "is not running".
           path: |
             apple/e2e/.e2e
             ~/.agent-device/daemon.log
+            apple/build/Logs/Test/*.xcresult
+            ~/Library/Logs/DiagnosticReports/Nook*
           if-no-files-found: ignore
           retention-days: 7
 
