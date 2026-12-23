@@ -173,6 +173,7 @@ struct DetailPanel: View {
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("detail-panel")
         .confirmationDialog("Delete “\(item.title)”?", isPresented: $confirmDelete) {
             Button("Delete", role: .destructive) {

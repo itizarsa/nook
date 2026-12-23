@@ -131,6 +131,8 @@ final class NookMacUITests: XCTestCase {
 
     func testLibraryCardOpensItsDetail() {
         app.buttons["nav.library"].firstMatch.click()
+        // The grid is lazy: filter to Text so the card is on screen whatever the window size.
+        app.buttons["library.kind.text"].firstMatch.click()
         let card = app.descendants(matching: .any)["library.card.Ledger migration notes from Claude"].firstMatch
         require(card)
         card.click()
