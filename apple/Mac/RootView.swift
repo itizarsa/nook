@@ -17,10 +17,14 @@ struct RootView: View {
         } detail: {
             mainView
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(Theme.surface)
-                .toolbar { MainToolbar() }
-                .navigationTitle(ui.screen.title)
-                .toolbar(removing: .title)
+                .background(Theme.surface.ignoresSafeArea())
+                // The bar sits in the title bar's band, drawn by SwiftUI rather than as toolbar items: AppKit sent an
+                // item that didn't fit to the » menu and left it there, so the controls were one fixed-width item at
+                // the leading edge. As an overlay it takes the content's width, so it follows every resize.
+                .overlay(alignment: .top) { TopBar().frame(height: topBarHeight).offset(y: -topBarHeight) }
+            .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+            .navigationTitle(ui.screen.title)
+            .toolbar(removing: .title)
         }
         .environment(\.openURL, OpenURLAction { ui.open($0, model: model) })
         .overlay { if ui.paletteOpen { Palette() } }
@@ -39,42 +43,43 @@ struct RootView: View {
     }
 }
 
-struct MainToolbar: ToolbarContent {
+/// The unified title bar's height, which the sidebar's toggle keeps; the top bar fills the same band.
+let topBarHeight: CGFloat = 52
+
+/// The title bar's band: the title, the screen's own controls (Inbox scope, Library kinds), then the ⌘K field and the
+/// Today toggle at the trailing edge, so no screen spends a row of its own on controls under an empty bar.
+struct TopBar: View {
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
+    @State var width: CGFloat = 0
 
-    var body: some ToolbarContent {
-        // One item of fixed width, whatever the window: the title, the ⌘K field, then Capture and the Today toggle.
-        // AppKit sends an item that doesn't fit to the » menu and leaves it there, and an item sized from the window
-        // trails a resize by a pass, so any window-sized item overflowed on a shrink (and at launch on CI). ~600pt fits
-        // the minimum window with the widest sidebar. A principal or trailing item would sit over the side panel.
-        ToolbarItem(placement: .navigation) {
-            HStack(spacing: 28) {
-                title
-                SearchField()
-                HStack(spacing: 12) { captureButton; inspectorButton }
-            }
-            // Without it, VoiceOver reads every control as the screen title after the screen changes.
-            .accessibilityElement(children: .contain)
+    var body: some View {
+        HStack(spacing: 16) {
+            title.layoutPriority(-1)
+            accessory
+            Spacer(minLength: 0)
+            // ⌘K both searches and captures; the quick-capture panel stays on ⌘⇧Space and in the File menu.
+            SearchField().frame(minWidth: 170, maxWidth: 260)
+            inspectorButton
         }
-        .plainToolbarItem()
+        .padding(.leading, 20).padding(.trailing, 14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .contentShape(Rectangle())
+        .gesture(WindowDragGesture())
+        // Without it, VoiceOver reads every control as the screen title after the screen changes.
+        .accessibilityElement(children: .contain)
     }
 
-    var captureButton: some View {
-        Button { ui.showCapturePanel() } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "plus").font(.system(size: 12, weight: .semibold))
-                Text("Capture").font(.system(size: 12.5, weight: .medium))
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 10).frame(height: 28)
-            .background(Theme.cobalt, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .contentShape(Rectangle())
+    @ViewBuilder var accessory: some View {
+        switch ui.screen {
+        case .inbox:
+            ScopeBar(inbox: model.snapshot.inbox)
+            // The quadrant readout only where it fits beside the scope and the ⌘K field.
+            if width > 900 { LoadReadout(inbox: model.snapshot.inbox) }
+        case .library: LibraryKindBar()
+        default: EmptyView()
         }
-        .buttonStyle(.plain)
-        .fixedSize()
-        .help("Quick capture (⌘⇧Space)")
-        .accessibilityIdentifier("toolbar.capture")
     }
 
     var inspectorButton: some View {
@@ -99,7 +104,6 @@ struct MainToolbar: ToolbarContent {
                 .fixedSize()
                 .accessibilityAddTraits(.isHeader)
             Text(subtitle).font(.system(size: 12.5)).foregroundStyle(Theme.ink3).lineLimit(1)
-                .frame(maxWidth: 170, alignment: .leading)
                 .accessibilityIdentifier("toolbar.subtitle")
         }
     }
@@ -107,11 +111,11 @@ struct MainToolbar: ToolbarContent {
     var subtitle: String {
         let today = Clock.now
         switch ui.screen {
-        case .inbox: return today.longDay.replacingOccurrences(of: " ", with: " ")
-        case .today: return "\(model.selectedDate.longDay) · \(hourText(Clock.minutes))"
-        case .matrix: return "\(model.openTasks) open tasks · Drag across axes to reprioritise"
-        case .notes: return "\(model.snapshot.notes.count) notes"
-        case .library: return "Full copies of everything you share in"
+        case .inbox: return today.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        case .today: return "\(model.selectedDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))) · \(hourText(Clock.minutes))"
+        case .matrix: return counted(model.openTasks, "open task")
+        case .notes: return counted(model.snapshot.notes.count, "note")
+        case .library: return counted(model.snapshot.library.count, "item")
         }
     }
 }
@@ -138,25 +142,8 @@ extension View {
     }
 }
 
-extension ToolbarContent {
-    /// No Liquid Glass plate behind our own drawn controls on macOS 26+; macOS 15 draws none anyway.
-    @ToolbarContentBuilder
-    func plainToolbarItem() -> some ToolbarContent {
-        #if compiler(>=6.2)
-        if #available(macOS 26, *) {
-            self.sharedBackgroundVisibility(.hidden)
-        } else {
-            self
-        }
-        #else
-        self
-        #endif
-    }
-}
-
 /// "Search, or capture anything ⌘K" in the toolbar; opens the palette.
 struct SearchField: View {
-    var width: CGFloat = 220
     @Environment(UIState.self) var ui
     @State var hover = false
 
@@ -170,7 +157,7 @@ struct SearchField: View {
             }
             .foregroundStyle(Theme.ink3)
             .padding(.horizontal, 10)
-            .frame(width: width, height: 30)
+            .frame(maxWidth: .infinity).frame(height: 30)
             .background(hover ? Theme.line : Theme.subtle, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Theme.line, lineWidth: 0.75))
             .contentShape(Rectangle())

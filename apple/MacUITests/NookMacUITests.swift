@@ -150,8 +150,9 @@ final class NookMacUITests: XCTestCase {
         waitFor("count.saved", toBe: "3")
     }
 
-    func testCaptureButtonOpensThePanel() {
-        app.buttons["toolbar.capture"].firstMatch.click()
+    func testFileMenuOpensTheCapturePanel() {
+        app.menuBars.menuBarItems["File"].click()
+        app.menuItems["Quick Capture Panel"].firstMatch.click()
         require(app.descendants(matching: .any)["capture-panel.input"])
     }
 }

@@ -406,7 +406,8 @@ struct NotesView: View {
                 .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
             }
             .frame(width: 284)
-            .background(Theme.inspector)
+            // Stops at the toolbar, as every screen's content does.
+            .background(Theme.inspector, ignoresSafeAreaEdges: [])
             Rectangle().fill(Theme.line).frame(width: 1)
             ScrollView {
                 if let current {
@@ -521,16 +522,6 @@ struct LibraryView: View {
         let items = model.snapshot.library.filter { ui.libraryKind == nil || $0.kind == ui.libraryKind }
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 2) {
-                    kindSegment(nil, "All")
-                    kindSegment(.link, "Links")
-                    kindSegment(.image, "Images")
-                    kindSegment(.video, "Videos")
-                    kindSegment(.text, "Text")
-                }
-                .padding(3)
-                .background(Theme.subtle, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .padding(.bottom, 18)
                 if items.isEmpty {
                     EmptyState(icon: ui.libraryKind.map(Theme.symbol) ?? "books.vertical",
                                title: ui.libraryKind == nil ? "Library is empty" : "No \(kindName.lowercased()) yet",
@@ -542,7 +533,7 @@ struct LibraryView: View {
                 }
                 .animation(Motion.pick(Motion.move, reduce: reduceMotion), value: items)
             }
-            .padding(.horizontal, 26).padding(.top, 20).padding(.bottom, 40)
+            .padding(.horizontal, 26).padding(.top, 14).padding(.bottom, 40)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("library")
@@ -558,6 +549,25 @@ struct LibraryView: View {
         case .video: "Videos"
         default: "Text"
         }
+    }
+}
+
+/// All / Links / Images / Videos / Text with counts, in the top bar on the Library.
+struct LibraryKindBar: View {
+    @Environment(NookModel.self) var model
+    @Environment(UIState.self) var ui
+
+    var body: some View {
+        HStack(spacing: 2) {
+            kindSegment(nil, "All")
+            kindSegment(.link, "Links")
+            kindSegment(.image, "Images")
+            kindSegment(.video, "Videos")
+            kindSegment(.text, "Text")
+        }
+        .padding(3)
+        .background(Theme.subtle, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .fixedSize()
     }
 
     func kindSegment(_ kind: Kind?, _ label: String) -> some View {

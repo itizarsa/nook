@@ -12,13 +12,6 @@ struct InboxView: View {
         let show = { (f: UIState.Filter) in ui.filter == nil || ui.filter == f }
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 12) {
-                    ScopeBar(inbox: inbox)
-                    Spacer(minLength: 12)
-                    LoadReadout(inbox: inbox)
-                }
-                .padding(.bottom, 18)
-
                 if show(.todo) {
                     SectionRule(title: "To do", count: inbox.todo.count, id: "todo").padding(.bottom, 8)
                     VStack(spacing: 2) {
@@ -38,7 +31,7 @@ struct InboxView: View {
             .animation(Motion.pick(Motion.move, reduce: reduceMotion), value: inbox)
             .animation(Motion.pick(Motion.snappy, reduce: reduceMotion), value: ui.filter)
             .frame(maxWidth: 900, alignment: .leading)
-            .padding(.horizontal, 26).padding(.top, 20).padding(.bottom, 40)
+            .padding(.horizontal, 26).padding(.top, 14).padding(.bottom, 40)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityIdentifier("inbox")
@@ -67,6 +60,7 @@ struct ScopeBar: View {
         }
         .padding(3)
         .background(Theme.subtle, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .fixedSize()
     }
 
     func segment(_ f: UIState.Filter?, _ label: String, _ count: Int) -> some View {
