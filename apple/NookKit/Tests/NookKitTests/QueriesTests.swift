@@ -17,6 +17,29 @@ struct QueriesTests {
         #expect(try Store(db).pendingCount() == 0)
     }
 
+    @Test func editFileAndDeleteASavedItem() throws {
+        let db = try AppDatabase.inMemory()
+        try SampleData.load(into: db)
+        let store = Store(db)
+        let link = try #require(try db.writer.read(Queries.inbox).saved.first { $0.kind == .link })
+
+        try store.edit(link.id, title: "  Durable Objects rules ", body: "Reread")
+        let edited = try #require(try store.item(link.id))
+        #expect(edited.title == "Durable Objects rules" && edited.body == "Reread" && edited.updatedAt > link.updatedAt)
+        try store.edit(link.id, title: " ", body: "ignored")
+        #expect(try store.item(link.id)?.title == "Durable Objects rules", "a blank title is refused")
+
+        try store.file(link.id)
+        #expect(try store.item(link.id)?.inboxAt == nil)
+        #expect(!(try db.writer.read(Queries.inbox).saved.contains { $0.id == link.id }))
+        #expect(try db.writer.read(Queries.library).contains { $0.id == link.id }, "filed items stay in the Library")
+
+        try store.delete(link.id)
+        #expect(try store.item(link.id)?.deletedAt != nil, "deletes are soft so they sync")
+        #expect(!(try db.writer.read(Queries.library).contains { $0.id == link.id }))
+        #expect(try store.pendingCount() == 1, "every change is queued for the same row")
+    }
+
     @Test func tickingADoTaskUpdatesCounts() throws {
         let db = try AppDatabase.inMemory()
         try SampleData.load(into: db)

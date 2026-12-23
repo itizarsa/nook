@@ -133,7 +133,10 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
 - **Matrix**: a 2×2 switcher of quadrant cards (count, job) over the selected quadrant's list. Rows swipe,
   drag onto a card, or use Move actions.
 - **Notes**: search, recently edited list, note screen with body and "Mentioned in" backlinks.
-- **Library**: kind segments over rows.
+- **Library**: kind segments over rows. Library rows and Saved rows push an item screen: a link shows its
+  site, Open (Safari view) and Share; an image fills the width and opens a full-screen pinch-zoom viewer; a
+  video plays in AVKit; text shows in full, selectable. Each has the note, tags, "Mentioned in", Move out of
+  Inbox, and Edit (title, note) and Delete in the ⋯ menu.
 - **Share Extension**: the capture bar as a compose card: title (prefilled with the page title or text), note,
   the same Inbox / Do / Plan / Today pills (`DestinationPills`), then what is attached. Inbox saves each
   attachment; Do, Plan and Today make one task that @mentions each attachment, kept in the Library.

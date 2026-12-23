@@ -42,12 +42,19 @@ struct InboxScreen: View {
                 if scope != .todo {
                     Section {
                         ForEach(inbox.saved) { item in
-                            HStack(spacing: 12) {
+                            let row = HStack(spacing: 12) {
                                 KindThumb(item: item)
-                                PhoneRowText(title: item.title, sub: item.subtitle.isEmpty ? libraryMeta(item) : item.subtitle, agent: item.capturedByAgent)
+                                PhoneRowText(title: item.title, sub: item.subtitle.isEmpty ? libraryMeta(item) : plainText(item.subtitle), agent: item.capturedByAgent)
+                            }
+                            // Notes open in the Notes tab; links, media and text push their detail.
+                            Group {
+                                if item.kind == .note {
+                                    row.accessibilityElement(children: .contain)
+                                } else {
+                                    NavigationLink(value: ItemRoute(id: item.id)) { row }
+                                }
                             }
                             .listRowBackground(Theme.surface)
-                            .accessibilityElement(children: .contain)
                             .accessibilityIdentifier("saved.\(item.title)")
                         }
                     } header: {
@@ -58,6 +65,7 @@ struct InboxScreen: View {
             .alcoveList()
             .animation(Motion.pick(Motion.move, reduce: reduceMotion), value: inbox)
             .toolbar(.hidden, for: .navigationBar)
+            .itemDetailDestination()
             .sheet(isPresented: $settingsOpen) { SettingsScreen().environment(model) }
             .safeAreaInset(edge: .bottom) {
                 CaptureBar().padding(.horizontal, 16).padding(.bottom, 8)

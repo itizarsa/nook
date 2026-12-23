@@ -33,6 +33,7 @@ public enum JSONValue: Codable, Hashable, Sendable {
     }
 
     public var stringValue: String? { if case .string(let s) = self { s } else { nil } }
+    public var numberValue: Double? { if case .number(let n) = self { n } else { nil } }
 }
 
 public typealias JSONObject = [String: JSONValue]

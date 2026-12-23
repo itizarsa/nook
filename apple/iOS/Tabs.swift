@@ -192,12 +192,15 @@ struct LibraryTab: View {
                 }
                 Section {
                     ForEach(items) { item in
-                        HStack(spacing: 12) {
-                            KindThumb(item: item, width: 44, height: 42)
-                            PhoneRowText(title: item.title, sub: libraryMeta(item), agent: item.capturedByAgent)
+                        NavigationLink(value: ItemRoute(id: item.id)) {
+                            HStack(spacing: 12) {
+                                KindThumb(item: item, width: 44, height: 42)
+                                PhoneRowText(title: item.title, sub: libraryMeta(item), agent: item.capturedByAgent)
+                            }
+                            .accessibilityElement(children: .combine)
                         }
                         .listRowBackground(Theme.surface)
-                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("library.\(item.title)")
                     }
                 } header: {
                     GroupLabel(title: kind.map { "\($0.rawValue)s" } ?? "Everything", count: items.count, id: "library")
@@ -206,6 +209,7 @@ struct LibraryTab: View {
             .alcoveList()
             .animation(Motion.snappy, value: kind)
             .toolbar(.hidden, for: .navigationBar)
+            .itemDetailDestination()
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("library")

@@ -102,8 +102,33 @@ public struct APIClient: Sendable {
         }
     }
 
-    func perform(_ request: URLRequest, timeout: TimeInterval = 30) async throws -> (Data, Int) {
-        var request = request
+    /// `GET /v1/media/:key`: downloads the bytes to `dst`, streaming to disk so large videos never sit in memory.
+    public func downloadMedia(key: String, to dst: URL) async throws {
+        for attempt in 0..<2 {
+            var r = URLRequest(url: url("/v1/media/\(key)"))
+            r.timeoutInterval = 300
+            try await authorize(&r)
+            let tmp: URL, response: URLResponse
+            do { (tmp, response) = try await session.download(for: r) } catch is URLError { throw APIError.offline }
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if status == 401, attempt == 0, case .oauth(let oauth) = credentials {
+                try await oauth.refresh()
+                continue
+            }
+            switch status {
+            case 200..<300:
+                let fm = FileManager.default
+                try fm.createDirectory(at: dst.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try? fm.removeItem(at: dst)
+                try fm.moveItem(at: tmp, to: dst)
+                return
+            case 401, 403: throw APIError.unauthorized
+            default: throw APIError.http(status, "")
+            }
+        }
+    }
+
+    func authorize(_ request: inout URLRequest) async throws {
         switch credentials {
         case .serviceToken(let id, let secret):
             request.setValue(id, forHTTPHeaderField: "CF-Access-Client-Id")
@@ -112,6 +137,11 @@ public struct APIClient: Sendable {
             let token = try await oauth.accessToken()
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
+    }
+
+    func perform(_ request: URLRequest, timeout: TimeInterval = 30) async throws -> (Data, Int) {
+        var request = request
+        try await authorize(&request)
         request.timeoutInterval = timeout
         do {
             let (data, response) = try await session.data(for: request)

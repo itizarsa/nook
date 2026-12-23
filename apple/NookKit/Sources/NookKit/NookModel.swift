@@ -49,6 +49,7 @@ public final class NookModel {
     @ObservationIgnored let media: LocalMedia?
     @ObservationIgnored var oauth: OAuthClient
     @ObservationIgnored var engine: SyncEngine?
+    @ObservationIgnored var client: APIClient?
     @ObservationIgnored var loop: Task<Void, Never>?
 
     /// `networking: false` keeps sync and sign-in off the network (UI tests).
@@ -159,6 +160,15 @@ public final class NookModel {
         }
     }
 
+    /// Edits an item's title and body.
+    public func edit(_ id: String, title: String, body: String) { perform { try $0.edit(id, title: title, body: body) } }
+
+    /// Files an item out of the Inbox.
+    public func file(_ id: String) { perform { try $0.file(id) } }
+
+    /// Deletes an item (soft, so it syncs).
+    public func delete(_ id: String) { perform { try $0.delete(id) } }
+
     /// Replaces an item's body, as when a checklist box is ticked in a note.
     public func updateBody(_ id: String, _ body: String) {
         perform { store in
@@ -183,6 +193,23 @@ public final class NookModel {
 
     public func search(_ text: String) -> [Item] {
         (try? db.writer.read { try Queries.search($0, text) }) ?? []
+    }
+
+    /// An image or video item's file: the local copy kept since capture, else a cached download through
+    /// `GET /v1/media/:key`. Nil offline, signed out, or when the item has no media.
+    public func mediaFile(for item: Item) async -> URL? {
+        if let local = media?.file(for: item.id) { return local }
+        guard let key = item.meta["mediaKey"]?.stringValue, let client else { return nil }
+        guard let caches = try? FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true) else { return nil }
+        let dst = caches.appendingPathComponent("Nook/Media", isDirectory: true).appendingPathComponent(item.id)
+        if FileManager.default.fileExists(atPath: dst.path) { return dst }
+        do {
+            try await client.downloadMedia(key: key, to: dst)
+            return dst
+        } catch {
+            print("Nook could not load media \(key): \(error)")
+            return nil
+        }
     }
 
     // MARK: Sync
@@ -210,6 +237,7 @@ public final class NookModel {
     public func configureSync() {
         loop?.cancel()
         engine = nil
+        client = nil
         if oauth.server != settings.serverURL {
             oauth = OAuthClient(server: settings.serverURL, store: settings.secrets)
         }
@@ -222,7 +250,9 @@ public final class NookModel {
             syncStatus = connected ? .idle : .off
             return
         }
-        let engine = SyncEngine(db: db, client: APIClient(baseURL: settings.serverURL, credentials: credentials), captures: captures, media: media)
+        let client = APIClient(baseURL: settings.serverURL, credentials: credentials)
+        self.client = client
+        let engine = SyncEngine(db: db, client: client, captures: captures, media: media)
         self.engine = engine
         loop = Task { [weak self] in
             while !Task.isCancelled {

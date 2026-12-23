@@ -70,6 +70,30 @@ public struct Store: Sendable {
         try save(Block(date: date, startMin: start, endMin: start + 30, itemId: item.id, title: item.title))
     }
 
+    /// Edits an item's title and body (for link, image and video items the body is the note).
+    public func edit(_ id: String, title: String, body: String) throws {
+        guard var item = try self.item(id) else { return }
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty, item.title != title || item.body != body else { return }
+        item.title = title
+        item.body = body
+        try save(item)
+    }
+
+    /// Files an item out of the Inbox; it stays in the Library, Notes or Matrix.
+    public func file(_ id: String) throws {
+        guard var item = try self.item(id), item.inboxAt != nil else { return }
+        item.inboxAt = nil
+        try save(item)
+    }
+
+    /// Soft-deletes an item so the delete syncs.
+    public func delete(_ id: String) throws {
+        guard var item = try self.item(id), item.deletedAt == nil else { return }
+        item.deletedAt = nowMillis()
+        try save(item)
+    }
+
     public func toggleDone(_ id: String) throws {
         guard var item = try self.item(id) else { return }
         item.doneAt = item.doneAt == nil ? nowMillis() : nil

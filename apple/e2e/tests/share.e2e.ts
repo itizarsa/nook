@@ -31,4 +31,10 @@ test('a share sent to Do lands as a Do task with the link attached', async ({ de
 
   await screen.getByLabel('Matrix').tap();
   await expect(screen.getByTestId('matrix.task.Try Swift Charts')).toBeVisible();
+
+  // The link waits in the Library, and its detail shows the task that mentions it.
+  await screen.getByLabel('Library').tap();
+  await screen.getByTestId('library.Swift Charts').tap();
+  await expect(screen.getByTestId('detail.title')).toHaveText('Swift Charts');
+  await expect(screen.getByTestId('count.detail.backlinks')).toHaveText('1');
 });
