@@ -191,6 +191,7 @@ struct SettingsView: View {
             } footer: {
                 Text("A service token is for headless or debug use. Signing in with Google takes priority.")
             }
+            AboutSection()
         }
         .formStyle(.grouped)
         .frame(width: 460)

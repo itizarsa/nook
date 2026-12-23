@@ -19,6 +19,7 @@ struct SettingsScreen: View {
                         .onSubmit { model.serverURL = url; url = model.serverURL }
                         .accessibilityIdentifier("settings.server")
                 }
+                AboutSection()
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
