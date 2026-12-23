@@ -18,8 +18,7 @@ struct RootView: View {
             mainView
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .background(Theme.surface)
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { ui.detailWidth = $0 }
-                .toolbar { MainToolbar(sidebarHidden: columns == .detailOnly) }
+                .toolbar { MainToolbar() }
                 .navigationTitle(ui.screen.title)
                 .toolbar(removing: .title)
         }
@@ -41,35 +40,22 @@ struct RootView: View {
 }
 
 struct MainToolbar: ToolbarContent {
-    /// The traffic lights and sidebar toggle then sit at the content column's leading edge.
-    let sidebarHidden: Bool
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
 
     var body: some ToolbarContent {
-        // The whole toolbar is one item sized to the content column (the inspector excluded), so nothing is left to
-        // AppKit's overflow: the title, the ⌘K field centred, then Capture and the Today toggle at the trailing edge.
-        // A principal item is dropped beside the inspector, and items AppKit places itself overflowed into a » menu
-        // or moved between the content and inspector sections as widths changed. When the column is narrow the
-        // subtitle truncates and the field narrows, then goes (⌘K still opens the palette).
+        // One item of fixed width, whatever the window: the title, the ⌘K field, then Capture and the Today toggle.
+        // AppKit sends an item that doesn't fit to the » menu and leaves it there, and an item sized from the window
+        // trails a resize by a pass, so any window-sized item overflowed on a shrink (and at launch on CI). ~600pt fits
+        // the minimum window with the widest sidebar. A principal or trailing item would sit over the side panel.
         ToolbarItem(placement: .navigation) {
-            // Slack for the toolbar's own insets: a tight fit overflows the item.
-            let width = max(ui.detailWidth - (sidebarHidden ? 150 : 0) - 56, 120)
-            // The item spans the side panel too, so its width doesn't change as the panel opens; the controls stop short.
-            let panel = ui.inspectorOpen ? sidePanelWidth + 1 : 0
-            let field = min(310, width - panel - 400)
-            HStack(spacing: 12) {
+            HStack(spacing: 28) {
                 title
-                Spacer(minLength: 0)
-                if field >= 170 { SearchField(width: field) }
-                Spacer(minLength: 0)
-                captureButton
-                inspectorButton
+                SearchField()
+                HStack(spacing: 12) { captureButton; inspectorButton }
             }
-            .padding(.trailing, panel)
-            // Flexible down to the title and buttons: its width trails a live resize by a pass, and a fixed size that no
-            // longer fits sends the item to the » menu, where AppKit leaves it.
-            .frame(minWidth: 220, idealWidth: width, maxWidth: width)
+            // Without it, VoiceOver reads every control as the screen title after the screen changes.
+            .accessibilityElement(children: .contain)
         }
         .plainToolbarItem()
     }
@@ -113,9 +99,9 @@ struct MainToolbar: ToolbarContent {
                 .fixedSize()
                 .accessibilityAddTraits(.isHeader)
             Text(subtitle).font(.system(size: 12.5)).foregroundStyle(Theme.ink3).lineLimit(1)
+                .frame(maxWidth: 170, alignment: .leading)
                 .accessibilityIdentifier("toolbar.subtitle")
         }
-        .layoutPriority(1)
     }
 
     var subtitle: String {
@@ -170,7 +156,7 @@ extension ToolbarContent {
 
 /// "Search, or capture anything ⌘K" in the toolbar; opens the palette.
 struct SearchField: View {
-    var width: CGFloat = 310
+    var width: CGFloat = 220
     @Environment(UIState.self) var ui
     @State var hover = false
 
@@ -184,7 +170,7 @@ struct SearchField: View {
             }
             .foregroundStyle(Theme.ink3)
             .padding(.horizontal, 10)
-            .frame(minWidth: 120, maxWidth: width).frame(height: 30)
+            .frame(width: width, height: 30)
             .background(hover ? Theme.line : Theme.subtle, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Theme.line, lineWidth: 0.75))
             .contentShape(Rectangle())

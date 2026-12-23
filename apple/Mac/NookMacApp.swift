@@ -134,9 +134,6 @@ final class UIState {
     /// A row shown as focused without opening its detail (keyboard focus, debug screenshots).
     var highlight: String?
     var inspectorShown = true
-    /// The detail column's width, side panel included, for the toolbar.
-    var detailWidth: CGFloat = 900
-    var inspectorOpen: Bool { screen == .inbox ? inspectorShown : screen == .library && selection != nil }
     var libraryKind: Kind?
     var paletteOpen = false
     var toastMessage: String?
