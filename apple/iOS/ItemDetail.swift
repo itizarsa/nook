@@ -129,6 +129,7 @@ struct ItemDetailScreen: View {
     func linkActions(_ item: Item, _ url: String) -> some View {
         let link = URL(string: url)
         return VStack(alignment: .leading, spacing: 12) {
+            LinkPreview(item: item)
             Label(item.meta["siteName"]?.stringValue.flatMap { $0.isEmpty ? nil : $0 } ?? link?.host() ?? url, systemImage: "link")
                 .font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.cobalt).lineLimit(1)
                 .accessibilityIdentifier("detail.site")

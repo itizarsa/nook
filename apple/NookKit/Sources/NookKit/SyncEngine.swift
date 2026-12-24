@@ -35,6 +35,7 @@ public actor SyncEngine {
         do {
             try await push()
             try await pull()
+            if try await queueLinkPreviews() > 0 { try await push() }
             status = .idle
         } catch APIError.offline {
             status = .offline
@@ -48,6 +49,19 @@ public actor SyncEngine {
 
     public func cursor() throws -> String? {
         try db.writer.read { try SyncState.fetchOne($0, key: "cursor")?.value }
+    }
+
+    /// Links saved before the server fetched previews have no `meta.previewAt`: push them unchanged once,
+    /// so the server fills the preview in. Returns how many it queued.
+    func queueLinkPreviews() async throws -> Int {
+        try await db.writer.write { db in
+            let links = try Item.filter(sql: """
+                deletedAt IS NULL AND kind = 'link' AND json_extract(meta, '$.previewAt') IS NULL
+                AND id NOT IN (SELECT id FROM pending)
+                """).fetchAll(db)
+            for item in links { try Pending(entity: .item, id: item.id, payload: nil, queuedAt: item.updatedAt).save(db) }
+            return links.count
+        }
     }
 
     func push() async throws {

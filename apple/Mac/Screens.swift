@@ -616,6 +616,10 @@ struct LibraryCard: View {
                 switch item.kind {
                 case .image: WhiteboardThumb().padding(18)
                 case .video: VideoThumb()
+                case .link where item.previewImage != nil:
+                    AsyncImage(url: item.previewImage) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: { Theme.subtle }
                 default:
                     VStack(alignment: .leading, spacing: 8) {
                         Image(systemName: Theme.symbol(item.kind)).font(.system(size: 13, weight: .medium))
@@ -628,7 +632,7 @@ struct LibraryCard: View {
             .frame(height: 120)
             .clipped()
             VStack(alignment: .leading, spacing: 2) {
-                if item.kind == .image || item.kind == .video {
+                if item.kind == .image || item.kind == .video || (item.kind == .link && item.previewImage != nil) {
                     Text(item.title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1)
                 }
                 Text(libraryMeta(item)).font(.system(size: 12)).foregroundStyle(Theme.ink3).lineLimit(1)

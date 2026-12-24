@@ -199,6 +199,7 @@ struct DetailPanel: View {
     func linkActions(_ url: String) -> some View {
         let link = URL(string: url)
         return VStack(alignment: .leading, spacing: 10) {
+            LinkPreview(item: item)
             Label(item.meta["siteName"]?.stringValue.flatMap { $0.isEmpty ? nil : $0 } ?? link?.host() ?? url, systemImage: "link")
                 .font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.cobalt).lineLimit(1)
                 .accessibilityIdentifier("detail.site")

@@ -282,6 +282,11 @@ struct KindThumb: View {
             switch item.kind {
             case .image: WhiteboardThumb()
             case .video: VideoThumb()
+            case .link where item.previewImage != nil:
+                AsyncImage(url: item.previewImage) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: { Theme.subtle }
+                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             default:
                 let agent = item.capturedByAgent
                 Image(systemName: Theme.symbol(item.kind))
@@ -597,6 +602,41 @@ extension Date {
 extension Item {
     /// Captured by an agent over MCP (`meta.source` names it).
     var capturedByAgent: Bool { (meta["source"]?.stringValue ?? "").contains("MCP") }
+
+    /// The page's card image the server found for a link (`meta.image`).
+    var previewImage: URL? { meta["image"]?.stringValue.flatMap(URL.init(string:)) }
+    var previewDescription: String? { meta["description"]?.stringValue.flatMap { $0.isEmpty ? nil : $0 } }
+}
+
+/// A link's page preview: card image and description, as the server fetched them.
+struct LinkPreview: View {
+    let item: Item
+
+    var body: some View {
+        if item.previewImage != nil || item.previewDescription != nil {
+            VStack(alignment: .leading, spacing: 0) {
+                if let url = item.previewImage {
+                    AsyncImage(url: url) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: { Theme.subtle }
+                    .frame(maxWidth: .infinity)
+                    .aspectRatio(1.91, contentMode: .fit)
+                    .clipped()
+                }
+                if let text = item.previewDescription {
+                    Text(text).font(.system(size: 14)).foregroundStyle(Theme.ink2).lineSpacing(3).lineLimit(6)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                }
+            }
+            .background(Theme.subtle)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("detail.preview")
+        }
+    }
 }
 
 extension NookModel {
