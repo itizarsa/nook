@@ -3,6 +3,7 @@ import { Context, Effect, Layer, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { type AccessConfig, verifyAccessJwt } from "./access.ts"
 import { BadRequest, Block, Item, NotFound } from "./domain.ts"
+import { withPreview } from "./preview.ts"
 import { Store } from "./Store.ts"
 
 /** Worker bindings the HTTP layer reads directly. */
@@ -82,7 +83,7 @@ export const RestRoutes = Layer.unwrap(Effect.gen(function*() {
     handle(Effect.gen(function*() {
       const item = yield* decodeBody(Item)
       yield* sameId(item.id, yield* pathId)
-      return putResult(yield* (yield* Store).putItem(item))
+      return putResult(yield* (yield* Store).putItem(yield* withPreview(item)))
     }))
   )
 

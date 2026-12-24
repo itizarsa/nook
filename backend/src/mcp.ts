@@ -1,6 +1,7 @@
 import { Clock, Effect, Layer, Schema } from "effect"
 import { McpProtocol, McpServer, Tool, Toolkit } from "effect/ai"
 import { Item, NotFound, Quadrant } from "./domain.ts"
+import { withPreview } from "./preview.ts"
 import { Store } from "./Store.ts"
 
 const IdResult = Schema.Struct({ id: Schema.String })
@@ -56,7 +57,7 @@ const create = Effect.fn("create")(function*(fields: Pick<Item, "kind" | "title"
     updatedAt: now,
     deletedAt: null
   }
-  return (yield* store.putItem(item, { force: true })).row
+  return (yield* store.putItem(yield* withPreview(item), { force: true })).row
 })
 
 const notFound = (e: NotFound) => Effect.fail({ error: "not_found", message: e.message })
