@@ -138,7 +138,7 @@ final class ShareModel {
         if p.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
             if let (file, mime) = await copyFile(p, .image) { return Draft(kind: .image, title: name(file), file: file, mime: mime) }
             // Screenshots and some apps hand over only an in-memory image.
-            if let image = try? await p.loadItem(forTypeIdentifier: UTType.image.identifier) as? UIImage, let data = image.jpegData(compressionQuality: 0.9) {
+            if let data = await load(p, .image, { ($0 as? UIImage)?.jpegData(compressionQuality: 0.9) }) {
                 let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(newID()).jpg")
                 guard (try? data.write(to: file)) != nil else { return nil }
                 return Draft(kind: .image, file: file, mime: "image/jpeg")
@@ -146,17 +146,25 @@ final class ShareModel {
             return nil
         }
         if p.hasItemConformingToTypeIdentifier(UTType.url.identifier),
-           let url = try? await p.loadItem(forTypeIdentifier: UTType.url.identifier) as? URL, !url.isFileURL {
+           let url = await load(p, .url, { $0 as? URL }), !url.isFileURL {
             let title = title?.trimmingCharacters(in: .whitespacesAndNewlines)
             return Draft(kind: .link, title: title == url.absoluteString || title?.isEmpty == true ? nil : title, url: url.absoluteString)
         }
         if p.hasItemConformingToTypeIdentifier(UTType.plainText.identifier),
-           let text = try? await p.loadItem(forTypeIdentifier: UTType.plainText.identifier) as? String {
+           let text = await load(p, .plainText, { $0 as? String }) {
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
             if let url = URL(string: trimmed), ["http", "https"].contains(url.scheme) { return Draft(kind: .link, url: trimmed) }
             return trimmed.isEmpty ? nil : Draft(kind: .text, text: text)
         }
         return nil
+    }
+
+    /// Loads the provider's item and converts it in the callback, so only a Sendable value crosses
+    /// back: the async `loadItem` returns `any NSSecureCoding`, which older SDKs don't mark Sendable.
+    static func load<T: Sendable>(_ p: NSItemProvider, _ type: UTType, _ convert: @escaping @Sendable (NSSecureCoding?) -> T?) async -> T? {
+        await withCheckedContinuation { cont in
+            p.loadItem(forTypeIdentifier: type.identifier, options: nil) { item, _ in cont.resume(returning: convert(item)) }
+        }
     }
 
     /// Copies the provider's file out of its short-lived location into our temporary directory.
