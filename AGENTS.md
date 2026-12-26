@@ -11,7 +11,7 @@ Personal capture, Eisenhower tasks, day planner, and one inbox that coding agent
 ## Rules
 
 - Swift builds, simulators and the macOS app need a Mac or the `macos-15` GitHub runner. The Linux devbox can build and test `backend/` only.
-- Deploy prod (`nook.arshath.me`) only when the owner asks. State is in the Cloudflare state store `alchemy-state-store`, so any machine with an `alchemy profile` login and `~/.config/nook/env` can deploy; `alchemy dev` and the tests keep local state. Command: `cd backend && set -a && . ~/.config/nook/env && set +a && mise x node@26.15.1 -- bun alchemy deploy --stage prod --no-input --yes < /dev/null`. Tests use local emulation (`alchemy dev`).
+- Deploy prod (`nook.arshath.me`) only when the owner asks. State is in the Cloudflare state store `alchemy-state-store`, so any machine logged in with `bun alchemy profile edit --add Cloudflare` (once, in a browser) can deploy; `alchemy dev` and the tests keep local state. Command: `cd backend && mise x node@26.15.1 -- bun alchemy deploy --stage prod --no-input --yes < /dev/null`. Tests use local emulation (`alchemy dev`).
 - "Push to main" or "release" means the whole ship: push to `main`, deploy the backend to prod, tag a release, and bump the brew cask. Deploy before the apps ship, since new app builds may expect the new server.
 - Releases: push a `v*` tag; `release.yml` publishes the Mac zip, `Nook.ipa` and the AltStore source `altstore.json`, then bump `Casks/nook.rb` in github.com/itizarsa/homebrew-tap.
 - Prefer end-to-end tests: real HTTP against the local Worker for `backend/`, and [e2e](https://github.com/e2e-inc/e2e) (`*.e2e.ts`, locator-only steps so CI needs no model) for the apps.
