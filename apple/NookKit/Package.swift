@@ -12,5 +12,5 @@ let package = Package(
         .target(name: "NookKit", dependencies: [.product(name: "GRDB", package: "GRDB.swift")]),
         .testTarget(name: "NookKitTests", dependencies: ["NookKit"]),
     ],
-    swiftLanguageModes: [.v5]
+    swiftLanguageModes: [.v6]
 )

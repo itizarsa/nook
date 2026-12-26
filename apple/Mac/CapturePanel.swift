@@ -7,15 +7,15 @@ import SwiftUI
 final class HotKey {
     private var ref: EventHotKeyRef?
     private var handler: EventHandlerRef?
-    let action: () -> Void
+    let action: @MainActor @Sendable () -> Void
 
-    init(keyCode: Int = kVK_Space, modifiers: Int = cmdKey | shiftKey, action: @escaping () -> Void) {
+    init(keyCode: Int = kVK_Space, modifiers: Int = cmdKey | shiftKey, action: @escaping @MainActor @Sendable () -> Void) {
         self.action = action
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         InstallEventHandler(GetApplicationEventTarget(), { _, _, user in
             guard let user else { return OSStatus(noErr) }
-            let me = Unmanaged<HotKey>.fromOpaque(user).takeUnretainedValue()
-            DispatchQueue.main.async { me.action() }
+            let action = Unmanaged<HotKey>.fromOpaque(user).takeUnretainedValue().action
+            DispatchQueue.main.async { action() }
             return OSStatus(noErr)
         }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), &handler)
         RegisterEventHotKey(UInt32(keyCode), UInt32(modifiers), EventHotKeyID(signature: 0x4E4F_4F4B, id: 1),

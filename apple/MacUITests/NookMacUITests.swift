@@ -3,10 +3,12 @@ import XCTest
 /// End-to-end checks of the Mac app on the seeded sample data (`-uitest`: fresh in-memory database).
 /// XCUITest rather than e2e's desktop engine: that engine needs Accessibility and Screen Recording
 /// grants that hosted GitHub macOS runners don't give.
+@MainActor
 final class NookMacUITests: XCTestCase {
     var app: XCUIApplication!
 
-    override func setUp() {
+    // Async so it runs on the main actor with the rest of the class; sync setUp() is nonisolated.
+    override func setUp() async throws {
         continueAfterFailure = false
         app = XCUIApplication()
         launch()

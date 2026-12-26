@@ -262,7 +262,9 @@ struct DetailPanel: View {
         let typed = typedMediaFile(src, mime: item.meta["mime"]?.stringValue, title: item.title)
         file = typed
         if item.kind == .image {
-            image = await Task.detached { NSImage(contentsOf: typed) }.value
+            // Read off the main actor; NSImage is built here since older SDKs don't mark it Sendable.
+            let data = await Task.detached { try? Data(contentsOf: typed) }.value
+            image = data.flatMap(NSImage.init(data:))
         } else {
             player = AVPlayer(url: typed)
         }

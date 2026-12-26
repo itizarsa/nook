@@ -3,7 +3,7 @@ import Testing
 import NookKit
 
 struct BundleVersionTests {
-    static let info: [String: Any] = ["CFBundleName": "Nook", "CFBundleShortVersionString": "0.2.2", "CFBundleVersion": "7"]
+    static let info: [String: String] = ["CFBundleName": "Nook", "CFBundleShortVersionString": "0.2.2", "CFBundleVersion": "7"]
 
     @Test func readsTheVersionFromXMLAndBinaryPlists() throws {
         for format in [PropertyListSerialization.PropertyListFormat.xml, .binary] {
