@@ -50,13 +50,13 @@ final class NookMacUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts["section.\(id)"].waitForExistence(timeout: 5), id)
             waitFor("count.\(id)", toBe: count)
         }
-        waitFor("load.do", toBe: "3 Do")
+        // The top bar's quadrant readout shows only on wide windows; the sidebar's count always does.
+        waitFor("nav.quadrant.do", toBe: "3")
         XCTAssertTrue(app.descendants(matching: .any)["today-panel"].exists)
     }
 
     func testTickingDoTaskUpdatesCounts() {
         app.buttons["check.Pay electricity bill"].firstMatch.click()
-        waitFor("load.do", toBe: "2 Do")
         waitFor("nav.quadrant.do", toBe: "2")
         waitFor("nav.inbox", toBe: "8")
     }
@@ -76,7 +76,7 @@ final class NookMacUITests: XCTestCase {
         require(field)
         field.typeText("Call the plumber")
         field.typeKey(.return, modifierFlags: .command)
-        waitFor("load.do", toBe: "4 Do")
+        waitFor("nav.quadrant.do", toBe: "4")
         XCTAssertTrue(app.descendants(matching: .any)["task.Call the plumber"].waitForExistence(timeout: 5))
     }
 
