@@ -132,7 +132,10 @@ final class NookMacUITests: XCTestCase {
     func testLibraryCardOpensItsDetail() {
         app.buttons["nav.library"].firstMatch.click()
         // The grid is lazy: filter to Text so the card is on screen whatever the window size.
-        app.buttons["library.kind.text"].firstMatch.click()
+        // The kind bar sits in the title bar's band, which XCUITest reports as not hittable; click its point instead.
+        let text = app.buttons["library.kind.text"].firstMatch
+        require(text)
+        text.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
         let card = app.descendants(matching: .any)["library.card.Ledger migration notes from Claude"].firstMatch
         require(card)
         card.click()
