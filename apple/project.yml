@@ -62,7 +62,7 @@ targets:
           UIColorName: LaunchBackground
           UIImageName: LaunchMark
           UIImageRespectsSafeAreaInsets: true
-  # The only extension: SideStore with a free Apple ID allows 3 active apps, and each extension counts.
+  # The only extension: AltStore with a free Apple ID allows 3 active apps, and each extension counts.
   NookShare:
     type: app-extension
     platform: iOS

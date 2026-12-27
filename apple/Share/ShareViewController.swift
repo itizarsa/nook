@@ -86,7 +86,7 @@ final class ShareModel {
 
     func load(_ items: [NSExtensionItem]) async {
         guard captures != nil else {
-            phase = .failed("Nook's shared folder isn't available. Reinstall Nook from SideStore.")
+            phase = .failed("Nook's shared folder isn't available. Reinstall Nook from AltStore.")
             return
         }
         for item in items {
