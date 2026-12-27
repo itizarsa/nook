@@ -29,23 +29,23 @@ your login keychain password: the Mac app keeps its sign-in under `app.nook.sync
 The update that moved it there starts signed out once, so sign in again after it. The old `app.nook.sync` items
 are no longer used; delete them in Keychain Access if you like.
 
-**iPhone** (iOS 18+), sideloaded with AltStore Classic and a free Apple ID:
+**iPhone** (iOS 18+), sideloaded with [SideStore](https://sidestore.io) and a free Apple ID:
 
-1. Install [AltServer](https://altstore.io) on the Mac and run it.
-2. Connect the iPhone by cable once; in Finder, select it and turn on "Show this iPhone when on Wi-Fi".
-3. From the AltServer menu bar icon, choose Install AltStore › your iPhone.
-4. On the iPhone, trust the profile in Settings › General › VPN & Device Management, then turn on
-   Settings › Privacy & Security › Developer Mode and restart.
-5. In AltStore, open Sources, tap +, and add
-   `https://github.com/itizarsa/nook/releases/latest/download/altstore.json`. Then install Nook from it.
+1. Install [iloader](https://iloader.app) on the Mac (`brew install --cask iloader`).
+2. Connect the iPhone by cable, trust the Mac, sign in to iloader with your Apple ID and install SideStore.
+3. On the iPhone, turn on Settings › Privacy & Security › Developer Mode and restart, then install
+   LocalDevVPN from the App Store.
+4. Open SideStore and sign in with the same Apple ID.
+5. In SideStore, open Sources, tap +, and add
+   `https://github.com/itizarsa/nook/releases/latest/download/source.json`. Then install Nook from it.
 
-AltStore refreshes the app every 7 days over Wi-Fi while AltServer is running on the Mac. New releases
-appear under My Apps › Updates. Without the source, download `Nook.ipa` from the
+After setup SideStore needs no Mac: turn on LocalDevVPN and tap My Apps › Refresh All within 7 days. New
+releases appear under My Apps › Updates. Without the source, download `Nook.ipa` from the
 [latest release](https://github.com/itizarsa/nook/releases/latest) and tap My Apps › + to pick it.
 
 To save from other apps, tap Share and pick Nook: links, text, photos and videos go to the Inbox, with an
 optional note. Nook takes them in the next time it opens. Nook uses 2 of the 3 app slots a free Apple ID
-allows (the app and its Share Extension), so AltStore itself fills the third.
+allows (the app and its Share Extension), so SideStore itself fills the third.
 
 ## Set up your server
 

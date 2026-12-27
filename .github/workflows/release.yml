@@ -1,6 +1,6 @@
 name: release
 
-# A pushed v* tag builds the Mac zip, Nook.ipa and the AltStore source and publishes them as a release.
+# A pushed v* tag builds the Mac zip, Nook.ipa and the SideStore source and publishes them as a release.
 #
 # The Mac app is signed with the self-signed `nook-codesign` certificate from the CODESIGN_P12_BASE64 and
 # CODESIGN_P12_PASSWORD secrets (no Apple Developer ID, so it isn't notarized; the Homebrew cask clears its
@@ -86,10 +86,10 @@ jobs:
           scripts/package-ipa.sh
           ditto -c -k --keepParent "$app" "out/Nook-$VERSION.zip"
 
-      # AltStore source, served from releases/latest/download/altstore.json. AltStore refuses an
-      # install whose entitlements or privacy keys differ from the source's, so they are read from the
+      # SideStore source (AltStore format), served from releases/latest/download/source.json. SideStore
+      # refuses an install whose entitlements or privacy keys differ from the source's, so they are read from the
       # entitlements files and the built app and its Share Extension.
-      - name: AltStore source
+      - name: SideStore source
         run: |
           python3 - <<'PY'
           import datetime, glob, json, os, plistlib
@@ -105,7 +105,7 @@ jobs:
           source = {
               "name": "Nook",
               "identifier": "dev.itizarsa.nook.source",
-              "sourceURL": f"https://github.com/{repo}/releases/latest/download/altstore.json",
+              "sourceURL": f"https://github.com/{repo}/releases/latest/download/source.json",
               "website": f"https://github.com/{repo}",
               "tintColor": "#1B56D6",
               "apps": [{
@@ -129,12 +129,12 @@ jobs:
               }],
               "news": [],
           }
-          with open("out/altstore.json", "w") as f:
+          with open("out/source.json", "w") as f:
               json.dump(source, f, indent=2)
           PY
-          cat out/altstore.json
+          cat out/source.json
 
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" "out/Nook-$VERSION.zip" out/Nook.ipa out/altstore.json --title "Nook $VERSION" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" "out/Nook-$VERSION.zip" out/Nook.ipa out/source.json --title "Nook $VERSION" --generate-notes
