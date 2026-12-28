@@ -174,7 +174,9 @@ struct TaskRow: View {
         RowShell(id: item.id) {
             TaskCheck(item: item) { model.toggleDone(item) }
             RowText(title: item.title, sub: model.taskMeta(item), done: item.isDone, linked: !model.backlinks(item.id).isEmpty)
-            if let b = model.block(for: item) { TimeChip(text: hourText(b.startMin), quadrant: q) }
+            if let b = model.snapshot.scheduled[item.id] {
+                TimeChip(text: Calendar.current.isDateInToday(startDate(b)) ? hourText(b.startMin) : scheduleText(b), quadrant: q)
+            }
             ForEach(item.tags, id: \.self) { TagChip(text: "#\($0)") }
         }
         .contextMenu { ItemMenu(item: item) }

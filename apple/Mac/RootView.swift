@@ -23,7 +23,13 @@ struct RootView: View {
                 // The bar sits in the title bar's band, drawn by SwiftUI rather than as toolbar items: AppKit sent an
                 // item that didn't fit to the » menu and left it there, so the controls were one fixed-width item at
                 // the leading edge. As an overlay it takes the content's width, so it follows every resize.
-                .overlay(alignment: .top) { TopBar().frame(height: topBarHeight).offset(y: -topBarHeight) }
+                .overlay(alignment: .top) {
+                    // Opaque, so scrolled content doesn't show through the title band.
+                    TopBar().frame(height: topBarHeight)
+                        .background(Theme.surface)
+                        .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
+                        .offset(y: -topBarHeight)
+                }
         }
         .background(Theme.surface.ignoresSafeArea())
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
@@ -32,6 +38,10 @@ struct RootView: View {
         .toolbar { BandHolder() }
         .navigationTitle(ui.screen.title)
         .toolbar(removing: .title)
+        .overlay(alignment: .topLeading) {
+            // Beside the traffic lights whether the sidebar is expanded or a rail, so it never moves on click.
+            SidebarToggle().frame(height: topBarHeight).padding(.leading, trafficLightsWidth).offset(y: -topBarHeight)
+        }
         .environment(\.openURL, OpenURLAction { ui.open($0, model: model) })
         .overlay { if ui.paletteOpen { Palette() } }
         .animation(Motion.snappy, value: ui.paletteOpen)
@@ -41,7 +51,6 @@ struct RootView: View {
     @ViewBuilder var mainView: some View {
         switch ui.screen {
         case .inbox: InboxView()
-        case .today: TodayScreen()
         case .matrix: MatrixView()
         case .notes: NotesView()
         case .library: LibraryView()
@@ -107,8 +116,8 @@ struct TopBar: View {
             SearchField().frame(minWidth: 170, maxWidth: 260)
             inspectorButton
         }
-        // Collapsed, the bar starts after the narrow rail: clear the traffic lights.
-        .padding(.leading, ui.sidebarShown ? 20 : trafficLightsWidth + 12 - railWidth - 1).padding(.trailing, 14)
+        // Collapsed, the bar starts after the narrow rail: clear the traffic lights and the sidebar toggle.
+        .padding(.leading, ui.sidebarShown ? 20 : trafficLightsWidth + 28 + 14 - railWidth - 1).padding(.trailing, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .contentShape(Rectangle())
@@ -163,7 +172,6 @@ struct TopBar: View {
         let today = Clock.now
         switch ui.screen {
         case .inbox: return today.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-        case .today: return "\(model.selectedDate.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))) · \(hourText(Clock.minutes))"
         case .matrix: return counted(model.openTasks, "open task")
         case .notes: return counted(model.snapshot.notes.count, "note")
         case .library: return counted(model.snapshot.library.count, "item")
@@ -231,13 +239,7 @@ struct Sidebar: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    // First in the column, centred over the nav icons, so it sits in the same spot expanded or not.
-                    SidebarToggle()
-                        .frame(maxWidth: rail ? .infinity : nil, alignment: .center)
-                        .padding(.leading, rail ? 0 : 5)
-                        .padding(.bottom, 4)
                     NavRow(icon: "tray", title: "Inbox", count: s.inbox.openCount, active: ui.screen == .inbox, id: "nav.inbox") { go(.inbox) }
-                    NavRow(icon: "sun.horizon", title: "Today", active: ui.screen == .today, id: "nav.today") { go(.today) }
                     NavRow(icon: "square.grid.2x2", title: "Matrix", count: model.openTasks, active: ui.screen == .matrix, id: "nav.matrix") { go(.matrix) }
                     NavRow(icon: "doc.text", title: "Notes", count: s.notes.count, active: ui.screen == .notes, id: "nav.notes") { go(.notes) }
                     NavRow(icon: "books.vertical", title: "Library", count: s.library.count, active: ui.screen == .library && ui.libraryKind == nil, id: "nav.library") {

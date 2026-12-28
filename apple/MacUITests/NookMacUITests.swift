@@ -109,6 +109,17 @@ final class NookMacUITests: XCTestCase {
         require(app.descendants(matching: .any)["matrix.task.Pay power bill"])
     }
 
+    func testMatrixTaskGetsADate() {
+        app.buttons["nav.matrix"].firstMatch.click()
+        let row = app.descendants(matching: .any)["matrix.task.Ask landlord about water meter"].firstMatch
+        require(row)
+        row.click()
+        let schedule = app.buttons["detail.schedule"].firstMatch
+        require(schedule)
+        schedule.click()
+        require(app.descendants(matching: .any)["detail.schedule.date"])
+    }
+
     func testMatrixAddsTaskInQuadrant() {
         app.buttons["nav.matrix"].firstMatch.click()
         let field = app.textFields["matrix.add.delegate"].firstMatch

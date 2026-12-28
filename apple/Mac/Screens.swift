@@ -1,123 +1,6 @@
 import NookKit
 import SwiftUI
 
-// MARK: Today
-
-struct TodayScreen: View {
-    @Environment(NookModel.self) var model
-    @Environment(UIState.self) var ui
-    @Environment(\.accessibilityReduceMotion) var reduceMotion
-    @Namespace var ns
-
-    var body: some View {
-        let s = model.snapshot
-        let busy = s.busyDates
-        let planned = s.blocks.reduce(0) { $0 + $1.endMin - $1.startMin }
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 8) {
-                    ForEach(model.weekDates, id: \.self) { date in
-                        let on = Calendar.current.isDate(date, inSameDayAs: model.selectedDate)
-                        Button { withAnimation(Motion.pick(Motion.snappy, reduce: reduceMotion)) { model.selectedDate = date } } label: {
-                            HStack(spacing: 7) {
-                                Text(date.formatted(.dateTime.weekday(.abbreviated))).font(.system(size: 12, weight: .medium))
-                                    .foregroundStyle(on ? .white.opacity(0.85) : Theme.ink3)
-                                Text(date.formatted(.dateTime.day())).font(.mono(14, .semibold)).foregroundStyle(on ? .white : Theme.ink)
-                                if busy.contains(dayString(date)) { Circle().fill(on ? Color.white : Theme.cobalt).frame(width: 4.5, height: 4.5) }
-                            }
-                            .fixedSize()
-                            .padding(.horizontal, 12).frame(height: 36)
-                            .background {
-                                RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.subtle)
-                                if on { RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.cobalt).matchedGeometryEffect(id: "day", in: ns) }
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(on ? .isSelected : [])
-                    }
-                    Spacer(minLength: 12)
-                    if planned > 0 {
-                        Text("\(planned / 60)h \(planned % 60)m planned").font(.mono(12)).foregroundStyle(Theme.ink3).lineLimit(1)
-                            .layoutPriority(-1)
-                    }
-                }
-                .padding(.bottom, 22)
-
-                HStack(alignment: .top, spacing: 32) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label3("Time blocks")
-                        if !past {
-                            AddField(prompt: isToday ? "Add a task to today" : "Add a task to \(model.selectedDate.formatted(.dateTime.weekday(.wide)))",
-                                     id: "today.add") { t in
-                                withAnimation(Motion.snappy) { model.addTaskToSelectedDay(t) }
-                                ui.toast(isToday ? "Added to Do and today's plan" : "Added to Plan")
-                            }
-                            .background(Theme.subtle, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            .padding(.bottom, 8)
-                        }
-                        Timeline(hourHeight: 54, compact: false) { open($0) }
-                    }
-                    .frame(maxWidth: .infinity)
-                    Rectangle().fill(Theme.line).frame(width: 1)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Label3("Day note").padding(.bottom, 14)
-                        DayNoteBody(size: 14).padding(.bottom, 28)
-                        let linked = s.dayNote.map { model.mentions(in: $0.body) } ?? []
-                        if !linked.isEmpty {
-                            Rectangle().fill(Theme.line).frame(height: 1).padding(.bottom, 16)
-                            Label3("Linked in today").padding(.bottom, 10)
-                            VStack(spacing: 8) {
-                                ForEach(linked) { item in
-                                    Button { open(item) } label: { linkedCard(item) }.buttonStyle(.plain)
-                                }
-                            }
-                        }
-                    }
-                    .frame(minWidth: 260, idealWidth: 370, maxWidth: 370)
-                }
-            }
-            .padding(.horizontal, 28).padding(.top, 20).padding(.bottom, 40)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("today")
-    }
-
-    var isToday: Bool { Calendar.current.isDateInToday(model.selectedDate) }
-    var past: Bool { !isToday && model.selectedDate < Clock.now }
-
-    func linkedCard(_ item: Item) -> some View {
-        let q = item.quadrant
-        let color = q.map(Theme.q) ?? (item.kind == .link ? Theme.cobalt : Theme.ink2)
-        var sub: String
-        if item.kind == .task {
-            sub = "Task · \(q?.name ?? "")"
-            if let b = model.block(for: item) { sub += " · \(hourText(b.startMin))–\(hourText(b.endMin))" }
-        } else {
-            sub = libraryMeta(item)
-        }
-        return LinkedCard(title: item.title, sub: sub, icon: item.kind == .task ? "checkmark.circle" : Theme.symbol(item.kind), color: color)
-    }
-
-    func open(_ item: Item) {
-        withAnimation(Motion.snappy) {
-            ui.screen = .inbox
-            ui.selection = item.id
-            ui.inspectorShown = true
-        }
-    }
-}
-
-/// `TIME BLOCKS`: an uppercase tracked label.
-struct Label3: View {
-    let text: String
-    init(_ text: String) { self.text = text }
-    var body: some View {
-        Text(text.uppercased()).font(.system(size: 11, weight: .semibold)).tracking(0.6).foregroundStyle(Theme.ink3)
-            .accessibilityAddTraits(.isHeader)
-    }
-}
-
 // MARK: Matrix
 
 /// A continuous 2×2 plane: urgent on the left, important on top. Tasks drag 1:1 across the axes.
@@ -360,7 +243,7 @@ struct MatrixTaskRow: View {
     var selected: Bool { ui.selection == task.id }
 
     var meta: String {
-        if let b = model.block(for: task) { return "\(hourText(b.startMin))–\(hourText(b.endMin))" }
+        if let b = model.snapshot.scheduled[task.id] { return scheduleText(b, calendar: model.calendar) }
         let sub = plainText(task.subtitle)
         return sub == task.title ? "" : sub
     }

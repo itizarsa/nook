@@ -20,7 +20,16 @@ struct TodayPanel: View {
                         .accessibilityIdentifier("today.left")
                 }
                 .padding(.bottom, 12)
-                WeekStrip().padding(.bottom, 14)
+                WeekStrip().padding(.bottom, 10)
+                if !past {
+                    AddField(prompt: isToday ? "Add a task to today" : "Add a task to \(model.selectedDate.formatted(.dateTime.weekday(.wide)))",
+                             id: "today.add") { t in
+                        withAnimation(Motion.snappy) { model.addTaskToSelectedDay(t) }
+                        ui.toast(isToday ? "Added to Do and today's plan" : "Added to Plan")
+                    }
+                    .background(Theme.subtle, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .padding(.bottom, 12)
+                }
                 Timeline(hourHeight: 38, compact: true) { open($0) }.padding(.bottom, 14)
                 Rectangle().fill(Theme.line).frame(height: 1).padding(.bottom, 12)
                 Text("DAY NOTE").font(.system(size: 10.5, weight: .semibold)).tracking(0.6).foregroundStyle(Theme.ink3).padding(.bottom, 7)
@@ -34,6 +43,9 @@ struct TodayPanel: View {
     func open(_ item: Item) {
         withAnimation(Motion.snappy) { ui.selection = item.id }
     }
+
+    var isToday: Bool { Calendar.current.isDateInToday(model.selectedDate) }
+    var past: Bool { !isToday && model.selectedDate < Clock.now }
 }
 
 /// The selected day's note, edited on click. Type @ in it to link an item.
@@ -95,18 +107,22 @@ struct DetailPanel: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    // Back to Today in the Inbox's panel; elsewhere the top bar's panel button closes the detail.
-                    if ui.screen == .inbox {
-                        Button { close() } label: {
-                            Label("Today", systemImage: "chevron.left")
-                                .font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink3)
-                                .padding(.vertical, 4).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("detail.back")
+                // Back to Today in the Inbox's panel; elsewhere the top bar's panel button closes the detail.
+                if ui.screen == .inbox {
+                    Button { close() } label: {
+                        Label("Today", systemImage: "chevron.left")
+                            .font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink3)
+                            .padding(.vertical, 4).contentShape(Rectangle())
                     }
-                    Spacer()
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("detail.back")
+                }
+
+                if item.kind == .image || item.kind == .video { media }
+                HStack(alignment: .top, spacing: 10) {
+                    if item.kind == .task { TaskCheck(item: item, size: 18) { model.toggleDone(item) }.padding(.top, 2) }
+                    EditableTitle(item: item).id(item.id)
+                        .accessibilityIdentifier("detail.title")
                     Button { confirmDelete = true } label: {
                         Image(systemName: "trash").font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink3)
                             .frame(width: 24, height: 24).contentShape(Rectangle())
@@ -115,13 +131,6 @@ struct DetailPanel: View {
                     .help("Delete")
                     .accessibilityLabel("Delete")
                     .accessibilityIdentifier("detail.delete")
-                }
-
-                if item.kind == .image || item.kind == .video { media }
-                HStack(alignment: .top, spacing: 10) {
-                    if item.kind == .task { TaskCheck(item: item, size: 18) { model.toggleDone(item) }.padding(.top, 2) }
-                    EditableTitle(item: item).id(item.id)
-                        .accessibilityIdentifier("detail.title")
                 }
                 HStack(spacing: 6) {
                     if let b = model.block(for: item), let q = item.quadrant {
@@ -140,6 +149,7 @@ struct DetailPanel: View {
                 .accessibilityIdentifier(item.kind == .text ? "detail.text" : "detail.note")
                 if item.kind == .task {
                     QuadrantPicker(item: item).padding(.top, 4)
+                    ScheduleRow(item: item)
                 } else if item.inboxAt != nil {
                     Button { moveOut() } label: {
                         Label("Move out of Inbox", systemImage: "tray.and.arrow.up")

@@ -124,7 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 @MainActor @Observable
 final class UIState {
     enum Screen: String, CaseIterable {
-        case inbox, today, matrix, notes, library
+        case inbox, matrix, notes, library
         var title: String { rawValue.capitalized }
     }
     enum Filter: String { case todo, saved }
