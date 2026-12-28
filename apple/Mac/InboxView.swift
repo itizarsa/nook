@@ -190,7 +190,7 @@ struct SavedRow: View {
     var body: some View {
         RowShell(id: item.id, vertical: 7, onOpen: { openInBrowser(item) }) {
             KindThumb(item: item)
-            RowText(title: item.title, sub: item.subtitle.isEmpty ? libraryMeta(item) : item.subtitle, agent: item.capturedByAgent)
+            RowText(title: item.title, sub: item.subtitle.isEmpty || item.subtitle == item.title ? libraryMeta(item) : item.subtitle, agent: item.capturedByAgent)
             ForEach(item.tags, id: \.self) { TagChip(text: "#\($0)") }
         }
         .accessibilityElement(children: .contain)

@@ -286,7 +286,6 @@ struct KindThumb: View {
                 AsyncImage(url: item.previewImage) { image in
                     image.resizable().scaledToFill()
                 } placeholder: { Theme.subtle }
-                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             default:
                 let agent = item.capturedByAgent
                 Image(systemName: Theme.symbol(item.kind))
@@ -297,6 +296,7 @@ struct KindThumb: View {
             }
         }
         .frame(width: width, height: height)
+        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         .accessibilityHidden(true)
     }
 }
@@ -654,10 +654,12 @@ extension NookModel {
     /// The second line of a task row: its own note, else when it's blocked; plus backlinks.
     func taskMeta(_ item: Item) -> String {
         var parts: [String] = []
-        if !item.subtitle.isEmpty { parts.append(plainText(item.subtitle)) }
+        let sub = plainText(item.subtitle)
+        let note = sub == item.title ? "" : sub
+        if !note.isEmpty { parts.append(note) }
         else if let b = block(for: item) { parts.append("Blocked \(hourText(b.startMin))–\(hourText(b.endMin))") }
         let n = backlinks(item.id).count
-        if n > 0, item.subtitle.isEmpty { parts.append("\(n) backlink\(n == 1 ? "" : "s")") }
+        if n > 0, note.isEmpty { parts.append("\(n) backlink\(n == 1 ? "" : "s")") }
         return parts.joined(separator: " · ")
     }
 
