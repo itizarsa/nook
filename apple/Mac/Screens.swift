@@ -36,32 +36,30 @@ struct TodayScreen: View {
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                     Spacer(minLength: 12)
-                    Text("\(counted(s.blocks.count, "block")) · \(planned / 60)h \(planned % 60)m planned").font(.mono(12)).foregroundStyle(Theme.ink3)
-                        .lineLimit(1)
+                    if planned > 0 {
+                        Text("\(planned / 60)h \(planned % 60)m planned").font(.mono(12)).foregroundStyle(Theme.ink3).lineLimit(1)
+                    }
                 }
                 .padding(.bottom, 22)
 
                 HStack(alignment: .top, spacing: 32) {
                     VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Label3("Time blocks")
-                            Spacer()
-                            if s.blocks.isEmpty {
-                                Text("Nothing scheduled").font(.system(size: 11.5)).foregroundStyle(Theme.ink3)
+                        Label3("Time blocks")
+                        if !past {
+                            AddField(prompt: isToday ? "Add a task to today" : "Add a task to \(model.selectedDate.formatted(.dateTime.weekday(.wide)))",
+                                     id: "today.add") { t in
+                                withAnimation(Motion.snappy) { model.addTaskToSelectedDay(t) }
+                                ui.toast(isToday ? "Added to Do and today's plan" : "Added to Plan")
                             }
+                            .background(Theme.subtle, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .padding(.bottom, 8)
                         }
-                        .padding(.bottom, 6)
                         Timeline(hourHeight: 54, compact: false) { open($0) }
                     }
                     .frame(maxWidth: .infinity)
                     Rectangle().fill(Theme.line).frame(width: 1)
                     VStack(alignment: .leading, spacing: 0) {
-                        HStack {
-                            Label3("Day note")
-                            Spacer()
-                            Text("Type @ to link any item").font(.system(size: 11.5)).foregroundStyle(Theme.ink3)
-                        }
-                        .padding(.bottom, 14)
+                        Label3("Day note").padding(.bottom, 14)
                         DayNoteBody(size: 14).padding(.bottom, 28)
                         let linked = s.dayNote.map { model.mentions(in: $0.body) } ?? []
                         if !linked.isEmpty {
@@ -82,6 +80,9 @@ struct TodayScreen: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("today")
     }
+
+    var isToday: Bool { Calendar.current.isDateInToday(model.selectedDate) }
+    var past: Bool { !isToday && model.selectedDate < Clock.now }
 
     func linkedCard(_ item: Item) -> some View {
         let q = item.quadrant
@@ -120,6 +121,7 @@ struct Label3: View {
 /// A continuous 2×2 plane: urgent on the left, important on top. Tasks drag 1:1 across the axes.
 struct MatrixView: View {
     @Environment(NookModel.self) var model
+    @Environment(UIState.self) var ui
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     /// Quadrant frames in the "matrix" space, for hit-testing a dragged task.
     @State var frames: [Quadrant: CGRect] = [:]
@@ -136,29 +138,23 @@ struct MatrixView: View {
             .padding(.bottom, 10)
             .accessibilityHidden(true)
 
-            ZStack {
-                VStack(spacing: 0) {
-                    row(.do, .plan, s)
-                    Rectangle().fill(Theme.strongLine).frame(height: 1)
-                    row(.delegate, .drop, s)
-                }
-                .coordinateSpace(.named("matrix"))
-                .background(Theme.surface)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
-                .shadow(color: .black.opacity(0.05), radius: 10, y: 4)
-
-                Circle().fill(Theme.surface).frame(width: 24, height: 24)
-                    .overlay(Circle().strokeBorder(Theme.strongLine, lineWidth: 1))
-                    .overlay(Image(systemName: "plus").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.ink3))
-                    .accessibilityHidden(true)
-                    .allowsHitTesting(false)
+            VStack(spacing: 0) {
+                row(.do, .plan, s)
+                Rectangle().fill(Theme.strongLine).frame(height: 1)
+                row(.delegate, .drop, s)
             }
+            .coordinateSpace(.named("matrix"))
+            .background(Theme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
         }
         .padding(.horizontal, 26).padding(.vertical, 18)
         .sensoryFeedback(.alignment, trigger: hovered)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("matrix")
+        .sidePanel(ui.selection != nil) {
+            if let id = ui.selection, let item = model.item(id), item.deletedAt == nil { DetailPanel(item: item) }
+        }
     }
 
     func row(_ a: Quadrant, _ b: Quadrant, _ s: Snapshot) -> some View {
@@ -237,9 +233,11 @@ struct QuadrantCell: View {
                 ForEach(tasks) { task in
                     MatrixTaskRow(task: task, quadrant: quadrant, target: target, drag: drag)
                 }
-                if tasks.isEmpty && !targeted {
-                    Text(model.openTasks == 0 ? "No tasks" : "No tasks. Drag one here.").font(.system(size: 12)).foregroundStyle(Theme.ink3)
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 2).padding(.top, 2)
+                if !targeted {
+                    AddField(prompt: "Add a task", id: "matrix.add.\(quadrant.rawValue)") { t in
+                        withAnimation(Motion.snappy) { model.captureTask(t, quadrant: quadrant) }
+                    }
+                    .padding(.horizontal, -10)
                 }
                 if targeted {
                     HStack(spacing: 6) {
@@ -277,6 +275,7 @@ struct QuadrantCell: View {
 /// velocity is projected forward to pick the quadrant; otherwise it springs home carrying that velocity.
 struct MatrixTaskRow: View {
     @Environment(NookModel.self) var model
+    @Environment(UIState.self) var ui
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     let task: Item
     let quadrant: Quadrant
@@ -314,9 +313,9 @@ struct MatrixTaskRow: View {
         }
         .padding(.horizontal, dragging ? 12 : 10)
         .frame(minHeight: dragging ? 48 : 36)
-        .background(dragging ? Theme.surface : Theme.canvas, in: RoundedRectangle(cornerRadius: dragging ? 10 : 8, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .strokeBorder(dragging ? Theme.q(moving).opacity(0.6) : .clear, lineWidth: 1.5))
+        .background(dragging ? Theme.surface : (selected ? Theme.cobaltTint : Theme.canvas), in: RoundedRectangle(cornerRadius: dragging ? 10 : 8, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: dragging ? 10 : 8, style: .continuous)
+            .strokeBorder(dragging ? Theme.q(moving).opacity(0.6) : (selected ? Theme.cobalt.opacity(0.28) : .clear), lineWidth: dragging ? 1.5 : 1))
         .shadow(color: .black.opacity(dragging ? 0.18 : 0), radius: 18, y: 12)
         .rotationEffect(.degrees(dragging && !reduceMotion ? -1.8 : 0))
         .scaleEffect(dragging && !reduceMotion ? 1.02 : 1)
@@ -324,6 +323,8 @@ struct MatrixTaskRow: View {
         .zIndex(dragging ? 1 : 0)
         .animation(Motion.pick(Motion.snappy, reduce: reduceMotion), value: moving)
         .contentShape(Rectangle())
+        .onTapGesture { withAnimation(Motion.snappy) { ui.selection = selected ? nil : task.id } }
+        .contextMenu { ItemMenu(item: task) }
         .gesture(
             DragGesture(minimumDistance: 4, coordinateSpace: .named("matrix"))
                 .onChanged { v in
@@ -354,9 +355,12 @@ struct MatrixTaskRow: View {
         }
     }
 
+    var selected: Bool { ui.selection == task.id }
+
     var meta: String {
         if let b = model.block(for: task) { return "\(hourText(b.startMin))–\(hourText(b.endMin))" }
-        return plainText(task.subtitle)
+        let sub = plainText(task.subtitle)
+        return sub == task.title ? "" : sub
     }
 }
 
@@ -378,12 +382,12 @@ struct NotesView: View {
                     Text("\(notes.count)").font(.mono(11, .medium)).foregroundStyle(Theme.ink3).accessibilityIdentifier("count.notes")
                     Spacer()
                     if !notes.isEmpty { Text("Edited").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.ink3) }
-                    Button { ui.paletteOpen = true } label: {
+                    Button { newNote() } label: {
                         Image(systemName: "square.and.pencil").font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.cobalt)
                             .frame(width: 24, height: 24).background(Theme.cobaltTint, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                     }
                     .buttonStyle(.plain)
-                    .help("Capture a note (⌘K)")
+                    .help("New note")
                     .accessibilityLabel("New note")
                 }
                 .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 10)
@@ -421,7 +425,7 @@ struct NotesView: View {
                     VStack(spacing: 14) {
                         EmptyState(icon: "doc.text", title: "No notes yet",
                                    message: "Capture a note with ⌘K, or share one in. Link notes to anything with @mentions.")
-                        Button("New Note") { ui.paletteOpen = true }.controlSize(.large)
+                        Button("New Note") { newNote() }.controlSize(.large)
                     }
                     .padding(.top, 120)
                 }
@@ -429,6 +433,11 @@ struct NotesView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("notes")
+    }
+
+    func newNote() {
+        guard let id = model.newNote() else { return }
+        withAnimation(Motion.snappy) { selected = id }
     }
 
     func noteRow(_ note: Item, on: Bool, last: Bool) -> some View {
@@ -458,6 +467,7 @@ struct NotesView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .contextMenu { ItemMenu(item: note, showOpen: false) }
             .accessibilityAddTraits(on ? .isSelected : [])
             .accessibilityIdentifier("note.\(note.title)")
             if !on && !last {
@@ -486,12 +496,15 @@ struct NoteDetail: View {
                 Text("EDITED \(model.editedText(note).uppercased()) · \(counted(mentions.count, "MENTION", "MENTIONS")) · \(counted(backlinks.count, "BACKLINK", "BACKLINKS"))")
                     .font(.mono(11, .medium)).foregroundStyle(Theme.ink3).lineLimit(1)
                 Spacer()
-                Text("Type @ to mention").font(.system(size: 11.5)).foregroundStyle(Theme.ink3)
             }
             .padding(.bottom, 10)
-            Text(note.title).font(.system(size: 26, weight: .bold)).tracking(-0.4).foregroundStyle(Theme.ink).padding(.bottom, 14)
+            EditableTitle(item: note, size: 26).padding(.bottom, 14)
                 .accessibilityIdentifier("note.title")
-            NoteBody(note: note).accessibilityIdentifier("note.body")
+            ClickToEdit(text: note.body, placeholder: "Start writing. Type @ to mention an item.", size: 14.5,
+                        save: { model.edit(note.id, title: note.title, body: $0) }) {
+                NoteBody(note: note)
+            }
+            .accessibilityIdentifier("note.body")
             if !backlinks.isEmpty {
                 Rectangle().fill(Theme.line).frame(height: 1).padding(.top, 14).padding(.bottom, 14)
                 HStack(spacing: 7) {
@@ -601,6 +614,7 @@ struct LibraryCard: View {
         } label: { card }
         .buttonStyle(.plain)
         .onHover { h in withAnimation(Motion.snappy) { hover = h } }
+        .contextMenu { ItemMenu(item: item) }
         .accessibilityLabel(item.title)
         .accessibilityValue(libraryMeta(item))
         .accessibilityAddTraits(selected ? .isSelected : [])

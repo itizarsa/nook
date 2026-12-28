@@ -80,7 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ui.showCapturePanel = { [weak self] in self?.showCapturePanel() }
         hotKey = HotKey { [weak self] in self?.showCapturePanel() }
         Relaunch.shared.start()
-        // Screenshots without input: `-nookScreen matrix`, `-nookPalette YES`, `-nookCapture "text"`, `-nookSelect <title>`,
+        // Screenshots without input: `-nookScreen matrix`, `-nookPalette YES`, `-nookCapture "text"`, `-nookSelect <title>`, `-nookSidebar hidden`,
         // `-nookAppearance dark`, `-nookWindowSize 1240x780`. In every build, so screenshots come from the Release app.
         let d = UserDefaults.standard
         if let mode = d.string(forKey: "nookAppearance") { NSApp.appearance = NSAppearance(named: mode == "dark" ? .darkAqua : .aqua) }
@@ -96,6 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if let name = d.string(forKey: "nookScreen"), let screen = UIState.Screen(rawValue: name) { ui.screen = screen }
         if d.bool(forKey: "nookPalette") { ui.paletteOpen = true }
+        if d.string(forKey: "nookSidebar") == "hidden" { ui.sidebarShown = false }
         if let title = d.string(forKey: "nookSelect") {
             ui.highlight = model.snapshot.inbox.todo.first { $0.title == title }?.id
         }
@@ -134,6 +135,7 @@ final class UIState {
     /// A row shown as focused without opening its detail (keyboard focus, debug screenshots).
     var highlight: String?
     var inspectorShown = true
+    var sidebarShown = true
     var libraryKind: Kind?
     var paletteOpen = false
     var toastMessage: String?

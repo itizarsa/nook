@@ -1,7 +1,8 @@
 import NookKit
 import SwiftUI
 
-/// ⌘K: "Search, or capture anything". ↵ captures to the Inbox, ⌘↵ adds a task in Do.
+/// ⌘K: "Search, or capture anything". ↵ runs the selected row: capture to the Inbox, add a task to Do, Plan or
+/// Today, or open a match. ⌘↵ adds a task in Do.
 struct Palette: View {
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
@@ -10,14 +11,16 @@ struct Palette: View {
     @FocusState var focused: Bool
 
     enum Option: Hashable {
-        case capture, task
+        case capture(CaptureDestination)
         case item(Item)
     }
+
+    static let destinations: [Option] = CaptureDestination.allCases.map(Option.capture)
 
     var options: [Option] {
         let q = text.trimmingCharacters(in: .whitespaces)
         let hits = model.search(q).map(Option.item)
-        return q.isEmpty ? hits : [.capture, .task] + hits
+        return q.isEmpty ? hits : Self.destinations + hits
     }
 
     var body: some View {
@@ -33,7 +36,7 @@ struct Palette: View {
                     TextField("Search, or capture anything", text: $text)
                         .textFieldStyle(.plain).font(.system(size: 18)).foregroundStyle(Theme.ink)
                         .focused($focused)
-                        .onSubmit { run(opts.indices.contains(index) ? opts[index] : nil, asTask: false) }
+                        .onSubmit { run(opts.indices.contains(index) ? opts[index] : nil) }
                         .onChange(of: text) { index = 0 }
                         .onKeyPress(.downArrow) { index = min(opts.count - 1, index + 1); return .handled }
                         .onKeyPress(.upArrow) { index = max(0, index - 1); return .handled }
@@ -46,15 +49,15 @@ struct Palette: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if !q.isEmpty { heading("Capture") }
                     ForEach(Array(opts.enumerated()), id: \.offset) { i, opt in
-                        if case .item = opt, i == (q.isEmpty ? 0 : 2) { heading(q.isEmpty ? "Recent" : "Matches") }
-                        row(opt, selected: i == index).onTapGesture { run(opt, asTask: false) }
+                        if case .item = opt, i == (q.isEmpty ? 0 : Self.destinations.count) { heading(q.isEmpty ? "Recent" : "Matches") }
+                        row(opt, selected: i == index).onTapGesture { run(opt) }
                     }
                     if opts.isEmpty {
                         Text("Nothing captured yet. Type to capture.").font(.system(size: 13)).foregroundStyle(Theme.ink3)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 10).padding(.vertical, 8)
                     }
-                    if opts.count <= 2 && !q.isEmpty {
+                    if opts.count <= Self.destinations.count && !q.isEmpty {
                         Text("Nothing matches. Press ↵ to capture it.").font(.system(size: 13)).foregroundStyle(Theme.ink3)
                             .padding(.horizontal, 10).padding(.vertical, 8)
                     }
@@ -62,9 +65,9 @@ struct Palette: View {
                 .padding(6)
                 Rectangle().fill(Theme.line).frame(height: 1)
                 HStack(spacing: 16) {
-                    hint("↵", "capture to Inbox")
-                    hint("⌘↵", "capture as task in Do")
-                    hint("↑↓", "move")
+                    hint("↑↓", "choose")
+                    hint("↵", "run")
+                    hint("⌘↵", "task in Do")
                     Spacer()
                 }
                 .padding(.horizontal, 18).frame(height: 40)
@@ -79,7 +82,7 @@ struct Palette: View {
             .transition(.scale(scale: 0.97, anchor: .top).combined(with: .opacity))
 
             // ⌘↵ is a key equivalent, which the window sees before the text field does.
-            Button("Capture as task") { run(.task, asTask: true) }
+            Button("Capture as task") { run(.capture(.do)) }
                 .keyboardShortcut(.return, modifiers: .command)
                 .opacity(0).frame(width: 0, height: 0)
                 .accessibilityHidden(true)
@@ -103,15 +106,16 @@ struct Palette: View {
     @ViewBuilder func row(_ opt: Option, selected: Bool) -> some View {
         let q = text.trimmingCharacters(in: .whitespaces)
         let (icon, label, kind): (String, String, String) = switch opt {
-        case .capture: ("plus", "Capture “\(q)”", "↵ Inbox")
-        case .task: ("checkmark.circle", "Add “\(q)” as a task", "⌘↵ Do")
+        case .capture(.inbox): ("tray", "Capture “\(q)”", "Inbox")
+        case .capture(.today): ("sun.horizon", "Add “\(q)” to today", "Do, next free half hour")
+        case .capture(let d): ("checkmark.circle", "Add “\(q)” as a task", d.label)
         case .item(let item): (Theme.symbol(item.kind), item.title, item.quadrant?.name ?? item.kind.rawValue.capitalized)
         }
         HStack(spacing: 10) {
             if case .item(let item) = opt, let quad = item.quadrant {
                 QuadrantGlyph(quadrant: quad, done: item.isDone, size: 15).frame(width: 18)
-            } else if case .task = opt {
-                QuadrantGlyph(quadrant: .do, size: 15).frame(width: 18)
+            } else if case .capture(let d) = opt, d != .inbox, d != .today, let quad = d.quadrant {
+                QuadrantGlyph(quadrant: quad, size: 15).frame(width: 18)
             } else {
                 Image(systemName: icon).frame(width: 18).foregroundStyle(selected ? Theme.cobalt : Theme.ink2)
             }
@@ -125,20 +129,20 @@ struct Palette: View {
         .contentShape(Rectangle())
     }
 
-    func run(_ opt: Option?, asTask: Bool) {
+    func run(_ opt: Option?) {
         let q = text.trimmingCharacters(in: .whitespaces)
         switch opt {
-        case .item(let item)? where !asTask:
+        case .item(let item)?:
             close()
             ui.screen = item.kind == .note && item.inboxAt == nil ? .notes : .inbox
             if ui.screen == .inbox { ui.selection = item.id }
-        default:
+        case .capture(let d)?:
             guard !q.isEmpty else { return }
-            let task = asTask || opt == .task
-            model.capture(q, asTask: task)
+            model.capture(q, to: d)
             close()
-            ui.screen = .inbox
-            ui.toast(task ? "Added to Do" : "Captured to Inbox")
+            ui.toast(d.toast)
+        case nil:
+            return
         }
     }
 

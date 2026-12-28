@@ -113,8 +113,6 @@ struct RowShell<Content: View>: View {
     @Environment(UIState.self) var ui
     let id: String?
     var vertical: CGFloat = 8
-    /// Runs when the row opens (a link also opens in the browser).
-    var onOpen: (() -> Void)? = nil
     @ViewBuilder let content: Content
     @State var hover = false
 
@@ -133,7 +131,6 @@ struct RowShell<Content: View>: View {
                     ui.selection = ui.selection == id ? nil : id
                     if ui.selection != nil { ui.inspectorShown = true }
                 }
-                if ui.selection == id { onOpen?() }
             }
     }
 }
@@ -180,6 +177,7 @@ struct TaskRow: View {
             if let b = model.block(for: item) { TimeChip(text: hourText(b.startMin), quadrant: q) }
             ForEach(item.tags, id: \.self) { TagChip(text: "#\($0)") }
         }
+        .contextMenu { ItemMenu(item: item) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("task.\(item.title)")
     }
@@ -188,20 +186,15 @@ struct TaskRow: View {
 struct SavedRow: View {
     let item: Item
     var body: some View {
-        RowShell(id: item.id, vertical: 7, onOpen: { openInBrowser(item) }) {
+        RowShell(id: item.id, vertical: 7) {
             KindThumb(item: item)
             RowText(title: item.title, sub: item.subtitle.isEmpty || item.subtitle == item.title ? libraryMeta(item) : item.subtitle, agent: item.capturedByAgent)
             ForEach(item.tags, id: \.self) { TagChip(text: "#\($0)") }
         }
+        .contextMenu { ItemMenu(item: item) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("saved.\(item.title)")
     }
-}
-
-/// A link item opens in the browser as well as in the detail panel.
-@MainActor func openInBrowser(_ item: Item) {
-    guard item.kind == .link, let url = item.url.flatMap(URL.init(string:)), ["http", "https"].contains(url.scheme?.lowercased()) else { return }
-    openExternally(url)
 }
 
 /// Opens `url` in its default app. Under `-uitest` it only logs, so UI tests and automation never open the browser.

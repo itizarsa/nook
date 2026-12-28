@@ -109,18 +109,24 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
 - **Window**: NavigationSplitView (sidebar 200–280pt) with a unified title bar. The top bar, drawn in the
   title bar's band, holds the title, the screen's own controls (Inbox scope and quadrant readout, Library
   kinds), then the ⌘K field (search and capture) and the Today toggle at the trailing edge.
-- **Sidebar**: Inbox, Today, Matrix, Notes, Library; then Quadrants and Library kinds with mono counts.
+- **Sidebar**: Inbox, Today, Matrix, Notes, Library; then Library kinds with mono counts. Its toggle stays beside the traffic lights whether the sidebar is shown or not.
   Footer shows the account host with a "MCP" chip when signed in, or the sign-in prompt.
 - **Inbox**: scope bar (All, To do, Saved), quadrant load readout ("3 Do · 1 Plan · 1 Del"), To do and Saved
   sections. The `.inspector` shows Today (week strip, timeline, day note) or the selected item's detail.
-- **Today**: week strip, planned total, timeline, the day note and what it links to.
+- **Today**: week strip, planned total, an "Add a task to today" field (Do and the next free half hour; Plan on a
+  later day), timeline, the day note (click to edit) and what it links to.
 - **Matrix**: one continuous 2×2 plane with axis labels (urgent → , important ↑) and a crosshair. Drags track
   the pointer 1:1, lift the row (scale 1.02, tilt −1.8°), glow the target quadrant and land with momentum
-  (`Motion.project`). Every row also has "Move to" accessibility actions.
+  (`Motion.project`). Every row also has "Move to" accessibility actions. Click a task for its detail beside the
+  plane; each quadrant ends in an "Add a task" field.
 - **Notes**: a 284pt list (title, mono date, snippet, backlink count) beside the note: eyebrow
   ("EDITED … · N MENTIONS · N BACKLINKS"), title, body, "Mentioned in" cards.
 - **Library**: kind segments over a card grid.
-- **⌘K palette**: frosted panel, search plus capture. ↵ to Inbox, ⌘↵ to Do.
+- **⌘K palette**: frosted panel, search plus capture. Typed text offers Inbox, Do, Plan and Today rows; ↑↓ and ↵
+  pick one, ⌘↵ is Do. Capturing keeps the current screen.
+- **Editing**: clicking a row opens its detail, never the browser. Titles edit in place; a note, text or day note
+  turns into an editor on click and saves when focus leaves. Every item row and card has a right-click menu: Open,
+  Open in Browser and Copy Link (links), Copy Text, Mark as Done and Move to (tasks), Move out of Inbox, Delete.
 - **⌘⇧Space capture HUD**: a 680pt frosted (`.hudWindow`) panel from anywhere. Destination pill on the
   trailing edge, chips for ↵ Inbox, ⌘1 Do, ⌘2 Plan, ⌘T Today (Today adds a 30-minute block at the next free
   half hour). A clipboard URL is offered as a link capture.

@@ -36,7 +36,7 @@ Everything the owner and their agents capture lands in ONE inbox. Notes, tasks, 
 
 - Item kinds: note, task, link, image, video, text. Fields: title, body, meta JSON. Link table for mentions and backlinks. A Day is a note for a date with time blocks pointing at items.
 - Tasks live in four Eisenhower quadrants: Do, Plan, Delegate, Drop.
-- Sidebar: Inbox, Today, Matrix, Notes, Library; groups Quadrants (counts), Library (Links, Images, Videos, Text). No Agents section.
+- Sidebar: Inbox, Today, Matrix, Notes, Library; group Library (Links, Images, Videos, Text). No Agents or Quadrants section: the Matrix shows quadrants.
 - Inbox groups: To do, Saved.
 - Undecided: offline behaviour on the clients, editor details beyond TextKit 2.
 

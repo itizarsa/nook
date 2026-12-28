@@ -52,14 +52,13 @@ final class NookMacUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts["section.\(id)"].waitForExistence(timeout: 5), id)
             waitFor("count.\(id)", toBe: count)
         }
-        // The top bar's quadrant readout shows only on wide windows; the sidebar's count always does.
-        waitFor("nav.quadrant.do", toBe: "3")
+        waitFor("nav.matrix", toBe: "14")
         XCTAssertTrue(app.descendants(matching: .any)["today-panel"].exists)
     }
 
     func testTickingDoTaskUpdatesCounts() {
         app.buttons["check.Pay electricity bill"].firstMatch.click()
-        waitFor("nav.quadrant.do", toBe: "2")
+        waitFor("nav.matrix", toBe: "13")
         waitFor("nav.inbox", toBe: "8")
     }
 
@@ -78,8 +77,45 @@ final class NookMacUITests: XCTestCase {
         require(field)
         field.typeText("Call the plumber")
         field.typeKey(.return, modifierFlags: .command)
-        waitFor("nav.quadrant.do", toBe: "4")
+        waitFor("nav.matrix", toBe: "15")
         XCTAssertTrue(app.descendants(matching: .any)["task.Call the plumber"].waitForExistence(timeout: 5))
+    }
+
+    func testCommandKAddsTaskToPlan() {
+        app.typeKey("k", modifierFlags: .command)
+        let field = app.textFields["palette.input"]
+        require(field)
+        field.typeText("Book flights")
+        // Inbox, Do, Plan.
+        field.typeKey(.downArrow, modifierFlags: [])
+        field.typeKey(.downArrow, modifierFlags: [])
+        field.typeText("\r")
+        waitFor("nav.matrix", toBe: "15")
+        app.buttons["nav.matrix"].firstMatch.click()
+        waitFor("matrix.count.plan", toBe: "6")
+    }
+
+    func testMatrixTaskOpensAndRenames() {
+        app.buttons["nav.matrix"].firstMatch.click()
+        let row = app.descendants(matching: .any)["matrix.task.Pay electricity bill"].firstMatch
+        require(row)
+        row.click()
+        require(app.descendants(matching: .any)["detail-panel"])
+        let title = app.textFields["detail.title"].firstMatch
+        require(title)
+        title.click()
+        title.typeKey("a", modifierFlags: .command)
+        title.typeText("Pay power bill\r")
+        require(app.descendants(matching: .any)["matrix.task.Pay power bill"])
+    }
+
+    func testMatrixAddsTaskInQuadrant() {
+        app.buttons["nav.matrix"].firstMatch.click()
+        let field = app.textFields["matrix.add.delegate"].firstMatch
+        require(field)
+        field.click()
+        field.typeText("Ask Sam for the keys\r")
+        waitFor("matrix.count.delegate", toBe: "3")
     }
 
     func openSettings() {

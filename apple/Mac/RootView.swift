@@ -7,13 +7,17 @@ import SwiftUI
 struct RootView: View {
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
-    @State var columns = NavigationSplitViewVisibility.all
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $columns) {
+        let columns = Binding<NavigationSplitViewVisibility>(
+            get: { ui.sidebarShown ? .all : .detailOnly },
+            set: { v in ui.sidebarShown = v != .detailOnly })
+        NavigationSplitView(columnVisibility: columns) {
             Sidebar()
                 .background(Theme.sidebar.ignoresSafeArea())
                 .navigationSplitViewColumnWidth(min: 200, ideal: 224, max: 280)
+                // Our own toggle, pinned beside the traffic lights, so it doesn't jump when the sidebar collapses.
+                .toolbar(removing: .sidebarToggle)
         } detail: {
             mainView
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -30,6 +34,9 @@ struct RootView: View {
         .overlay { if ui.paletteOpen { Palette() } }
         .animation(Motion.snappy, value: ui.paletteOpen)
         .overlay(alignment: .bottom) { Toast() }
+        .overlay(alignment: .topLeading) {
+            SidebarToggle().frame(height: topBarHeight).padding(.leading, trafficLightsWidth).offset(y: -topBarHeight)
+        }
     }
 
     @ViewBuilder var mainView: some View {
@@ -45,6 +52,23 @@ struct RootView: View {
 
 /// The unified title bar's height, which the sidebar's toggle keeps; the top bar fills the same band.
 let topBarHeight: CGFloat = 52
+/// Where the window's traffic lights end; the sidebar toggle sits right after them.
+let trafficLightsWidth: CGFloat = 80
+
+struct SidebarToggle: View {
+    @Environment(UIState.self) var ui
+    var body: some View {
+        Button { withAnimation(Motion.snappy) { ui.sidebarShown.toggle() } } label: {
+            Image(systemName: "sidebar.leading").font(.system(size: 13.5, weight: .medium)).foregroundStyle(Theme.ink3)
+                .frame(width: 28, height: 28).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut("s", modifiers: [.command, .control])
+        .help(ui.sidebarShown ? "Hide sidebar" : "Show sidebar")
+        .accessibilityLabel("Sidebar")
+        .accessibilityIdentifier("toolbar.sidebar")
+    }
+}
 
 /// The title bar's band: the title, the screen's own controls (Inbox scope, Library kinds), then the ⌘K field and the
 /// Today toggle at the trailing edge, so no screen spends a row of its own on controls under an empty bar.
@@ -62,7 +86,8 @@ struct TopBar: View {
             SearchField().frame(minWidth: 170, maxWidth: 260)
             inspectorButton
         }
-        .padding(.leading, 20).padding(.trailing, 14)
+        // Collapsed, the bar starts at the window's edge: clear the traffic lights and the sidebar toggle.
+        .padding(.leading, ui.sidebarShown ? 20 : trafficLightsWidth + 28 + 14).padding(.trailing, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .contentShape(Rectangle())
@@ -187,11 +212,6 @@ struct Sidebar: View {
                         go(.library); ui.libraryKind = nil
                     }
 
-                    GroupHeading("Quadrants")
-                    ForEach(Quadrant.allCases, id: \.self) { q in
-                        NavRow(quadrant: q, title: q.name, count: s.openCount(q), active: false, id: "nav.quadrant.\(q.rawValue)") { go(.matrix) }
-                    }
-
                     GroupHeading("Library")
                     ForEach(libraryKinds, id: \.0) { kind, name in
                         NavRow(icon: Theme.symbol(kind), title: name, count: s.libraryCount(kind), small: true,
@@ -277,7 +297,6 @@ struct GroupHeading: View {
 
 struct NavRow: View {
     var icon: String? = nil
-    var quadrant: Quadrant? = nil
     let title: String
     var count: Int? = nil
     var small = false
@@ -292,10 +311,8 @@ struct NavRow: View {
                 if let icon {
                     Image(systemName: icon).font(.system(size: small ? 12.5 : 13.5, weight: active ? .semibold : .regular))
                         .foregroundStyle(active ? Theme.cobalt : (small ? Theme.ink3 : Theme.ink2)).frame(width: 18)
-                } else if let quadrant {
-                    QuadrantGlyph(quadrant: quadrant, size: 13).frame(width: 18)
                 }
-                Text(title).font(.system(size: small || quadrant != nil ? 13 : 13.5, weight: active ? .semibold : (small ? .regular : .medium)))
+                Text(title).font(.system(size: small ? 13 : 13.5, weight: active ? .semibold : (small ? .regular : .medium)))
                     .foregroundStyle(active ? Theme.ink : Theme.ink2)
                 Spacer()
                 if let count {
@@ -305,7 +322,7 @@ struct NavRow: View {
                 }
             }
             .padding(.horizontal, 10)
-            .frame(height: quadrant != nil ? 28 : (small ? 27 : 31))
+            .frame(height: small ? 27 : 31)
             .background(active ? Theme.selection : (hover ? Theme.selection.opacity(0.5) : .clear), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             .shadow(color: .black.opacity(active ? 0.05 : 0), radius: 2, y: 1)
             .contentShape(Rectangle())
