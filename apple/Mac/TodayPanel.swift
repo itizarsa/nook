@@ -96,12 +96,16 @@ struct DetailPanel: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Button { close() } label: {
-                        Label(ui.screen == .inbox ? "Today" : "Close", systemImage: "chevron.left")
-                            .font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink3)
+                    // Back to Today in the Inbox's panel; elsewhere the top bar's panel button closes the detail.
+                    if ui.screen == .inbox {
+                        Button { close() } label: {
+                            Label("Today", systemImage: "chevron.left")
+                                .font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink3)
+                                .padding(.vertical, 4).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("detail.back")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("detail.back")
                     Spacer()
                     Button { confirmDelete = true } label: {
                         Image(systemName: "trash").font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink3)

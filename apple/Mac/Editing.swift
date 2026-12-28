@@ -34,6 +34,8 @@ struct ClickToEdit<Rendered: View>: View {
     let text: String
     let placeholder: String
     var size: CGFloat = 13.5
+    /// The click target and editor fill at least this height, so a click anywhere below the text edits.
+    var minHeight: CGFloat = 0
     let save: (String) -> Void
     @ViewBuilder let rendered: Rendered
     @State var editing = false
@@ -48,7 +50,7 @@ struct ClickToEdit<Rendered: View>: View {
                     .foregroundStyle(Theme.ink)
                     .scrollContentBackground(.hidden)
                     .scrollDisabled(true)
-                    .frame(minHeight: size * 6)
+                    .frame(minHeight: max(size * 6, minHeight), alignment: .topLeading)
                     .padding(.horizontal, -5)
                     .focused($focused)
                     .onExitCommand { focused = false }
@@ -62,7 +64,7 @@ struct ClickToEdit<Rendered: View>: View {
                         rendered
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
                 .contentShape(Rectangle())
                 .onTapGesture { start() }
                 .help("Click to edit")

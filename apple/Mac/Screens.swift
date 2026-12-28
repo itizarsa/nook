@@ -502,7 +502,7 @@ struct NoteDetail: View {
             .padding(.bottom, 10)
             EditableTitle(item: note, size: 26).padding(.bottom, 14)
                 .accessibilityIdentifier("note.title")
-            ClickToEdit(text: note.body, placeholder: "Start writing. Type @ to mention an item.", size: 14.5,
+            ClickToEdit(text: note.body, placeholder: "Start writing. Type @ to mention an item.", size: 14.5, minHeight: 320,
                         save: { model.edit(note.id, title: note.title, body: $0) }) {
                 NoteBody(note: note)
             }

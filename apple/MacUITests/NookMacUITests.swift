@@ -180,7 +180,10 @@ final class NookMacUITests: XCTestCase {
         require(app.descendants(matching: .any)["detail-panel"])
         waitFor("detail.title", toBe: "Ledger migration notes from Claude")
         require(app.descendants(matching: .any)["detail.text"])
-        app.buttons["detail.back"].firstMatch.click()
+        // The top bar's panel button closes a detail outside the Inbox; it sits in the title bar's band, so click its point.
+        let panel = app.buttons["toolbar.inspector"].firstMatch
+        require(panel)
+        panel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
         XCTAssertTrue(app.descendants(matching: .any)["detail-panel"].waitForNonExistence(timeout: 5))
     }
 

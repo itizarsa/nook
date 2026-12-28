@@ -36,9 +36,6 @@ struct RootView: View {
         .overlay { if ui.paletteOpen { Palette() } }
         .animation(Motion.snappy, value: ui.paletteOpen)
         .overlay(alignment: .bottom) { Toast() }
-        .overlay(alignment: .topLeading) {
-            SidebarToggle().frame(height: topBarHeight).padding(.leading, trafficLightsWidth).offset(y: -topBarHeight)
-        }
     }
 
     @ViewBuilder var mainView: some View {
@@ -54,7 +51,7 @@ struct RootView: View {
 
 /// The unified title bar's height, which the sidebar's toggle keeps; the top bar fills the same band.
 let topBarHeight: CGFloat = 52
-/// Where the window's traffic lights end; the sidebar toggle sits right after them.
+/// Where the window's traffic lights end.
 let trafficLightsWidth: CGFloat = 80
 let sidebarWidth: CGFloat = 224
 /// The collapsed sidebar: icons only.
@@ -110,8 +107,8 @@ struct TopBar: View {
             SearchField().frame(minWidth: 170, maxWidth: 260)
             inspectorButton
         }
-        // Collapsed, the bar starts after the narrow rail: clear the traffic lights and the sidebar toggle.
-        .padding(.leading, ui.sidebarShown ? 20 : trafficLightsWidth + 28 + 14 - railWidth - 1).padding(.trailing, 14)
+        // Collapsed, the bar starts after the narrow rail: clear the traffic lights.
+        .padding(.leading, ui.sidebarShown ? 20 : trafficLightsWidth + 12 - railWidth - 1).padding(.trailing, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .contentShape(Rectangle())
@@ -132,8 +129,13 @@ struct TopBar: View {
     }
 
     var inspectorButton: some View {
-        let on = ui.screen == .inbox && ui.inspectorShown
-        return Button { withAnimation(Motion.snappy) { ui.inspectorShown.toggle() } } label: {
+        let detail = ui.screen != .inbox && ui.selection != nil
+        let on = (ui.screen == .inbox && ui.inspectorShown) || detail
+        return Button {
+            withAnimation(Motion.snappy) {
+                if ui.screen == .inbox { ui.inspectorShown.toggle() } else { ui.selection = nil }
+            }
+        } label: {
             Image(systemName: "sidebar.trailing").font(.system(size: 13.5, weight: .medium))
                 .foregroundStyle(on ? Theme.cobalt : Theme.ink3)
                 .frame(width: 28, height: 28)
@@ -141,9 +143,9 @@ struct TopBar: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(ui.screen != .inbox)
-        .help("Show the Today panel")
-        .accessibilityLabel("Today panel")
+        .disabled(ui.screen != .inbox && !detail)
+        .help(ui.screen == .inbox ? (ui.inspectorShown ? "Hide the side panel" : "Show the Today panel") : "Close the detail")
+        .accessibilityLabel("Side panel")
         .accessibilityIdentifier("toolbar.inspector")
     }
 
@@ -229,6 +231,11 @@ struct Sidebar: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
+                    // First in the column, centred over the nav icons, so it sits in the same spot expanded or not.
+                    SidebarToggle()
+                        .frame(maxWidth: rail ? .infinity : nil, alignment: .center)
+                        .padding(.leading, rail ? 0 : 5)
+                        .padding(.bottom, 4)
                     NavRow(icon: "tray", title: "Inbox", count: s.inbox.openCount, active: ui.screen == .inbox, id: "nav.inbox") { go(.inbox) }
                     NavRow(icon: "sun.horizon", title: "Today", active: ui.screen == .today, id: "nav.today") { go(.today) }
                     NavRow(icon: "square.grid.2x2", title: "Matrix", count: model.openTasks, active: ui.screen == .matrix, id: "nav.matrix") { go(.matrix) }

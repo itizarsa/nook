@@ -109,7 +109,7 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
 - **Window**: a 224pt sidebar beside the screen (an HStack, not a NavigationSplitView) with a unified title bar. The top bar, drawn in the
   title bar's band, holds the title, the screen's own controls (Inbox scope and quadrant readout, Library
   kinds), then the ⌘K field (search and capture) and the Today toggle at the trailing edge.
-- **Sidebar**: Inbox, Today, Matrix, Notes, Library; then Library kinds with mono counts. Its toggle (⌃⌘S) stays beside the traffic lights; collapsed, the sidebar is a 56pt icon rail with names and counts in tooltips.
+- **Sidebar**: Inbox, Today, Matrix, Notes, Library; then Library kinds with mono counts. Its toggle (⌃⌘S) is the first row, over the nav icons, in the same spot either way; collapsed, the sidebar is a 56pt icon rail with names and counts in tooltips.
   Footer shows the account host with a "MCP" chip when signed in, or the sign-in prompt.
 - **Inbox**: scope bar (All, To do, Saved), quadrant load readout ("3 Do · 1 Plan · 1 Del"), To do and Saved
   sections. The `.inspector` shows Today (week strip, timeline, day note) or the selected item's detail.
