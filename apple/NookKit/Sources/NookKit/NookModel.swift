@@ -163,6 +163,28 @@ public final class NookModel {
     /// Edits an item's title and body.
     public func edit(_ id: String, title: String, body: String) { perform { try $0.edit(id, title: title, body: body) } }
 
+    /// Writes the selected day's note.
+    public func setDayNote(_ body: String) {
+        let date = dayString(selectedDate, calendar: calendar)
+        perform { try $0.setDayNote(date, body: body) }
+    }
+
+    /// Adds a task to the selected day's plan: Do when the day is today, else Plan, blocked on the first free
+    /// half hour (from now today, from 09:00 on a later day).
+    public func addTaskToSelectedDay(_ text: String, now: Date = Date()) {
+        let isToday = calendar.isDate(selectedDate, inSameDayAs: now)
+        let at = isToday ? now : calendar.date(bySettingHour: 9, minute: 0, second: 0, of: selectedDate) ?? selectedDate
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        perform { try $0.addTask(title: text, quadrant: isToday ? .do : .plan, today: at, calendar: calendar) }
+    }
+
+    /// Creates a blank note and returns its id.
+    public func newNote() -> String? {
+        var id: String?
+        perform { id = try $0.addNote(title: "Untitled").id }
+        return id
+    }
+
     /// Files an item out of the Inbox.
     public func file(_ id: String) { perform { try $0.file(id) } }
 

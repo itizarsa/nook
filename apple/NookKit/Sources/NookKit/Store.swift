@@ -106,6 +106,24 @@ public struct Store: Sendable {
         try save(item)
     }
 
+    /// Writes the note for `date` ("yyyy-MM-dd"), creating it on first write.
+    public func setDayNote(_ date: String, body: String) throws {
+        let existing = try db.writer.read { try Queries.dayNote($0, date: date) }
+        if var note = existing {
+            guard note.body != body else { return }
+            note.body = body
+            try save(note)
+        } else if !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            try save(Item(kind: .note, title: "Day note", body: body, meta: ["day": .string(date)]))
+        }
+    }
+
+    /// A blank note outside the Inbox, for the Notes screen's New Note button.
+    @discardableResult
+    public func addNote(title: String) throws -> Item {
+        try save(Item(kind: .note, title: title))
+    }
+
     public func pendingCount() throws -> Int {
         try db.writer.read { try Pending.fetchCount($0) }
     }

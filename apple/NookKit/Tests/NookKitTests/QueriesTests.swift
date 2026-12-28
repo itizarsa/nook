@@ -17,6 +17,30 @@ struct QueriesTests {
         #expect(try Store(db).pendingCount() == 0)
     }
 
+    @Test func dayNoteIsCreatedOnFirstWriteThenEdited() throws {
+        let db = try AppDatabase.inMemory()
+        let store = Store(db)
+        try store.setDayNote("2027-01-04", body: "  ")
+        #expect(try db.writer.read { try Queries.dayNote($0, date: "2027-01-04") } == nil, "a blank first write makes no note")
+        try store.setDayNote("2027-01-04", body: "Dentist at 10")
+        let note = try #require(try db.writer.read { try Queries.dayNote($0, date: "2027-01-04") })
+        #expect(note.body == "Dentist at 10" && note.day == "2027-01-04")
+        try store.setDayNote("2027-01-04", body: "")
+        #expect(try store.item(note.id)?.body == "", "an existing note can be cleared")
+        #expect(try db.writer.read(Queries.notes).isEmpty, "day notes stay out of Notes")
+    }
+
+    @Test func taskOnALaterDayBlocksFromNine() throws {
+        let db = try AppDatabase.inMemory()
+        let store = Store(db)
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "UTC")!
+        let nine = cal.date(from: DateComponents(year: 2027, month: 1, day: 5, hour: 9))!
+        let task = try store.addTask(title: "Renew passport", quadrant: .plan, today: nine, calendar: cal)
+        let blocks = try db.writer.read { try Queries.blocks($0, date: "2027-01-05") }
+        #expect(blocks.count == 1 && blocks[0].startMin == 540 && blocks[0].itemId == task.id)
+    }
+
     @Test func editFileAndDeleteASavedItem() throws {
         let db = try AppDatabase.inMemory()
         try SampleData.load(into: db)
