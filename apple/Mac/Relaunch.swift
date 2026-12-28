@@ -12,7 +12,6 @@ import NookKit
 final class Relaunch {
     static let shared = Relaunch()
 
-    private let queue = DispatchQueue(label: "dev.itizarsa.nook.relaunch")
     private var sources: [DispatchSourceFileSystemObject] = []
     /// Set while the quit for a new version runs: the exit then opens the new one.
     private var pending = false
@@ -39,12 +38,13 @@ final class Relaunch {
     private func watch(_ dir: URL, plist: URL, running: String) {
         let fd = open(dir.path, O_EVTONLY)
         guard fd >= 0 else { return }
-        let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .rename, .delete, .link], queue: queue)
+        let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .rename, .delete, .link], queue: .main)
+        // On the main queue: this closure is formed in a main-actor method, so Swift 6 checks it runs there and
+        // traps on any other queue (every `brew upgrade` crashed the app instead of reopening it).
         source.setEventHandler { [weak self] in
-            let gone = !source.data.isDisjoint(with: [.rename, .delete])
-            Task { @MainActor in
+            MainActor.assumeIsolated {
                 guard let self else { return }
-                if gone {
+                if !source.data.isDisjoint(with: [.rename, .delete]) {
                     // The bundle itself was replaced: follow the new one at the same path.
                     source.cancel()
                     self.sources.removeAll { $0 === source }
