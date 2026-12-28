@@ -10,6 +10,8 @@ public struct Snapshot: Equatable, Sendable {
     public var blocks: [Block] = []
     public var blockItems: [String: Item] = [:]
     public var busyDates: Set<String> = []
+    /// Each task's next block from today on, by item id.
+    public var scheduled: [String: Block] = [:]
     public var dayNote: Item?
     public var notes: [Item] = []
     public var library: [Item] = []
@@ -109,6 +111,7 @@ public final class NookModel {
     func observe() {
         let date = dayString(selectedDate, calendar: calendar)
         let week = weekDates.map { dayString($0, calendar: calendar) }
+        let today = dayString(Date(), calendar: calendar)
         let observation = ValueObservation.tracking { db -> Snapshot in
             var s = Snapshot()
             s.inbox = try Queries.inbox(db)
@@ -116,6 +119,7 @@ public final class NookModel {
             s.blocks = try Queries.blocks(db, date: date)
             s.blockItems = Dictionary(uniqueKeysWithValues: try Queries.items(db, ids: s.blocks.compactMap(\.itemId)).map { ($0.id, $0) })
             s.busyDates = try Queries.busyDates(db, dates: week)
+            s.scheduled = try Queries.nextBlocks(db, from: today)
             s.dayNote = try Queries.dayNote(db, date: date)
             s.notes = try Queries.notes(db)
             s.library = try Queries.library(db)
@@ -176,6 +180,11 @@ public final class NookModel {
         let at = isToday ? now : calendar.date(bySettingHour: 9, minute: 0, second: 0, of: selectedDate) ?? selectedDate
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         perform { try $0.addTask(title: text, quadrant: isToday ? .do : .plan, today: at, calendar: calendar) }
+    }
+
+    /// Schedules a task at `start`, replacing its other blocks; nil clears its schedule.
+    public func schedule(_ id: String, at start: Date?, minutes: Int = 30) {
+        perform { try $0.schedule(id, at: start, minutes: minutes, calendar: calendar) }
     }
 
     /// Creates a blank note and returns its id.

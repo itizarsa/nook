@@ -50,6 +50,15 @@ public enum Queries {
         try Block.filter(sql: "deletedAt IS NULL AND date = ?", arguments: [date]).order(sql: "startMin").fetchAll(db)
     }
 
+    /// Each task's next block from `from` ("yyyy-MM-dd") on, by item id: when it's scheduled.
+    public static func nextBlocks(_ db: Database, from: String) throws -> [String: Block] {
+        let rows = try Block.filter(sql: "deletedAt IS NULL AND itemId IS NOT NULL AND date >= ?", arguments: [from])
+            .order(sql: "date, startMin").fetchAll(db)
+        var out: [String: Block] = [:]
+        for b in rows where out[b.itemId!] == nil { out[b.itemId!] = b }
+        return out
+    }
+
     /// Dates in `dates` that have at least one block.
     public static func busyDates(_ db: Database, dates: [String]) throws -> Set<String> {
         guard !dates.isEmpty else { return [] }

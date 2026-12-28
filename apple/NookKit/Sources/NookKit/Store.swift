@@ -124,6 +124,21 @@ public struct Store: Sendable {
         try save(Item(kind: .note, title: title))
     }
 
+    /// Puts an item on the plan at `start` for `minutes`, replacing the blocks it had; nil just clears them.
+    public func schedule(_ id: String, at start: Date?, minutes: Int = 30, calendar: Calendar = .current) throws {
+        guard let item = try item(id) else { return }
+        let old = try db.writer.read { try Block.filter(sql: "deletedAt IS NULL AND itemId = ?", arguments: [id]).fetchAll($0) }
+        for var b in old {
+            b.deletedAt = nowMillis()
+            try save(b)
+        }
+        guard let start else { return }
+        let c = calendar.dateComponents([.hour, .minute], from: start)
+        let from = (c.hour ?? 9) * 60 + (c.minute ?? 0)
+        try save(Block(date: dayString(start, calendar: calendar), startMin: from, endMin: min(from + minutes, 24 * 60),
+                       itemId: id, title: item.title))
+    }
+
     public func pendingCount() throws -> Int {
         try db.writer.read { try Pending.fetchCount($0) }
     }

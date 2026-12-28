@@ -41,6 +41,22 @@ struct QueriesTests {
         #expect(blocks.count == 1 && blocks[0].startMin == 540 && blocks[0].itemId == task.id)
     }
 
+    @Test func schedulingATaskReplacesItsBlock() throws {
+        let db = try AppDatabase.inMemory()
+        let store = Store(db)
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "UTC")!
+        let task = try store.addTask(title: "Renew passport", quadrant: .plan)
+        let at = { (d: Int, h: Int) in cal.date(from: DateComponents(year: 2027, month: 1, day: d, hour: h))! }
+        try store.schedule(task.id, at: at(5, 10), calendar: cal)
+        try store.schedule(task.id, at: at(6, 14), calendar: cal)
+        let next = try db.writer.read { try Queries.nextBlocks($0, from: "2027-01-01") }
+        #expect(next[task.id]?.date == "2027-01-06" && next[task.id]?.startMin == 14 * 60, "a new time replaces the old block")
+        #expect(try db.writer.read { try Queries.blocks($0, date: "2027-01-05") }.isEmpty)
+        try store.schedule(task.id, at: nil, calendar: cal)
+        #expect(try db.writer.read { try Queries.nextBlocks($0, from: "2027-01-01") }[task.id] == nil)
+    }
+
     @Test func editFileAndDeleteASavedItem() throws {
         let db = try AppDatabase.inMemory()
         try SampleData.load(into: db)
