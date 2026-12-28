@@ -27,6 +27,9 @@ struct RootView: View {
                 // the leading edge. As an overlay it takes the content's width, so it follows every resize.
                 .overlay(alignment: .top) { TopBar().frame(height: topBarHeight).offset(y: -topBarHeight) }
             .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+            // An empty item keeps the unified toolbar at full height now the system sidebar toggle is gone;
+            // without any item the band shrinks and clips the top bar drawn into it.
+            .toolbar { BandHolder() }
             .navigationTitle(ui.screen.title)
             .toolbar(removing: .title)
         }
@@ -54,6 +57,25 @@ struct RootView: View {
 let topBarHeight: CGFloat = 52
 /// Where the window's traffic lights end; the sidebar toggle sits right after them.
 let trafficLightsWidth: CGFloat = 80
+
+/// An invisible toolbar item: the band keeps its height only while the toolbar has an item.
+struct BandHolder: ToolbarContent {
+    var body: some ToolbarContent {
+        #if compiler(>=6.2)
+        if #available(macOS 26, *) {
+            item.sharedBackgroundVisibility(.hidden)
+        } else {
+            item
+        }
+        #else
+        item
+        #endif
+    }
+
+    var item: some ToolbarContent {
+        ToolbarItem(placement: .navigation) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
+    }
+}
 
 struct SidebarToggle: View {
     @Environment(UIState.self) var ui
