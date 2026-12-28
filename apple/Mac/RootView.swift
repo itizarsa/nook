@@ -2,23 +2,21 @@ import AuthenticationServices
 import NookKit
 import SwiftUI
 
-/// macOS 15 shell: a sidebar and a detail column in a `NavigationSplitView`, a unified toolbar with ⌘K,
+/// macOS 15 shell: a sidebar (or, collapsed, an icon rail) beside the screen, a unified toolbar with ⌘K,
 /// and the Today inspector on the Inbox.
 struct RootView: View {
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
 
     var body: some View {
-        let columns = Binding<NavigationSplitViewVisibility>(
-            get: { ui.sidebarShown ? .all : .detailOnly },
-            set: { v in ui.sidebarShown = v != .detailOnly })
-        NavigationSplitView(columnVisibility: columns) {
-            Sidebar()
-                .background(Theme.sidebar.ignoresSafeArea())
-                .navigationSplitViewColumnWidth(min: 200, ideal: 224, max: 280)
-                // Our own toggle, pinned beside the traffic lights, so it doesn't jump when the sidebar collapses.
-                .toolbar(removing: .sidebarToggle)
-        } detail: {
+        // A plain HStack rather than a NavigationSplitView: its collapsed state hides the column outright, with no
+        // icon rail, and it moved the sidebar toggle with the column.
+        HStack(spacing: 0) {
+            Sidebar(rail: !ui.sidebarShown)
+                .frame(width: ui.sidebarShown ? sidebarWidth : railWidth)
+                // The rail is narrower than the traffic lights: it stops under the title band, which stays one colour.
+                .background(Theme.sidebar.ignoresSafeArea(edges: ui.sidebarShown ? .all : .bottom))
+            Rectangle().fill(Theme.line).frame(width: 1).ignoresSafeArea(edges: ui.sidebarShown ? .all : .bottom)
             mainView
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .background(Theme.surface.ignoresSafeArea())
@@ -26,13 +24,14 @@ struct RootView: View {
                 // item that didn't fit to the » menu and left it there, so the controls were one fixed-width item at
                 // the leading edge. As an overlay it takes the content's width, so it follows every resize.
                 .overlay(alignment: .top) { TopBar().frame(height: topBarHeight).offset(y: -topBarHeight) }
-            .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
-            // An empty item keeps the unified toolbar at full height now the system sidebar toggle is gone;
-            // without any item the band shrinks and clips the top bar drawn into it.
-            .toolbar { BandHolder() }
-            .navigationTitle(ui.screen.title)
-            .toolbar(removing: .title)
         }
+        .background(Theme.surface.ignoresSafeArea())
+        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        // An empty item keeps the unified toolbar at full height; without any item the band shrinks and clips the
+        // top bar drawn into it.
+        .toolbar { BandHolder() }
+        .navigationTitle(ui.screen.title)
+        .toolbar(removing: .title)
         .environment(\.openURL, OpenURLAction { ui.open($0, model: model) })
         .overlay { if ui.paletteOpen { Palette() } }
         .animation(Motion.snappy, value: ui.paletteOpen)
@@ -57,6 +56,9 @@ struct RootView: View {
 let topBarHeight: CGFloat = 52
 /// Where the window's traffic lights end; the sidebar toggle sits right after them.
 let trafficLightsWidth: CGFloat = 80
+let sidebarWidth: CGFloat = 224
+/// The collapsed sidebar: icons only.
+let railWidth: CGFloat = 56
 
 /// An invisible toolbar item: the band keeps its height only while the toolbar has an item.
 struct BandHolder: ToolbarContent {
@@ -86,7 +88,7 @@ struct SidebarToggle: View {
         }
         .buttonStyle(.plain)
         .keyboardShortcut("s", modifiers: [.command, .control])
-        .help(ui.sidebarShown ? "Hide sidebar" : "Show sidebar")
+        .help(ui.sidebarShown ? "Collapse sidebar" : "Expand sidebar")
         .accessibilityLabel("Sidebar")
         .accessibilityIdentifier("toolbar.sidebar")
     }
@@ -108,8 +110,8 @@ struct TopBar: View {
             SearchField().frame(minWidth: 170, maxWidth: 260)
             inspectorButton
         }
-        // Collapsed, the bar starts at the window's edge: clear the traffic lights and the sidebar toggle.
-        .padding(.leading, ui.sidebarShown ? 20 : trafficLightsWidth + 28 + 14).padding(.trailing, 14)
+        // Collapsed, the bar starts after the narrow rail: clear the traffic lights and the sidebar toggle.
+        .padding(.leading, ui.sidebarShown ? 20 : trafficLightsWidth + 28 + 14 - railWidth - 1).padding(.trailing, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .contentShape(Rectangle())
@@ -217,6 +219,7 @@ struct SearchField: View {
 }
 
 struct Sidebar: View {
+    var rail = false
     let libraryKinds: [(Kind, String)] = [(.link, "Links"), (.image, "Images"), (.video, "Videos"), (.text, "Text")]
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
@@ -234,7 +237,7 @@ struct Sidebar: View {
                         go(.library); ui.libraryKind = nil
                     }
 
-                    GroupHeading("Library")
+                    if rail { Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 10).padding(.horizontal, 6) } else { GroupHeading("Library") }
                     ForEach(libraryKinds, id: \.0) { kind, name in
                         NavRow(icon: Theme.symbol(kind), title: name, count: s.libraryCount(kind), small: true,
                                active: ui.screen == .library && ui.libraryKind == kind, id: "nav.library.\(kind.rawValue)") {
@@ -242,11 +245,12 @@ struct Sidebar: View {
                         }
                     }
                 }
-                .padding(.horizontal, 10)
+                .padding(.horizontal, rail ? 8 : 10)
                 .padding(.top, 4)
+                .environment(\.sidebarRail, rail)
             }
             .scrollIndicators(.never)
-            StatusFooter()
+            StatusFooter(rail: rail)
         }
     }
 
@@ -260,8 +264,37 @@ struct Sidebar: View {
 struct StatusFooter: View {
     @Environment(NookModel.self) var model
     @Environment(\.webAuthenticationSession) var webAuthenticationSession
+    var rail = false
 
     var body: some View {
+        if rail { railBody } else { fullBody }
+    }
+
+    /// The rail's footer: the sync dot, or a sign-in button.
+    @ViewBuilder var railBody: some View {
+        Group {
+            if model.connected {
+                let offline = model.syncStatus == .offline
+                Circle().fill(offline ? Theme.ink3 : Theme.live).frame(width: 7, height: 7)
+                    .help(offline ? "Offline" : "Synced with \(URL(string: model.serverURL)?.host() ?? model.serverURL), MCP on")
+                    .accessibilityLabel(offline ? "MCP offline" : "MCP on")
+                    .accessibilityIdentifier("mcp-status")
+            } else {
+                Button { Task { await model.signIn(with: webAuthenticationSession) } } label: {
+                    Image(systemName: "person.crop.circle").font(.system(size: 15)).foregroundStyle(Theme.ink2)
+                        .frame(width: 32, height: 28).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(model.signingIn)
+                .help("Sign in to sync")
+                .accessibilityIdentifier("auth.prompt")
+            }
+        }
+        .frame(maxWidth: .infinity).frame(height: 44)
+        .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
+    }
+
+    @ViewBuilder var fullBody: some View {
         let host = URL(string: model.serverURL)?.host() ?? model.serverURL
         HStack(spacing: 7) {
             if model.signingIn && !model.connected {
@@ -317,7 +350,13 @@ struct GroupHeading: View {
     }
 }
 
+extension EnvironmentValues {
+    /// Set inside the collapsed sidebar: rows show only their icon.
+    @Entry var sidebarRail = false
+}
+
 struct NavRow: View {
+    @Environment(\.sidebarRail) var rail
     var icon: String? = nil
     let title: String
     var count: Int? = nil
@@ -331,30 +370,36 @@ struct NavRow: View {
         Button(action: action) {
             HStack(spacing: 9) {
                 if let icon {
-                    Image(systemName: icon).font(.system(size: small ? 12.5 : 13.5, weight: active ? .semibold : .regular))
+                    Image(systemName: icon).font(.system(size: rail ? 14.5 : (small ? 12.5 : 13.5), weight: active ? .semibold : .regular))
                         .foregroundStyle(active ? Theme.cobalt : (small ? Theme.ink3 : Theme.ink2)).frame(width: 18)
                 }
-                Text(title).font(.system(size: small ? 13 : 13.5, weight: active ? .semibold : (small ? .regular : .medium)))
-                    .foregroundStyle(active ? Theme.ink : Theme.ink2)
-                Spacer()
-                if let count {
-                    Text("\(count)").font(.mono(11.5, active ? .semibold : .regular))
-                        .foregroundStyle(active ? Theme.cobalt : Theme.ink3)
-                        .contentTransition(.numericText())
-                }
+                if !rail { label }
             }
-            .padding(.horizontal, 10)
-            .frame(height: small ? 27 : 31)
+            .padding(.horizontal, rail ? 0 : 10)
+            .frame(maxWidth: rail ? .infinity : nil)
+            .frame(height: rail ? 34 : (small ? 27 : 31))
             .background(active ? Theme.selection : (hover ? Theme.selection.opacity(0.5) : .clear), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             .shadow(color: .black.opacity(active ? 0.05 : 0), radius: 2, y: 1)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
+        .help(rail ? (count.map { "\(title) (\($0))" } ?? title) : "")
         .accessibilityLabel(title)
         .accessibilityValue(count.map(String.init) ?? "")
         .accessibilityAddTraits(active ? .isSelected : [])
         .accessibilityIdentifier(id)
+    }
+
+    @ViewBuilder var label: some View {
+        Text(title).font(.system(size: small ? 13 : 13.5, weight: active ? .semibold : (small ? .regular : .medium)))
+            .foregroundStyle(active ? Theme.ink : Theme.ink2)
+        Spacer()
+        if let count {
+            Text("\(count)").font(.mono(11.5, active ? .semibold : .regular))
+                .foregroundStyle(active ? Theme.cobalt : Theme.ink3)
+                .contentTransition(.numericText())
+        }
     }
 }
 

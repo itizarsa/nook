@@ -25,7 +25,8 @@ struct TodayScreen: View {
                                 Text(date.formatted(.dateTime.day())).font(.mono(14, .semibold)).foregroundStyle(on ? .white : Theme.ink)
                                 if busy.contains(dayString(date)) { Circle().fill(on ? Color.white : Theme.cobalt).frame(width: 4.5, height: 4.5) }
                             }
-                            .padding(.horizontal, 14).frame(height: 36)
+                            .fixedSize()
+                            .padding(.horizontal, 12).frame(height: 36)
                             .background {
                                 RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.subtle)
                                 if on { RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.cobalt).matchedGeometryEffect(id: "day", in: ns) }
@@ -38,6 +39,7 @@ struct TodayScreen: View {
                     Spacer(minLength: 12)
                     if planned > 0 {
                         Text("\(planned / 60)h \(planned % 60)m planned").font(.mono(12)).foregroundStyle(Theme.ink3).lineLimit(1)
+                            .layoutPriority(-1)
                     }
                 }
                 .padding(.bottom, 22)
@@ -72,7 +74,7 @@ struct TodayScreen: View {
                             }
                         }
                     }
-                    .frame(width: 370)
+                    .frame(minWidth: 260, idealWidth: 370, maxWidth: 370)
                 }
             }
             .padding(.horizontal, 28).padding(.top, 20).padding(.bottom, 40)
