@@ -29,7 +29,7 @@ jobs:
         shell: bash # -eo pipefail, so a failure piped into xcbeautify fails the step
         working-directory: apple
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Boots while the code builds.
       - name: Boot an iOS 18 simulator
@@ -41,7 +41,7 @@ jobs:
           echo "SIMULATOR_UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID"
 
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/spm
@@ -79,7 +79,7 @@ jobs:
             -derivedDataPath build -clonedSourcePackagesDirPath ~/spm CODE_SIGNING_ALLOWED=NO \
             | xcbeautify
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: ${{ !cancelled() && steps.xcodegen.outcome == 'success' }}
         with:
           node-version: 22
@@ -87,7 +87,7 @@ jobs:
           cache-dependency-path: apple/e2e/package-lock.json
 
       # agent-device compiles its XCUITest runner on first use; keep only that build.
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: ${{ !cancelled() && steps.xcodegen.outcome == 'success' }}
         with:
           path: ~/.agent-device/apple-runner/derived
@@ -105,7 +105,7 @@ jobs:
 
       - name: Upload test evidence
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-evidence
           # The Mac UI tests' results and the app's crash reports, for a test that ends "is not running".
@@ -131,7 +131,7 @@ jobs:
 
       - name: Upload apps
         if: github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nook-apps
           path: |
