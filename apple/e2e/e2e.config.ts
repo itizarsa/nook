@@ -9,7 +9,7 @@ export default {
       name: 'ios',
       engine: mobile({ platform: 'ios' }),
       app: {
-        bundleId: 'dev.itizarsa.nook.ios',
+        bundleId: 'me.arshath.nook.ios',
         launchArguments: ['-uitest', 'YES'],
       },
     },

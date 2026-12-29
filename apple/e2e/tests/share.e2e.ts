@@ -6,7 +6,7 @@ import { expect } from 'e2e';
 // the extension uses, so this drives the app's side of the hand-off.
 
 test('shares left by the Share Extension land in the Inbox on launch', async ({ device, screen }) => {
-  await device.openApp('dev.itizarsa.nook.ios', {
+  await device.openApp('me.arshath.nook.ios', {
     relaunch: true,
     launchArguments: ['-uitest', 'YES', '-uitestCaptures', 'YES'],
   });
@@ -20,7 +20,7 @@ test('shares left by the Share Extension land in the Inbox on launch', async ({ 
 
 
 test('a share sent to Do lands as a Do task with the link attached', async ({ device, screen }) => {
-  await device.openApp('dev.itizarsa.nook.ios', {
+  await device.openApp('me.arshath.nook.ios', {
     relaunch: true,
     launchArguments: ['-uitest', 'YES', '-uitestCaptures', 'YES'],
   });

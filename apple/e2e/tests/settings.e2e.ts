@@ -16,7 +16,7 @@ test('signed out, Settings offers Sign in with Google and the seeded data still 
 });
 
 test('signed in, Settings shows the account and Sign out returns to signed out', async ({ device, screen }) => {
-  await device.openApp('dev.itizarsa.nook.ios', {
+  await device.openApp('me.arshath.nook.ios', {
     relaunch: true,
     launchArguments: ['-uitest', 'YES', '-uitestSignedIn', 'YES'],
   });
