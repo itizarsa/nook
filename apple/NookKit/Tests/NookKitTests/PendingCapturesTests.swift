@@ -34,9 +34,9 @@ struct PendingCapturesTests {
     }
 
     @Test func appGroupPrefersTheAltStoreGroup() {
-        #expect(AppGroup.identifier(info: [:]) == "group.dev.itizarsa.nook")
-        #expect(AppGroup.identifier(info: ["ALTAppGroups": ["group.com.rileytestut.AltStore.ABCDE12345", "group.dev.itizarsa.nook.ABCDE12345"]])
-                == "group.dev.itizarsa.nook.ABCDE12345")
+        #expect(AppGroup.identifier(info: [:]) == "group.me.arshath.nook")
+        #expect(AppGroup.identifier(info: ["ALTAppGroups": ["group.com.rileytestut.AltStore.ABCDE12345", "group.me.arshath.nook.ABCDE12345"]])
+                == "group.me.arshath.nook.ABCDE12345")
         #expect(AppGroup.identifier(info: ["ALTAppGroups": ["group.other.ABCDE12345"]]) == "group.other.ABCDE12345")
     }
 

@@ -29,7 +29,12 @@ your login keychain password: the Mac app keeps its sign-in under `app.nook.sync
 The update that moved it there starts signed out once, so sign in again after it. The old `app.nook.sync` items
 are no longer used; delete them in Keychain Access if you like.
 
-**iPhone** (iOS 18+), sideloaded with AltStore Classic and a free Apple ID:
+**iPhone** (iOS 18+), through TestFlight: each `v*` tag uploads a build to the "Nook by Arshath" app
+(internal testing only). Install TestFlight, accept the internal tester invite, and install Nook.
+`gh workflow run testflight.yml --ref <branch>` uploads a build without a release. TestFlight builds expire
+after 90 days.
+
+**iPhone** without TestFlight, sideloaded with AltStore Classic and a free Apple ID:
 
 1. Install [AltServer](https://altstore.io) on the Mac and run it.
 2. Connect the iPhone by cable once; in Finder, select it and turn on "Show this iPhone when on Wi-Fi".

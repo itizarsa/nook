@@ -4,7 +4,7 @@ import ImageIO
 /// The App Group the app and its Share Extension share.
 public enum AppGroup {
     /// The group declared in the entitlements files.
-    public static let declared = "group.dev.itizarsa.nook"
+    public static let declared = "group.me.arshath.nook"
 
     /// The group to open. AltStore re-signs the group as `<declared>.<TEAMID>` for the free team and lists the
     /// real IDs under `ALTAppGroups` in each bundle's Info.plist; signed any other way, it is `declared`.
