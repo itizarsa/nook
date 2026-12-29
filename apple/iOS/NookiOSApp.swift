@@ -43,6 +43,7 @@ struct RootTabs: View {
     @Environment(NookModel.self) var model
     @State var tab: PhoneTab = .inbox
     @State var toaster = Toaster()
+    @State var rowMenu = RowMenu()
     @State var scheme: ColorScheme?
 
     var body: some View {
@@ -55,7 +56,9 @@ struct RootTabs: View {
             Tab("Library", systemImage: "books.vertical", value: .library) { LibraryTab() }
         }
         .tint(Theme.cobalt)
+        .overlay { RowMenuOverlay() }
         .environment(toaster)
+        .environment(rowMenu)
         .environment(\.openURL, OpenURLAction { url in url.scheme == "nook" ? .handled : .systemAction })
         .overlay(alignment: .top) {
             if let message = toaster.message {

@@ -139,7 +139,10 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
   bottom safe area that expands to destination pills, mic and send.
 - **Today**: week strip, timeline card, day note card.
 - **Matrix**: a 2×2 switcher of quadrant cards (count, job) over the selected quadrant's list. Rows swipe,
-  drag onto a card, or use Move actions.
+  or use the row menu's Move to.
+- **Row menu**: long-press any row for a hand-drawn card (not the system menu) matching the Mac right-click
+  menu: copy, done, Move to and Schedule (drill-in pages), Move out of Inbox, Delete. It drops below the row,
+  trailing-aligned, over a dimmed backdrop that closes it.
 - **Notes**: search, recently edited list, note screen with body and "Mentioned in" backlinks.
 - **Library**: kind segments over rows. Library rows and Saved rows push an item screen: a link shows its
   site, Open (Safari view) and Share; an image fills the width and opens a full-screen pinch-zoom viewer; a

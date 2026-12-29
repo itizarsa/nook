@@ -38,3 +38,15 @@ test('the Notes tab opens a note with its backlinks', async ({ app, screen }) =>
   await expect(screen.getByTestId('note.title').first()).toHaveText('Nook data model');
   await expect(screen.getByTestId('count.note.backlinks')).toHaveText('2');
 });
+
+test('long-pressing a task opens its row menu, and Delete removes it', async ({ app, screen }) => {
+  await app.open();
+
+  await screen.getByTestId('task.Pay electricity bill').longPress({ duration: 900 });
+  await expect(screen.getByTestId('rowMenu')).toBeVisible();
+  await screen.getByTestId('rowMenu.Delete').tap();
+
+  await expect(screen.getByTestId('rowMenu')).toBeHidden();
+  await expect(screen.getByTestId('task.Pay electricity bill')).toBeHidden();
+  await expect(screen.getByTestId('count.todo')).toHaveText('4');
+});

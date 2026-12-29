@@ -26,6 +26,7 @@ struct NotesTab: View {
                     ForEach(notes) { note in
                         NavigationLink(value: note.id) { NoteListRow(note: note) }
                             .listRowBackground(Theme.surface)
+                            .rowMenu(note)
                             .accessibilityIdentifier("note.\(note.title)")
                     }
                     if notes.isEmpty {

@@ -58,6 +58,7 @@ struct InboxScreen: View {
                                 }
                             }
                             .listRowBackground(Theme.surface)
+                            .rowMenu(item)
                             .accessibilityIdentifier("saved.\(item.title)")
                         }
                         if inbox.saved.isEmpty {
@@ -95,6 +96,8 @@ struct PhoneTaskRow: View {
             }
         }
         .listRowBackground(Theme.surface)
+        .contentShape(Rectangle())
+        .rowMenu(item)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("task.\(item.title)")
     }

@@ -58,13 +58,12 @@ struct TodayTab: View {
 
 // MARK: Matrix
 
-/// A 2×2 switcher of quadrant cards over the chosen quadrant's full-width list. Swipe a row to move it,
-/// or drag it onto a card.
+/// A 2×2 switcher of quadrant cards over the chosen quadrant's full-width list. Swipe a row, or long-press it
+/// for the row menu, to move it.
 struct MatrixTab: View {
     @Environment(NookModel.self) var model
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @State var selected: Quadrant = .do
-    @State var targeted: Quadrant?
     @State var moves = 0
 
     var body: some View {
@@ -92,11 +91,7 @@ struct MatrixTab: View {
                         }
                         .listRowBackground(Theme.surface)
                         .contentShape(Rectangle())
-                        .draggable(task.id) {
-                            Text(task.title).font(.body.weight(.medium)).foregroundStyle(Theme.ink)
-                                .padding(.horizontal, 14).padding(.vertical, 10)
-                                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12))
-                        }
+                        .rowMenu(task)
                         .swipeActions(edge: .trailing) {
                             ForEach(Quadrant.allCases.filter { $0 != selected }.reversed(), id: \.self) { other in
                                 Button(other.name) { move([task.id], to: other) }.tint(Theme.q(other))
@@ -130,7 +125,6 @@ struct MatrixTab: View {
 
     func card(_ q: Quadrant, _ s: Snapshot) -> some View {
         let on = selected == q
-        let hot = targeted == q
         let c = Theme.q(q)
         return Button { withAnimation(Motion.pick(Motion.snappy, reduce: reduceMotion)) { selected = q } } label: {
             VStack(alignment: .leading, spacing: 6) {
@@ -146,16 +140,12 @@ struct MatrixTab: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(on || hot ? Theme.qTint(q) : Theme.surface, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            .background(on ? Theme.qTint(q) : Theme.surface, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .strokeBorder(on || hot ? c.opacity(0.55) : Theme.line, lineWidth: on || hot ? 1.5 : 0.75))
-            .scaleEffect(hot && !reduceMotion ? 1.03 : 1)
-            .contentShape(Rectangle())
+                .strokeBorder(on ? c.opacity(0.55) : Theme.line, lineWidth: on ? 1.5 : 0.75))
+                        .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .dropDestination(for: String.self) { ids, _ in move(ids, to: q) } isTargeted: { t in
-            withAnimation(Motion.snappy) { targeted = t ? q : (targeted == q ? nil : targeted) }
-        }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("matrix.card.\(q.rawValue)")
@@ -200,6 +190,7 @@ struct LibraryTab: View {
                             .accessibilityElement(children: .combine)
                         }
                         .listRowBackground(Theme.surface)
+                        .rowMenu(item)
                         .accessibilityIdentifier("library.\(item.title)")
                     }
                     if items.isEmpty {
