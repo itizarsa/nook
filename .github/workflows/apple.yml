@@ -23,7 +23,7 @@ env:
 jobs:
   apple:
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 75
     defaults:
       run:
         shell: bash # -eo pipefail, so a failure piped into xcbeautify fails the step
