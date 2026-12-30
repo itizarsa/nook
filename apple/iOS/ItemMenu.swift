@@ -117,7 +117,7 @@ struct RowMenuCard: View {
             row("Move out of Inbox") { model.file(item.id); toaster.show("Moved out of Inbox") }
         }
         rule
-        row("Delete", destructive: true) { model.delete(item.id); toaster.show("Deleted") }
+        row("Delete", destructive: true) { model.delete(item.id); toaster.showDeleted("Deleted", model: model) }
     }
 
     @ViewBuilder var move: some View {

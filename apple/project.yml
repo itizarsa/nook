@@ -72,6 +72,7 @@ targets:
       - Shared/Theme.swift
       - Shared/NoteViews.swift
       - Shared/DestinationPills.swift
+      - Shared/Controls.swift
     dependencies:
       - package: NookKit
     settings:

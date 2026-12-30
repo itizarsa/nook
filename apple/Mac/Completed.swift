@@ -12,7 +12,6 @@ struct CompletedSection: View {
     /// Caps the expanded list so it scrolls instead of pushing the Matrix plane away.
     var maxHeight: CGFloat?
     @State var expanded = false
-    @State var confirmClear = false
 
     var body: some View {
         if !tasks.isEmpty {
@@ -30,7 +29,7 @@ struct CompletedSection: View {
                     .help(expanded ? "Hide completed tasks" : "Show completed tasks")
                     .accessibilityLabel(expanded ? "Hide completed" : "Show completed")
                     .accessibilityIdentifier("completed.toggle")
-                    Button("Clear") { confirmClear = true }
+                    Button("Clear") { clear() }
                         .buttonStyle(.plain)
                         .font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Theme.cobalt)
                         .help("Delete all completed tasks")
@@ -45,16 +44,13 @@ struct CompletedSection: View {
                     }
                 }
             }
-            .confirmationDialog("Delete \(counted(tasks.count, "completed task"))?", isPresented: $confirmClear) {
-                Button("Delete", role: .destructive) {
-                    if let id = ui.selection, tasks.contains(where: { $0.id == id }) { ui.selection = nil }
-                    let n = model.clearCompleted(inboxOnly: inboxOnly)
-                    ui.toast("Cleared \(counted(n, "task"))")
-                }
-                .accessibilityIdentifier("completed.clear.confirm")
-            } message: {
-                Text("They're deleted on every device.")
-            }
         }
+    }
+
+    /// No confirmation: the toast's Undo (or ⌘Z) brings them back.
+    func clear() {
+        if let id = ui.selection, tasks.contains(where: { $0.id == id }) { ui.selection = nil }
+        let n = model.clearCompleted(inboxOnly: inboxOnly)
+        ui.toastDeleted("Cleared \(counted(n, "task"))", model: model)
     }
 }

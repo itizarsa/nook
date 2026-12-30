@@ -10,7 +10,6 @@ struct CompletedSection: View {
     let tasks: [Item]
     var inboxOnly = false
     @State var expanded = false
-    @State var confirmClear = false
 
     var body: some View {
         if !tasks.isEmpty {
@@ -32,17 +31,14 @@ struct CompletedSection: View {
                     .accessibilityLabel(expanded ? "Hide completed" : "Show completed")
                     .accessibilityIdentifier("completed.toggle")
                     Spacer()
-                    Button("Clear") { confirmClear = true }
+                    // No confirmation: the toast's Undo brings them back.
+                    Button("Clear") {
+                        let n = model.clearCompleted(inboxOnly: inboxOnly)
+                        toaster.showDeleted("Cleared \(counted(n, "task"))", model: model)
+                    }
                         .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.cobalt).textCase(nil)
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("completed.clear")
-                }
-                .confirmationDialog("Delete \(counted(tasks.count, "completed task"))?", isPresented: $confirmClear, titleVisibility: .visible) {
-                    Button("Delete", role: .destructive) {
-                        let n = model.clearCompleted(inboxOnly: inboxOnly)
-                        toaster.show("Cleared \(counted(n, "task"))")
-                    }
-                    .accessibilityIdentifier("completed.clear.confirm")
                 }
             }
         }

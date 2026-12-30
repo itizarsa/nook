@@ -418,7 +418,7 @@ struct NoteDetail: View {
                 .padding(.bottom, 10)
                 VStack(spacing: 8) {
                     ForEach(backlinks) { from in
-                        BacklinkCard(title: from.mentionTitle, subtitle: model.backlinkSubtitle(from), kind: MentionKind(from))
+                        BacklinkCard(title: from.mentionTitle, subtitle: model.backlinkSubtitle(from), kind: MentionKind(from), id: from.id)
                     }
                 }
             }
@@ -530,7 +530,7 @@ struct LibraryCard: View {
             ZStack(alignment: .topLeading) {
                 Theme.subtle
                 switch item.kind {
-                case .image: WhiteboardThumb().padding(18)
+                case .image: MediaThumb(item: item, maxSide: 260) { WhiteboardThumb().padding(18) }
                 case .video: VideoThumb()
                 case .link where item.previewImage != nil:
                     AsyncImage(url: item.previewImage) { image in

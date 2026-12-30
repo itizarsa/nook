@@ -139,17 +139,36 @@ final class UIState {
     var libraryKind: Kind?
     var paletteOpen = false
     var toastMessage: String?
+    /// The toast's Undo button, when it has one.
+    var toastUndo: (() -> Void)?
     /// Set by the app delegate. `NSApp.delegate` is SwiftUI's adaptor, not ours, so views can't reach it.
     @ObservationIgnored var showCapturePanel: () -> Void = {}
     @ObservationIgnored var toastTask: Task<Void, Never>?
 
-    func toast(_ message: String) {
-        withAnimation(Motion.snappy) { toastMessage = message }
+    func toast(_ message: String, undo: (() -> Void)? = nil) {
+        withAnimation(Motion.snappy) { toastMessage = message; toastUndo = undo }
         toastTask?.cancel()
         toastTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(2.2))
+            try? await Task.sleep(for: .seconds(undo == nil ? 2.2 : 5))
             guard !Task.isCancelled else { return }
-            withAnimation(Motion.snappy) { self?.toastMessage = nil }
+            withAnimation(Motion.snappy) { self?.toastMessage = nil; self?.toastUndo = nil }
+        }
+    }
+
+    /// After a delete or Clear: a toast with Undo, and Edit ▸ Undo Delete (⌘Z) on the window's undo stack.
+    /// Both restore what `model` deleted last.
+    func toastDeleted(_ message: String, model: NookModel) {
+        if let undoManager = NSApp.mainWindow?.undoManager ?? NSApp.keyWindow?.undoManager {
+            undoManager.registerUndo(withTarget: model) { [weak self] model in
+                guard model.canUndoDelete else { return }
+                model.undoDelete()
+                self?.toast("Restored")
+            }
+            undoManager.setActionName("Delete")
+        }
+        toast(message) { [weak self] in
+            model.undoDelete()
+            self?.toast("Restored")
         }
     }
 

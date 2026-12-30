@@ -96,13 +96,28 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
   never the kind repeated), and a green dot for agent captures.
 - **SectionRule**: eyebrow plus count, hairline rule.
 - **Timeline**: hour rows in mono, block cards with a quadrant edge, a Do-red now-line with a mono time badge.
+  It spans 08:00–18:00, widened to the day's earliest and latest blocks and the current time. Tapping a task's
+  block opens the task; tapping a title-only block opens `BlockEditor` (rename, length, delete) in a popover.
+  Block cards are `block.<title>` with Open and Clear schedule accessibility actions.
 - **DayCell**: week strip day. Today is a filled cobalt pill.
+- **WeekNav**: month and year over the week strip, ‹ › to page a week, and a cobalt Today reset when another day
+  is selected (`week.prev`, `week.next`, `week.today`).
+- **DurationPicker**: a block's length as a menu (15, 30, 45, 60, 90, 120 minutes). Shared so the iPhone task
+  detail can use it as the Mac schedule row does.
+- **TagEditor**: `#tag` chips that remove on click (`tag.<t>`), then an "Add tag" field (`tags.add`). Typed
+  captures turn `#word` into tags and drop them from the title.
+- **SyncPill**: a small mono pill for sync trouble or work in flight: Signed out (amber), Sync failed (Do red),
+  Offline · N, Syncing N, N pending. Nothing when synced or sync is off.
+- **MediaThumb**: an image item's picture, downsampled with ImageIO and cached in memory, drawn over the
+  whiteboard placeholder until it loads (rows' `KindThumb`, Mac Library cards).
 - **MentionToken**: inline chip for an @mention. Task mentions use the quadrant colour, others cobalt with
   an icon per kind (link, note, day).
 - **NoteBody**: renders `##` headings, `- [ ]` / `- [x]` checklists (tappable) and paragraphs with mentions.
   Raw markdown never shows.
-- **BacklinkCard**: the note or task that mentions this one, with a snippet.
-- **Toast**: surface-coloured text on an ink capsule, bottom centre.
+- **BacklinkCard**: the note or task that mentions this one, with a snippet. Tapping it opens
+  `nook://item/<id>` through `openURL`, routed like an @mention.
+- **Toast**: surface-coloured text on an ink capsule, bottom centre (top on iPhone). After a delete or Clear it
+  holds an Undo button (`toast.undo`) for 5 seconds that restores what was deleted.
 
 ## Mac
 
@@ -110,17 +125,22 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
   title bar's band, holds the title, the screen's own controls (Inbox scope and quadrant readout, Library
   kinds), then the ⌘K field (search and capture) and the Today toggle at the trailing edge.
 - **Sidebar**: Inbox, Matrix, Notes, Library; then Library kinds with mono counts. Its toggle (⌃⌘S) sits in the title band beside the traffic lights in both states, so it never moves; collapsed, the sidebar is a 56pt icon rail with names and counts in tooltips.
-  Footer shows the account host with a "MCP" chip when signed in, or the sign-in prompt.
+  Footer shows the account host, the `SyncPill` and a "MCP" chip when signed in, or the sign-in prompt.
 - **Inbox**: scope bar (All, To do, Saved), quadrant load readout ("3 Do · 1 Plan · 1 Del"), To do and Saved
-  sections, then Completed (done tasks, collapsed, Clear). The side panel shows Today (week strip, "Add a task", timeline, day note) or the selected item's detail,
-  with Delete beside its title.
+  sections, then Completed (done tasks, collapsed, Clear). The side panel shows Today (week nav, week strip, "Add a task", timeline, day note) or the selected item's detail,
+  with Delete beside its title. Click an empty half hour on the timeline to add a title-only block.
+- **Detail panel**: tags edit in place under the chips; a task's schedule row has a date picker and a length
+  menu; a link has Edit URL and Refresh preview (rewrites the item without `previewAt`, so the server fetches it
+  again).
+- **Deleting**: Delete (detail panel, right-click) and Clear act at once, no dialog. The toast's Undo and
+  Edit ▸ Undo Delete (⌘Z) restore it.
 - **Matrix**: one continuous 2×2 plane with axis labels (urgent → , important ↑) and a crosshair. Drags track
   the pointer 1:1, lift the row (scale 1.02, tilt −1.8°), glow the target quadrant and land with momentum
   (`Motion.project`). Every row also has "Move to" accessibility actions. Click a task for its detail beside the
   plane (Schedule gives it a date and time); each quadrant ends in an "Add a task" field. Rows show when they're
   scheduled. Done tasks leave the quadrants for one Completed section under the plane, shared by all four.
 - **Completed**: a section rule with a disclosure chevron and the count, collapsed by default, and a Clear
-  button that deletes every done task in it (soft, after a confirmation dialog, then a toast). Un-ticking a
+  button that deletes every done task in it (soft, then a toast with Undo). Un-ticking a
   task sends it back to its list.
 - **Notes**: a 284pt list (title, mono date, snippet, backlink count) beside the note: eyebrow
   ("EDITED … · N MENTIONS · N BACKLINKS", with Move to Library at its trailing edge), title, body, "Mentioned in" cards.
@@ -138,24 +158,25 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
 ## iPhone
 
 - **TabView**: Inbox (badge: open Do count), Matrix, Notes, Library. No Today tab, as on the Mac.
-- **Inbox**: header with Settings, segmented All / To do / Saved, a Today section, inset grouped sections, and a
+- **Inbox**: header with the `SyncPill` and Settings, segmented All / To do / Saved, a Today section, inset grouped sections, and a
   capture bar in the bottom safe area that expands to the Inbox / Do / Plan / Today / Note pills, mic and send.
-  Done tasks sit in a Completed section under To do, as on the Mac (collapsed, Clear with a confirmation dialog).
+  Done tasks sit in a Completed section under To do, as on the Mac (collapsed, Clear then a toast with Undo).
 - **Today section** (All and To do scopes): a "TODAY · N blocks left" rule over one row naming the next block. Tap
-  it to open the week strip, the day's timeline trimmed to the hours in use, and the day note; the open state is
+  it to open the week nav and strip, the day's timeline trimmed to the hours in use, and the day note; the open state is
   remembered. Closed by default so To do stays on screen.
 - **Matrix**: a 2×2 switcher of quadrant cards (count, job) over the selected quadrant's list. Rows swipe,
   or use the row menu's Move to. Done tasks leave the lists for one Completed section below, for all quadrants.
 - **Row menu**: long-press any row for a hand-drawn card (not the system menu) matching the Mac right-click
   menu: copy, done, Move to and Schedule (drill-in pages), Move to Notes / Move to Library, Move out of Inbox,
-  Delete. It drops below the row,
+  Delete (at once, with Undo in the toast). It drops below the row,
   trailing-aligned, over a dimmed backdrop that closes it.
 - **Notes**: search, recently edited list, note screen with body and "Mentioned in" backlinks, and Move to
   Library in its ⋯ menu.
 - **Library**: kind segments over rows. Library rows and Saved rows push an item screen: a link shows its
   site, Open (Safari view) and Share; an image fills the width and opens a full-screen pinch-zoom viewer; a
-  video plays in AVKit; text shows in full, selectable. Each has the note, tags, "Mentioned in", Move out of
-  Inbox, and Edit (title, note), Move to Notes (text) and Delete in the ⋯ menu.
+  video plays in AVKit; text shows in full, selectable. Each has the note, editable tags, "Mentioned in" (tap a card
+  to open it), Move out of Inbox, and Edit (title, note, tags), Edit URL and Refresh Preview (links), Move to Notes
+  (text) and Delete (with Undo) in the ⋯ menu.
 - **Share Extension**: the capture bar as a compose card: title (prefilled with the page title or text), note,
   the same Inbox / Do / Plan / Today / Note pills (`DestinationPills`), then what is attached. Inbox saves each
   attachment; Do, Plan and Today make one task that @mentions each attachment, kept in the Library. Note makes one

@@ -20,6 +20,7 @@ struct TodayPanel: View {
                         .accessibilityIdentifier("today.left")
                 }
                 .padding(.bottom, 12)
+                WeekNav().padding(.bottom, 4)
                 WeekStrip().padding(.bottom, 10)
                 if !past {
                     AddField(prompt: isToday ? "Add a task to today" : "Add a task to \(model.selectedDate.formatted(.dateTime.weekday(.wide)))",
@@ -30,7 +31,8 @@ struct TodayPanel: View {
                     .background(Theme.subtle, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .padding(.bottom, 12)
                 }
-                Timeline(hourHeight: 38, compact: true) { open($0) }.padding(.bottom, 14)
+                Timeline(hourHeight: 38, compact: true, canAdd: true) { open($0) }.padding(.bottom, 14)
+                    .help("Click an empty half hour to add a block")
                 Rectangle().fill(Theme.line).frame(height: 1).padding(.bottom, 12)
                 Text("DAY NOTE").font(.system(size: 10.5, weight: .semibold)).tracking(0.6).foregroundStyle(Theme.ink3).padding(.bottom, 7)
                 DayNoteBody(size: 12.5)
@@ -97,7 +99,7 @@ struct DetailPanel: View {
     @Environment(UIState.self) var ui
     let item: Item
 
-    @State var confirmDelete = false
+    @State var editingURL: String?
     @State var file: URL?
     @State var image: NSImage?
     @State var player: AVPlayer?
@@ -123,7 +125,7 @@ struct DetailPanel: View {
                     if item.kind == .task { TaskCheck(item: item, size: 18) { model.toggleDone(item) }.padding(.top, 2) }
                     EditableTitle(item: item).id(item.id)
                         .accessibilityIdentifier("detail.title")
-                    Button { confirmDelete = true } label: {
+                    Button { delete() } label: {
                         Image(systemName: "trash").font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink3)
                             .frame(width: 24, height: 24).contentShape(Rectangle())
                     }
@@ -137,8 +139,8 @@ struct DetailPanel: View {
                         TimeChip(text: "\(hourText(b.startMin))–\(hourText(b.endMin))", quadrant: q)
                     }
                     if item.kind != .task { TagChip(text: item.kind.rawValue.capitalized) }
-                    ForEach(item.tags, id: \.self) { TagChip(text: "#\($0)") }
                 }
+                TagEditor(item: item).id(item.id)
                 if item.kind == .link, let url = item.url { linkActions(url) }
                 ClickToEdit(text: item.body, placeholder: item.kind == .text ? "Add text" : "Add a note",
                             size: item.kind == .text ? 14 : 13.5, save: { model.edit(item.id, title: item.title, body: $0) }) {
@@ -180,7 +182,7 @@ struct DetailPanel: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("MENTIONED IN").font(.system(size: 10.5, weight: .semibold)).tracking(0.6).foregroundStyle(Theme.ink3)
                         ForEach(backlinks) { from in
-                            LinkedCard(title: from.day.map { "Day note · \($0)" } ?? from.title, sub: plainText(from.body), icon: "doc.text", color: Theme.ink2)
+                            LinkedCard(title: from.day.map { "Day note · \($0)" } ?? from.title, sub: plainText(from.body), icon: "doc.text", color: Theme.ink2, id: from.id)
                         }
                     }
                     .padding(.top, 14)
@@ -192,20 +194,19 @@ struct DetailPanel: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("detail-panel")
-        .confirmationDialog("Delete “\(item.title)”?", isPresented: $confirmDelete) {
-            Button("Delete", role: .destructive) {
-                let id = item.id
-                close()
-                model.delete(id)
-                ui.toast("Deleted")
-            }
-            .accessibilityIdentifier("detail.delete.confirm")
-        }
         .quickLookPreview($preview)
         .task(id: item.id) { await loadMedia() }
     }
 
     func close() { withAnimation(Motion.snappy) { ui.selection = nil } }
+
+    /// No confirmation: the toast's Undo (or ⌘Z) brings it back.
+    func delete() {
+        let id = item.id
+        close()
+        model.delete(id)
+        ui.toastDeleted("Deleted", model: model)
+    }
 
     func moveOut() {
         model.file(item.id)
@@ -228,7 +229,29 @@ struct DetailPanel: View {
             .buttonStyle(.plain)
             .disabled(link == nil)
             .accessibilityIdentifier("detail.open")
+            if let editingURL {
+                TextField("URL", text: Binding(get: { editingURL }, set: { self.editingURL = $0 }))
+                    .textFieldStyle(.roundedBorder).font(.system(size: 12.5))
+                    .onSubmit { model.setURL(item.id, editingURL); self.editingURL = nil; ui.toast("Link updated") }
+                    .onExitCommand { self.editingURL = nil }
+                    .accessibilityIdentifier("detail.url.field")
+            }
+            HStack(spacing: 6) {
+                Button { editingURL = editingURL == nil ? url : nil } label: { chip("Edit URL", "pencil") }
+                    .buttonStyle(.plain).accessibilityIdentifier("detail.url.edit")
+                Button { model.refreshPreview(item.id); ui.toast("Refreshing preview") } label: { chip("Refresh preview", "arrow.clockwise") }
+                    .buttonStyle(.plain).help("Ask the server to fetch the page's preview again")
+                    .accessibilityIdentifier("detail.preview.refresh")
+            }
         }
+    }
+
+    func chip(_ title: String, _ icon: String) -> some View {
+        Label(title, systemImage: icon)
+            .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink2)
+            .padding(.horizontal, 10).frame(height: 26)
+            .background(Theme.subtle, in: Capsule())
+            .contentShape(Capsule())
     }
 
     @ViewBuilder var media: some View {
@@ -271,7 +294,7 @@ struct DetailPanel: View {
     }
 
     func loadMedia() async {
-        file = nil; image = nil; player = nil; loaded = false
+        file = nil; image = nil; player = nil; loaded = false; editingURL = nil
         guard item.kind == .image || item.kind == .video else { loaded = true; return }
         defer { loaded = true }
         guard let src = await model.mediaFile(for: item) else { return }
@@ -313,12 +336,26 @@ struct QuadrantPicker: View {
     }
 }
 
+/// A backlink in the detail panel. With `id` it opens `nook://item/<id>`, routed like an @mention.
 struct LinkedCard: View {
+    @Environment(\.openURL) var openURL
     let title: String
     let sub: String
     let icon: String
     let color: Color
+    var id: String? = nil
+
     var body: some View {
+        if let id, let url = URL(string: "nook://item/\(id)") {
+            Button { openURL(url) } label: { card }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("backlink.\(title)")
+        } else {
+            card
+        }
+    }
+
+    var card: some View {
         HStack(spacing: 10) {
             Image(systemName: icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(color)
                 .frame(width: 28, height: 28).background(color.opacity(0.10), in: RoundedRectangle(cornerRadius: 7))
@@ -332,5 +369,6 @@ struct LinkedCard: View {
         .padding(10)
         .background(Theme.inspector, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
+        .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
     }
 }

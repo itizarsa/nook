@@ -26,15 +26,25 @@ enum PhoneTab: String { case inbox, matrix, notes, library }
 @MainActor @Observable
 final class Toaster {
     var message: String?
+    /// The toast's Undo button, when it has one.
+    var undo: (() -> Void)?
     @ObservationIgnored var task: Task<Void, Never>?
 
-    func show(_ text: String) {
-        withAnimation(Motion.snappy) { message = text }
+    func show(_ text: String, undo: (() -> Void)? = nil) {
+        withAnimation(Motion.snappy) { message = text; self.undo = undo }
         task?.cancel()
         task = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(2.2))
+            try? await Task.sleep(for: .seconds(undo == nil ? 2.2 : 5))
             guard !Task.isCancelled else { return }
-            withAnimation(Motion.snappy) { self?.message = nil }
+            withAnimation(Motion.snappy) { self?.message = nil; self?.undo = nil }
+        }
+    }
+
+    /// After a delete or Clear: a toast whose Undo restores what `model` deleted last.
+    func showDeleted(_ text: String, model: NookModel) {
+        show(text) { [weak self] in
+            model.undoDelete()
+            self?.show("Restored")
         }
     }
 }
@@ -61,15 +71,27 @@ struct RootTabs: View {
         .environment(\.openURL, OpenURLAction { url in url.scheme == "nook" ? .handled : .systemAction })
         .overlay(alignment: .top) {
             if let message = toaster.message {
-                Label(message, systemImage: "checkmark")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.surface)
-                    .padding(.horizontal, 14).padding(.vertical, 10)
-                    .background(Theme.ink, in: Capsule())
-                    .shadow(color: .black.opacity(0.2), radius: 12, y: 6)
-                    .padding(.top, 4)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-                    .accessibilityIdentifier("toast")
+                HStack(spacing: 12) {
+                    Label(message, systemImage: "checkmark")
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(message)
+                        .accessibilityIdentifier("toast")
+                    if let undo = toaster.undo {
+                        Button("Undo") { undo() }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(Theme.surface).fontWeight(.bold)
+                            .frame(minHeight: 30).contentShape(Rectangle())
+                            .accessibilityIdentifier("toast.undo")
+                    }
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.surface)
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .background(Theme.ink, in: Capsule())
+                .shadow(color: .black.opacity(0.2), radius: 12, y: 6)
+                .padding(.top, 4)
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .accessibilityElement(children: .contain)
             }
         }
         .preferredColorScheme(scheme)

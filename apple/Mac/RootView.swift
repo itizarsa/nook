@@ -284,7 +284,8 @@ struct StatusFooter: View {
         Group {
             if model.connected {
                 let offline = model.syncStatus == .offline
-                Circle().fill(offline ? Theme.ink3 : Theme.live).frame(width: 7, height: 7)
+                Circle().fill(offline ? Theme.ink3 : (model.syncStatus == .idle || model.syncStatus == .syncing ? Theme.live : Theme.q(.do)))
+                    .frame(width: 7, height: 7)
                     .help(offline ? "Offline" : "Synced with \(URL(string: model.serverURL)?.host() ?? model.serverURL), MCP on")
                     .accessibilityLabel(offline ? "MCP offline" : "MCP on")
                     .accessibilityIdentifier("mcp-status")
@@ -333,6 +334,7 @@ struct StatusFooter: View {
                 Circle().fill(offline ? Theme.ink3 : Theme.live).frame(width: 6.5, height: 6.5)
                 Text(host).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.ink2).lineLimit(1)
                 Spacer(minLength: 0)
+                SyncPill()
                 Text("MCP").font(.mono(10, .semibold)).foregroundStyle(offline ? Theme.ink3 : Theme.live)
                     .padding(.horizontal, 5).padding(.vertical, 2)
                     .background((offline ? Theme.ink3 : Theme.live).opacity(0.12), in: RoundedRectangle(cornerRadius: 4))
@@ -417,8 +419,20 @@ struct Toast: View {
     var body: some View {
         if let message = ui.toastMessage {
             HStack(spacing: 8) {
-                Image(systemName: "checkmark").foregroundStyle(Theme.live)
-                Text(message)
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark").foregroundStyle(Theme.live)
+                    Text(message)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("toast")
+                if let undo = ui.toastUndo {
+                    Button("Undo") { undo() }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.surface)
+                        .padding(.leading, 4)
+                        .help("Undo (⌘Z)")
+                        .accessibilityIdentifier("toast.undo")
+                }
             }
             .font(.system(size: 13, weight: .medium))
             .foregroundStyle(Theme.surface)
@@ -427,7 +441,6 @@ struct Toast: View {
             .shadow(color: .black.opacity(0.25), radius: 14, y: 8)
             .padding(.bottom, 24)
             .transition(.move(edge: .bottom).combined(with: .opacity))
-            .accessibilityIdentifier("toast")
         }
     }
 }

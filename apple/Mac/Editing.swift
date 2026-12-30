@@ -133,7 +133,7 @@ struct ItemMenu: View {
         Button("Delete", systemImage: "trash", role: .destructive) {
             if ui.selection == item.id { ui.selection = nil }
             model.delete(item.id)
-            ui.toast("Deleted")
+            ui.toastDeleted("Deleted", model: model)
         }
     }
 
@@ -187,6 +187,9 @@ struct ScheduleRow: View {
                            displayedComponents: [.date, .hourAndMinute])
                     .labelsHidden().datePickerStyle(.compact)
                     .accessibilityIdentifier("detail.schedule.date")
+                DurationPicker(minutes: block.endMin - block.startMin) {
+                    model.schedule(item.id, at: startDate(block, calendar: model.calendar), minutes: $0)
+                }
                 Button { model.schedule(item.id, at: nil) } label: {
                     Image(systemName: "xmark.circle.fill").font(.system(size: 13)).foregroundStyle(Theme.ink3)
                 }

@@ -112,13 +112,27 @@ struct ChecklistRow: View {
     }
 }
 
+/// The item that mentions this one. With `id` it's a button that opens `nook://item/<id>` through `openURL`, so
+/// each app routes it as it routes an @mention.
 struct BacklinkCard: View {
+    @Environment(\.openURL) var openURL
     let title: String
     let subtitle: String
     let kind: MentionKind
     var compact = false
+    var id: String? = nil
 
     var body: some View {
+        if let id, let url = URL(string: "nook://item/\(id)") {
+            Button { openURL(url) } label: { card }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("backlink.\(title)")
+        } else {
+            card
+        }
+    }
+
+    var card: some View {
         HStack(spacing: 10) {
             Image(systemName: kind.icon).font(.system(size: compact ? 12.5 : 13, weight: .semibold)).foregroundStyle(kind.color)
                 .frame(width: compact ? 26 : 28, height: compact ? 26 : 28)
@@ -133,6 +147,7 @@ struct BacklinkCard: View {
         .padding(.horizontal, compact ? 10 : 12).padding(.vertical, compact ? 9 : 10)
         .background(compact ? Theme.canvas : Theme.inspector, in: RoundedRectangle(cornerRadius: compact ? 11 : 9, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: compact ? 11 : 9, style: .continuous).strokeBorder(Theme.line, lineWidth: compact ? 0.75 : 1))
+        .contentShape(RoundedRectangle(cornerRadius: compact ? 11 : 9, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }

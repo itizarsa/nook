@@ -16,6 +16,7 @@ struct InboxScreen: View {
             List {
                 Section {
                     PhoneHeader(eyebrow: Clock.now.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)), title: "Inbox") {
+                        SyncPill().padding(.bottom, 12)
                         Button { settingsOpen = true } label: {
                             Image(systemName: "gearshape").font(.system(size: 17, weight: .medium)).foregroundStyle(Theme.ink2)
                                 .frame(width: 36, height: 36)

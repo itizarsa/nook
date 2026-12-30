@@ -283,7 +283,7 @@ struct KindThumb: View {
     var body: some View {
         Group {
             switch item.kind {
-            case .image: WhiteboardThumb()
+            case .image: MediaThumb(item: item, maxSide: max(width, height)) { WhiteboardThumb() }
             case .video: VideoThumb()
             case .link where item.previewImage != nil:
                 AsyncImage(url: item.previewImage) { image in
@@ -355,17 +355,22 @@ struct DayCell: View {
     }
 }
 
-/// The day's time blocks on an hour grid, with the live now-line.
+/// The day's time blocks on an hour grid, with the live now-line. Without `from`/`to` it spans 08:00–18:00,
+/// widened to the day's earliest and latest blocks and, today, the current time. Tap a task's block to open the
+/// task, a title-only block to rename, resize or delete it; with `canAdd`, tap an empty half hour to add a block.
 struct Timeline: View {
     @Environment(NookModel.self) var model
-    var from = 8
-    var to = 18
+    var from: Int? = nil
+    var to: Int? = nil
     var hourHeight: CGFloat = 38
     var compact = true
+    var canAdd = false
     var open: (Item) -> Void = { _ in }
+    @State var editing: String?
 
     var body: some View {
         let s = model.snapshot
+        let (from, to) = range(s.blocks)
         ZStack(alignment: .topLeading) {
             VStack(spacing: 0) {
                 ForEach(from..<to, id: \.self) { h in
@@ -377,13 +382,23 @@ struct Timeline: View {
                     .frame(height: hourHeight, alignment: .top)
                 }
             }
+            .contentShape(Rectangle())
+            .onTapGesture { p in
+                guard canAdd else { return }
+                let slot = from * 60 + Int(p.y / hourHeight * 2) * 30
+                editing = model.addBlock(title: "", start: slot)
+            }
             ForEach(s.blocks.filter { $0.endMin > from * 60 && $0.startMin < to * 60 }) { block in
                 let item = block.itemId.flatMap { s.blockItems[$0] }
                 let h = max(CGFloat(block.endMin - block.startMin) / 60 * hourHeight - 3, 20)
-                BlockCard(block: block, item: item, height: h, compact: compact)
+                BlockCard(block: block, item: item, height: h, compact: compact,
+                          open: { tap(block, item) }, clear: { model.deleteBlock(block.id) })
+                    .onTapGesture { tap(block, item) }
+                    .popover(isPresented: Binding(get: { editing == block.id }, set: { if !$0 { editing = nil } })) {
+                        BlockEditor(block: block).environment(model).presentationCompactAdaptation(.popover)
+                    }
                     .padding(.leading, compact ? 42 : 48)
                     .offset(y: CGFloat(block.startMin - from * 60) / 60 * hourHeight + 1)
-                    .onTapGesture { if let item { open(item) } }
             }
             if Calendar.current.isDateInToday(model.selectedDate) {
                 TimelineView(.periodic(from: .now, by: 30)) { _ in
@@ -396,12 +411,34 @@ struct Timeline: View {
                             Rectangle().fill(Theme.q(.do)).frame(height: 1.5)
                         }
                         .offset(y: CGFloat(mins - from * 60) / 60 * hourHeight - 7)
+                        .allowsHitTesting(false)
                         .accessibilityLabel("Now, \(hourText(mins))")
                     }
                 }
             }
         }
         .frame(height: CGFloat(to - from) * hourHeight, alignment: .top)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("timeline")
+        .accessibilityActions {
+            if canAdd { Button("Add block") { editing = model.addBlock(title: "", start: (Clock.minutes + 29) / 30 * 30) } }
+        }
+    }
+
+    func tap(_ block: Block, _ item: Item?) {
+        if let item { open(item) } else { editing = block.id }
+    }
+
+    /// Whole hours to draw: the given ones, else 08–18 stretched to the blocks and (today) now.
+    func range(_ blocks: [Block]) -> (Int, Int) {
+        if let from, let to { return (from, to) }
+        var lo = blocks.map { $0.startMin / 60 }.min().map { min($0, 8) } ?? 8
+        var hi = blocks.map { ($0.endMin + 59) / 60 }.max().map { max($0, 18) } ?? 18
+        if Calendar.current.isDateInToday(model.selectedDate) {
+            lo = min(lo, Clock.minutes / 60)
+            hi = max(hi, Clock.minutes / 60 + 1)
+        }
+        return (max(0, from ?? lo), min(24, to ?? hi))
     }
 }
 
@@ -410,6 +447,8 @@ struct BlockCard: View {
     let item: Item?
     let height: CGFloat
     let compact: Bool
+    var open: () -> Void = {}
+    var clear: () -> Void = {}
 
     var body: some View {
         let q = item?.quadrant
@@ -433,6 +472,13 @@ struct BlockCard: View {
         .background(q.map(Theme.qTint) ?? Theme.subtle, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+        .accessibilityValue("\(hourText(block.startMin)) to \(hourText(block.endMin))")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("block.\(block.title)")
+        .accessibilityActions {
+            Button("Open", action: open)
+            Button("Clear schedule", action: clear)
+        }
     }
 }
 

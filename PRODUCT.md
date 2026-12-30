@@ -39,6 +39,9 @@ Everything the owner and their agents capture lands in ONE inbox. Notes, tasks, 
 - Sidebar: Inbox, Matrix, Notes, Library (no Today screen on the Mac: the day plan is the Inbox's side panel, and tasks get a date and time in their detail); group Library (Links, Images, Videos, Text). No Agents or Quadrants section: the Matrix shows quadrants.
 - Inbox groups: To do, Saved. Done tasks leave To do and the Matrix quadrants for one Completed section (collapsed, with Clear).
 - A Library text entry and a note can swap kinds: Move to Notes / Move to Library keeps the title and body.
+- Tags: `#word` in a typed capture becomes a tag (`meta.tags`); items' tags edit in their detail.
+- Deletes are soft, so every delete and Clear can be undone from its toast (⌘Z on the Mac).
+- The day plan holds task blocks and title-only blocks, 15 minutes to 2 hours long; the week strip pages by week.
 - Undecided: offline behaviour on the clients, editor details beyond TextKit 2.
 
 ## Brand Commitments

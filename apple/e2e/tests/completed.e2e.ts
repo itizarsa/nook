@@ -21,12 +21,11 @@ test('ticking a task moves it to Completed, and un-ticking moves it back', async
   await expect(screen.getByTestId('section.completed')).toBeHidden();
 });
 
-test('Clear deletes the completed tasks after confirming', async ({ app, screen }) => {
+test('Clear deletes the completed tasks at once, with Undo in the toast', async ({ app, screen }) => {
   await app.open();
 
   await screen.getByTestId('check.Pay electricity bill').tap();
   await screen.getByTestId('completed.clear').tap();
-  await screen.getByTestId('completed.clear.confirm').first().tap();
 
   await expect(screen.getByTestId('toast').first()).toHaveText('Cleared 1 task');
   await expect(screen.getByTestId('section.completed')).toBeHidden();

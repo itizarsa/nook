@@ -21,7 +21,8 @@ struct ItemDetailScreen: View {
     let id: String
 
     @State var editing = false
-    @State var confirmDelete = false
+    @State var editingURL = false
+    @State var newURL = ""
     @State var safari: SafariURL?
     @State var file: URL?
     @State var image: UIImage?
@@ -64,9 +65,7 @@ struct ItemDetailScreen: View {
                         .textSelection(.enabled)
                         .accessibilityIdentifier("detail.note")
                 }
-                if !item.tags.isEmpty {
-                    HStack(spacing: 6) { ForEach(item.tags, id: \.self) { TagChip(text: "#\($0)") } }
-                }
+                TagEditor(item: item, size: 13)
                 if item.inboxAt != nil {
                     Button { model.file(item.id); toaster.show("Moved out of Inbox") } label: {
                         Label("Move out of Inbox", systemImage: "tray.and.arrow.up")
@@ -82,7 +81,7 @@ struct ItemDetailScreen: View {
                     GroupLabel(title: "Mentioned in", count: backlinks.count, id: "detail.backlinks")
                     VStack(spacing: 8) {
                         ForEach(backlinks) { from in
-                            BacklinkCard(title: from.mentionTitle, subtitle: model.backlinkSubtitle(from), kind: MentionKind(from), compact: true)
+                            BacklinkCard(title: from.mentionTitle, subtitle: model.backlinkSubtitle(from), kind: MentionKind(from), compact: true, id: from.id)
                         }
                     }
                 }
@@ -109,7 +108,16 @@ struct ItemDetailScreen: View {
                     if item.inboxAt != nil {
                         Button("Move out of Inbox", systemImage: "tray.and.arrow.up") { model.file(item.id); toaster.show("Moved out of Inbox") }
                     }
-                    Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                    if item.kind == .link {
+                        Button("Edit URL", systemImage: "link") { newURL = item.url ?? ""; editingURL = true }
+                        Button("Refresh Preview", systemImage: "arrow.clockwise") { model.refreshPreview(item.id); toaster.show("Refreshing preview") }
+                    }
+                    // No confirmation: the toast's Undo brings it back.
+                    Button("Delete", systemImage: "trash", role: .destructive) {
+                        dismiss()
+                        model.delete(item.id)
+                        toaster.showDeleted("Deleted", model: model)
+                    }
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
@@ -117,12 +125,13 @@ struct ItemDetailScreen: View {
                 .accessibilityIdentifier("detail.more")
             }
         }
-        .confirmationDialog("Delete “\(item.title)”?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                dismiss()
-                model.delete(item.id)
-                toaster.show("Deleted")
-            }
+        .alert("Edit URL", isPresented: $editingURL) {
+            TextField("https://", text: $newURL)
+                .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                .accessibilityIdentifier("detail.url.field")
+            Button("Cancel", role: .cancel) {}
+            Button("Save") { model.setURL(item.id, newURL); toaster.show("Link updated") }
+                .accessibilityIdentifier("detail.url.save")
         }
         .sheet(isPresented: $editing) { EditItemSheet(item: item).environment(model) }
         .fullScreenCover(item: $safari) { SafariView(url: $0.url).ignoresSafeArea() }
@@ -260,6 +269,7 @@ struct EditItemSheet: View {
     let item: Item
     @State var title = ""
     @State var note = ""
+    @State var tags = ""
 
     var body: some View {
         NavigationStack {
@@ -273,6 +283,12 @@ struct EditItemSheet: View {
                         .accessibilityIdentifier("detail.edit.note")
                 }
                 .listRowBackground(Theme.surface)
+                Section("Tags") {
+                    TextField("#work #home", text: $tags)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .accessibilityIdentifier("detail.edit.tags")
+                }
+                .listRowBackground(Theme.surface)
             }
             .scrollContentBackground(.hidden)
             .background(Theme.canvas)
@@ -283,6 +299,7 @@ struct EditItemSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         model.edit(item.id, title: title, body: note.trimmingCharacters(in: .whitespacesAndNewlines))
+                        model.setTags(item.id, tags.split(whereSeparator: { $0 == " " || $0 == "," }).map(String.init))
                         dismiss()
                     }
                     .fontWeight(.semibold)
@@ -292,7 +309,7 @@ struct EditItemSheet: View {
             }
         }
         .tint(Theme.cobalt)
-        .onAppear { title = item.title; note = item.body }
+        .onAppear { title = item.title; note = item.body; tags = item.tags.map { "#\($0)" }.joined(separator: " ") }
     }
 }
 

@@ -40,6 +40,7 @@ struct TodaySection: View {
             .accessibilityIdentifier("today.toggle")
             if open {
                 VStack(alignment: .leading, spacing: 12) {
+                    WeekNav(size: 14)
                     HStack(spacing: 2) {
                         ForEach(model.weekDates, id: \.self) { date in
                             let on = Calendar.current.isDate(date, inSameDayAs: model.selectedDate)

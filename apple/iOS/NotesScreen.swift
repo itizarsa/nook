@@ -116,7 +116,7 @@ struct NoteScreen: View {
                     GroupLabel(title: "Mentioned in", count: backlinks.count, id: "note.backlinks").padding(.bottom, 10)
                     VStack(spacing: 8) {
                         ForEach(backlinks) { from in
-                            BacklinkCard(title: from.mentionTitle, subtitle: model.backlinkSubtitle(from), kind: MentionKind(from), compact: true)
+                            BacklinkCard(title: from.mentionTitle, subtitle: model.backlinkSubtitle(from), kind: MentionKind(from), compact: true, id: from.id)
                         }
                     }
                 }
