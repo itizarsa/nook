@@ -3,56 +3,100 @@ import SwiftUI
 
 // MARK: Today
 
-struct TodayTab: View {
+/// The day plan at the top of the Inbox, as the Mac's side panel holds it, sized for a phone. Closed (the default),
+/// one row names the next block so To do stays on screen; open, it shows the week strip, the day's timeline trimmed
+/// to the hours in use, and the day note. The choice is remembered.
+struct TodaySection: View {
     @Environment(NookModel.self) var model
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @AppStorage("inboxTodayOpen") var open = false
 
     var body: some View {
-        let busy = model.snapshot.busyDates
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    PhoneHeader(eyebrow: model.selectedDate.formatted(.dateTime.month(.wide).year()), title: "Today") {
-                        Text("\(counted(model.blocksLeft, "block")) left").font(.mono(12, .medium)).foregroundStyle(Theme.ink3).padding(.bottom, 6)
+        let s = model.snapshot
+        let isToday = Calendar.current.isDate(model.selectedDate, inSameDayAs: Clock.now)
+        Section {
+            Button { withAnimation(Motion.pick(Motion.snappy, reduce: reduceMotion)) { open.toggle() } } label: {
+                HStack(spacing: 10) {
+                    // Today, the first block that hasn't ended; another day, its first block.
+                    if let next = s.blocks.first(where: { !isToday || $0.endMin > Clock.minutes }) {
+                        let q = next.itemId.flatMap { s.blockItems[$0] }?.quadrant
+                        Text(hourText(next.startMin)).font(.mono(12, .semibold)).foregroundStyle(q.map(Theme.q) ?? Theme.ink2)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(q.map(Theme.qTint) ?? Theme.subtle, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                        Text(next.title).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1)
+                    } else {
+                        Text(s.blocks.isEmpty ? "Nothing planned" : "Nothing left on the plan")
+                            .font(.system(size: 15)).foregroundStyle(Theme.ink3)
                     }
-                    .padding(.horizontal, 4)
-                    HStack(spacing: 4) {
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.down").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.ink3)
+                        .rotationEffect(.degrees(open ? 180 : 0))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .listRowBackground(Theme.surface)
+            .accessibilityLabel(open ? "Hide the day plan" : "Show the day plan")
+            .accessibilityIdentifier("today.toggle")
+            if open {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 2) {
                         ForEach(model.weekDates, id: \.self) { date in
                             let on = Calendar.current.isDate(date, inSameDayAs: model.selectedDate)
                             Button { withAnimation(Motion.pick(Motion.snappy, reduce: reduceMotion)) { model.selectedDate = date } } label: {
-                                DayCell(date: date, selected: on, busy: busy.contains(dayString(date)))
-                                    .font(.mono(14, .semibold))
-                                    .background(on ? Theme.cobalt : Theme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                DayCell(date: date, selected: on, busy: s.busyDates.contains(dayString(date)))
+                                    .background(on ? Theme.cobalt : .clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel(date.formatted(.dateTime.weekday(.wide).day().month()))
                             .accessibilityAddTraits(on ? .isSelected : [])
+                            .accessibilityIdentifier("today.day.\(dayString(date))")
                         }
                     }
-                    .padding(.bottom, 2)
-                    Timeline(hourHeight: 38, compact: true)
-                        .padding(.top, 8)
-                        .padding(14)
-                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    VStack(alignment: .leading, spacing: 8) {
+                    if s.blocks.isEmpty {
+                        Text(isToday ? "Pick Today in the capture bar to block the next half hour." : "Nothing on the plan for this day.")
+                            .font(.system(size: 13.5)).foregroundStyle(Theme.ink3)
+                    } else {
+                        let (from, to) = hours(s.blocks, isToday: isToday)
+                        Timeline(from: from, to: to, hourHeight: 34, compact: true).padding(.top, 6)
+                    }
+                    Rectangle().fill(Theme.line).frame(height: 1)
+                    VStack(alignment: .leading, spacing: 6) {
                         Text("DAY NOTE").font(.mono(10.5, .semibold)).foregroundStyle(Theme.ink3)
-                        if let note = model.snapshot.dayNote {
+                        if let note = s.dayNote, !note.body.isEmpty {
                             MentionFlow(note.body, size: 14)
                         } else {
                             Text("Nothing written for this day.").font(.system(size: 14)).foregroundStyle(Theme.ink3)
                         }
                     }
-                    .padding(14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("today.note")
                 }
-                .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 24)
+                .padding(.vertical, 6)
+                .listRowBackground(Theme.surface)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("today")
             }
-            .background(Theme.canvas)
-            .toolbar(.hidden, for: .navigationBar)
+        } header: {
+            HStack {
+                GroupLabel(title: isToday ? "Today" : model.selectedDate.formatted(.dateTime.weekday(.wide)), count: nil, id: "today")
+                Spacer()
+                Text("\(counted(model.blocksLeft, "block")) left").font(.mono(11.5, .medium)).foregroundStyle(Theme.ink3).textCase(nil)
+                    .accessibilityIdentifier("today.left")
+            }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("today")
+    }
+
+    /// The hours the blocks cover (and now, today), at least two, so the timeline stays short.
+    func hours(_ blocks: [Block], isToday: Bool) -> (Int, Int) {
+        var from = blocks.map { $0.startMin / 60 }.min() ?? 9
+        var to = blocks.map { ($0.endMin + 59) / 60 }.max() ?? 10
+        if isToday {
+            from = min(from, Clock.minutes / 60)
+            to = max(to, Clock.minutes / 60 + 1)
+        }
+        return (max(0, from), min(24, max(to, from + 2)))
     }
 }
 

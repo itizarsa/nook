@@ -137,11 +137,13 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
 
 ## iPhone
 
-- **TabView**: Inbox (badge: open Do count), Today, Matrix, Notes, Library.
-- **Inbox**: header with Settings, segmented To do / Saved, inset grouped sections, and a capture bar in the
-  bottom safe area that expands to destination pills, mic and send. Done tasks sit in a Completed section under
-  To do, as on the Mac (collapsed, Clear with a confirmation dialog).
-- **Today**: week strip, timeline card, day note card.
+- **TabView**: Inbox (badge: open Do count), Matrix, Notes, Library. No Today tab, as on the Mac.
+- **Inbox**: header with Settings, segmented All / To do / Saved, a Today section, inset grouped sections, and a
+  capture bar in the bottom safe area that expands to the Inbox / Do / Plan / Today / Note pills, mic and send.
+  Done tasks sit in a Completed section under To do, as on the Mac (collapsed, Clear with a confirmation dialog).
+- **Today section** (All and To do scopes): a "TODAY · N blocks left" rule over one row naming the next block. Tap
+  it to open the week strip, the day's timeline trimmed to the hours in use, and the day note; the open state is
+  remembered. Closed by default so To do stays on screen.
 - **Matrix**: a 2×2 switcher of quadrant cards (count, job) over the selected quadrant's list. Rows swipe,
   or use the row menu's Move to. Done tasks leave the lists for one Completed section below, for all quadrants.
 - **Row menu**: long-press any row for a hand-drawn card (not the system menu) matching the Mac right-click

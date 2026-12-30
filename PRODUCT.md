@@ -44,7 +44,7 @@ Everything the owner and their agents capture lands in ONE inbox. Notes, tasks, 
 ## Brand Commitments
 
 - Name: Nook.
-- Look pinned by the owner: Moonframe Daybook's design language (dark chrome, floating white panels, ⌘K search/capture bar, a summary sentence with pill chips, quadrant-coloured ring checkboxes, tag chips, date strip), with Nook's own structure. "MCP on" status in the title bar. Right-hand Today panel only in the Inbox view. iPhone: native tab bar Inbox/Today/Matrix/Library, a capture bar with a mic.
+- Look pinned by the owner: Moonframe Daybook's design language (dark chrome, floating white panels, ⌘K search/capture bar, a summary sentence with pill chips, quadrant-coloured ring checkboxes, tag chips, date strip), with Nook's own structure. "MCP on" status in the title bar. Right-hand Today panel only in the Inbox view. iPhone: native tab bar Inbox/Matrix/Notes/Library (no Today tab: the day plan is a Today section at the top of the Inbox), a capture bar with a mic and Inbox / Do / Plan / Today / Note pills.
 
 ## Evidence on Hand
 

@@ -51,6 +51,18 @@ test('long-pressing a task opens its row menu, and Delete removes it', async ({ 
   await expect(screen.getByTestId('count.todo')).toHaveText('4');
 });
 
+test('the Inbox holds the day plan, with no Today tab', async ({ app, screen }) => {
+  await app.open();
+
+  await expect(screen.getByTestId('section.today')).toBeVisible();
+  await expect(screen.getByTestId('today.left')).toBeVisible();
+  await screen.getByTestId('today.toggle').tap();
+  await expect(screen.getByTestId('today.note')).toBeVisible();
+  await expect(screen.getByTestId('today')).toBeVisible();
+  await expect(screen.getByRole('tab', 'Matrix')).toBeVisible();
+  await expect(screen.getByRole('tab', 'Today')).toBeHidden();
+});
+
 test('the Note pill files the capture in Notes, not the Inbox', async ({ app, screen }) => {
   await app.open();
 

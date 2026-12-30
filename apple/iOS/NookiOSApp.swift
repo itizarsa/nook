@@ -20,7 +20,7 @@ struct NookiOSApp: App {
     }
 }
 
-enum PhoneTab: String { case inbox, today, matrix, notes, library }
+enum PhoneTab: String { case inbox, matrix, notes, library }
 
 /// Toasts, shared by every tab.
 @MainActor @Observable
@@ -50,7 +50,6 @@ struct RootTabs: View {
         TabView(selection: $tab) {
             Tab("Inbox", systemImage: "tray", value: .inbox) { InboxScreen() }
                 .badge(model.snapshot.inbox.doOpen)
-            Tab("Today", systemImage: "sun.horizon", value: .today) { TodayTab() }
             Tab("Matrix", systemImage: "square.grid.2x2", value: .matrix) { MatrixTab() }
             Tab("Notes", systemImage: "doc.text", value: .notes) { NotesTab() }
             Tab("Library", systemImage: "books.vertical", value: .library) { LibraryTab() }
@@ -80,6 +79,8 @@ struct RootTabs: View {
             let d = UserDefaults.standard
             if let t = d.string(forKey: "nookTab").flatMap(PhoneTab.init(rawValue:)) { tab = t }
             if let a = d.string(forKey: "nookAppearance") { scheme = a == "dark" ? .dark : .light }
+            // Every UI test starts with the day plan closed, whatever a previous run left.
+            if d.bool(forKey: "uitest") { d.removeObject(forKey: "inboxTodayOpen") }
             #endif
         }
     }

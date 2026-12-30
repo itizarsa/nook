@@ -32,6 +32,8 @@ struct InboxScreen: View {
                               selection: $scope) { "scope.\($0.rawValue)" }
                         .bareRow(top: 6, bottom: 2)
                 }
+                // The day plan, as on the Mac's Inbox side panel.
+                if scope != .saved { TodaySection() }
                 if scope != .saved {
                     Section {
                         ForEach(inbox.todo) { item in PhoneTaskRow(item: item) }
