@@ -78,7 +78,26 @@ public enum SampleData {
                              """,
                              createdAt: ms - 30 * 24 * 60 * min, updatedAt: ms - 24 * min))
         let day = 24 * 60 * min
-        _ = add(Item(id: ledgerID, kind: .note, title: "Ledger March import", body: "Verify HDFC CSV column renames before running the D1 migration on prod.",
+        _ = add(Item(id: ledgerID, kind: .note, title: "Ledger March import",
+                     body: """
+                     Verify HDFC CSV column renames before running the D1 migration on prod.
+
+                     ### Steps
+                     1. Export March from netbanking
+                     2. Rename the columns
+                       - Date → postedAt
+                       - Narration → memo
+                     3. Run the import, see [the D1 docs](https://developers.cloudflare.com/d1/) or https://github.com/itizarsa/ledger
+
+                     - [x] Back up the prod database
+                     - [ ] Check totals against the bank CSV
+                       - [ ] Savings account
+                       - [x] Credit card
+
+                         wrangler d1 export ledger --remote --output march.sql
+
+                     Board from the planning call: @[Whiteboard: inbox triage flow](nook://item/\(whiteboard.id))
+                     """,
                      meta: tags(["finance", "nook"]), createdAt: ms - 20 * day, updatedAt: ms - day))
         _ = add(Item(id: captureID, kind: .note, title: "Capture panel ergonomics",
                      body: "Global ⌘⇧Space capsule with live destination pill on the trailing edge. Route pasted URLs straight into the Item schema from @[Nook data model](nook://item/\(modelID)).",

@@ -88,27 +88,43 @@ struct ChecklistRow: View {
     let toggle: () -> Void
 
     var body: some View {
-        Button(action: toggle) {
-            HStack(alignment: .center, spacing: compact ? 9 : 10) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 4, style: .continuous).fill(checked ? Theme.cobalt : Theme.surface)
-                    if checked {
-                        Image(systemName: "checkmark").font(.system(size: compact ? 8.5 : 9, weight: .bold)).foregroundStyle(.white)
-                    } else {
-                        RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(Theme.strongLine, lineWidth: 1.4)
-                    }
-                }
-                .frame(width: compact ? 14.5 : 15, height: compact ? 14.5 : 15)
-                Text(text).font(.system(size: compact ? 14 : 14.5))
-                    .foregroundStyle(checked ? Theme.ink3 : Theme.ink)
-                    .strikethrough(checked, color: Theme.ink3)
-                    .multilineTextAlignment(.leading)
+        let rich = NoteMarkdown.inlines(text).contains { if case .text = $0 { false } else { true } }
+        if rich {
+            // Links and mentions keep their own taps: only the box toggles.
+            HStack(alignment: .top, spacing: compact ? 9 : 10) {
+                Button(action: toggle) { box.padding(.top, 2).contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(plainText(text))
+                    .accessibilityValue(checked ? "checked" : "unchecked")
+                MentionFlow(text, size: compact ? 14 : 14.5, done: checked)
             }
-            .contentShape(Rectangle())
+        } else {
+            Button(action: toggle) {
+                HStack(alignment: .top, spacing: compact ? 9 : 10) {
+                    box.padding(.top, 2)
+                    Text(plainText(text)).font(.system(size: compact ? 14 : 14.5))
+                        .foregroundStyle(checked ? Theme.ink3 : Theme.ink)
+                        .strikethrough(checked, color: Theme.ink3)
+                        .multilineTextAlignment(.leading)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(plainText(text))
+            .accessibilityValue(checked ? "checked" : "unchecked")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(text)
-        .accessibilityValue(checked ? "checked" : "unchecked")
+    }
+
+    var box: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 4, style: .continuous).fill(checked ? Theme.cobalt : Theme.surface)
+            if checked {
+                Image(systemName: "checkmark").font(.system(size: compact ? 8.5 : 9, weight: .bold)).foregroundStyle(.white)
+            } else {
+                RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(Theme.strongLine, lineWidth: 1.4)
+            }
+        }
+        .frame(width: compact ? 14.5 : 15, height: compact ? 14.5 : 15)
     }
 }
 
@@ -152,56 +168,64 @@ struct BacklinkCard: View {
     }
 }
 
-/// A note body: paragraphs with mention tokens, `##` headings and `- [ ]` checklists.
+/// A note body (`NoteMarkdown`): headings, paragraphs with mentions, links and inline images, bullet and numbered
+/// lists and checklists nested by indent, and code lines.
 struct NoteBody: View {
     @Environment(NookModel.self) var model
     let note: Item
     var compact = false
 
-    enum Block { case paragraph(String), heading(String), check(String, Bool, Int) }
-
-    var blocks: [Block] {
-        var out: [Block] = []
-        let lines = note.body.components(separatedBy: "\n")
-        var para: [String] = []
-        func flush() { if !para.isEmpty { out.append(.paragraph(para.joined(separator: " "))); para = [] } }
-        for (i, raw) in lines.enumerated() {
-            let line = raw.trimmingCharacters(in: .whitespaces)
-            if line.isEmpty { flush() }
-            else if line.hasPrefix("#") { flush(); out.append(.heading(line.drop { $0 == "#" }.trimmingCharacters(in: .whitespaces))) }
-            else if line.hasPrefix("- [ ] ") || line.lowercased().hasPrefix("- [x] ") {
-                flush(); out.append(.check(String(line.dropFirst(6)), !line.hasPrefix("- [ ]"), i))
-            } else { para.append(line) }
-        }
-        flush()
-        return out
-    }
-
     var body: some View {
         let size: CGFloat = compact ? 14 : 14.5
+        let indent: CGFloat = compact ? 16 : 18
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(blocks.enumerated()), id: \.offset) { i, block in
+            ForEach(Array(NoteMarkdown.blocks(note.body).enumerated()), id: \.offset) { i, block in
                 switch block {
                 case .paragraph(let text):
                     MentionFlow(text, size: size).padding(.bottom, compact ? 12 : 16)
-                case .heading(let text):
-                    Text(text).font(.system(size: compact ? 15 : 15.5, weight: .semibold)).tracking(-0.1).foregroundStyle(Theme.ink)
+                case .heading(let text, let level):
+                    Text(plainText(text))
+                        .font(.system(size: level == 1 ? size + 4 : (level == 2 ? size + 1 : size), weight: level == 1 ? .bold : .semibold))
+                        .tracking(-0.1).foregroundStyle(level > 2 ? Theme.ink2 : Theme.ink)
                         .padding(.top, i == 0 ? 0 : 4).padding(.bottom, 9)
                         .accessibilityAddTraits(.isHeader)
-                case .check(let text, let on, let line):
-                    ChecklistRow(text: text, checked: on, compact: compact) { toggle(line) }.padding(.bottom, 9)
+                case .bullet(let text, let depth):
+                    listRow(depth: depth, indent: indent) {
+                        Text(depth % 2 == 0 ? "•" : "◦").font(.system(size: size, weight: .bold)).foregroundStyle(Theme.ink3)
+                            .frame(width: size * 0.9)
+                    } text: { MentionFlow(text, size: size) }
+                case .numbered(let text, let number, let depth):
+                    listRow(depth: depth, indent: indent) {
+                        Text("\(number).").font(.system(size: size)).monospacedDigit().foregroundStyle(Theme.ink3)
+                            .frame(minWidth: size * 1.2, alignment: .trailing)
+                    } text: { MentionFlow(text, size: size) }
+                case .check(let text, let on, let depth, let line):
+                    ChecklistRow(text: text, checked: on, compact: compact) { toggle(line) }
+                        .padding(.leading, CGFloat(depth) * indent).padding(.bottom, 8)
+                case .code(let code):
+                    Text(code).font(.system(size: size - 1.5, design: .monospaced)).foregroundStyle(Theme.ink)
+                        .lineSpacing(2)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 10).padding(.vertical, 8)
+                        .background(Theme.subtle, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .padding(.bottom, compact ? 12 : 14)
                 }
             }
         }
     }
 
-    func toggle(_ index: Int) {
-        var lines = note.body.components(separatedBy: "\n")
-        guard lines.indices.contains(index) else { return }
-        let l = lines[index]
-        lines[index] = l.contains("- [ ]") ? l.replacingOccurrences(of: "- [ ]", with: "- [x]")
-            : l.replacingOccurrences(of: "- [x]", with: "- [ ]").replacingOccurrences(of: "- [X]", with: "- [ ]")
-        withAnimation(Motion.snappy) { model.updateBody(note.id, lines.joined(separator: "\n")) }
+    func listRow<Marker: View, Body: View>(depth: Int, indent: CGFloat, @ViewBuilder marker: () -> Marker,
+                                           @ViewBuilder text: () -> Body) -> some View {
+        HStack(alignment: .top, spacing: 7) {
+            marker()
+            text()
+        }
+        .padding(.leading, CGFloat(depth) * indent).padding(.bottom, 6)
+    }
+
+    func toggle(_ line: Int) {
+        withAnimation(Motion.snappy) { model.updateBody(note.id, NoteMarkdown.toggle(note.body, line: line)) }
     }
 }
 
@@ -218,7 +242,7 @@ extension NookModel {
     func snippet(_ note: Item) -> String {
         let prose = note.body.components(separatedBy: "\n").filter { l in
             let t = l.trimmingCharacters(in: .whitespaces)
-            return !t.isEmpty && !t.hasPrefix("#") && !t.hasPrefix("- [")
+            return !t.isEmpty && !t.hasPrefix("# ") && !t.hasPrefix("##") && !t.hasPrefix("- [") && !t.hasPrefix("```")
         }
         return plainText(prose.joined(separator: " "))
     }

@@ -505,16 +505,19 @@ struct BlockCard: View {
     }
 }
 
-/// A day note or note body laid out as words and mention chips, paragraph by paragraph.
+/// A day note or note body laid out as words, mention chips, links and inline image thumbnails, paragraph by paragraph.
 struct MentionFlow: View {
     @Environment(NookModel.self) var model
     @Environment(\.openURL) var openURL
     let body_: String
     var size: CGFloat = 12.5
+    /// Ticked checklist text: dimmed and struck through.
+    var done = false
 
-    init(_ body: String, size: CGFloat = 12.5) {
+    init(_ body: String, size: CGFloat = 12.5, done: Bool = false) {
         self.body_ = body
         self.size = size
+        self.done = done
     }
 
     var body: some View {
@@ -524,7 +527,16 @@ struct MentionFlow: View {
                     ForEach(Array(para.enumerated()), id: \.offset) { _, piece in
                         switch piece {
                         case .word(let w):
-                            Text(w).font(.system(size: size)).foregroundStyle(Theme.ink)
+                            Text(w).font(.system(size: size)).foregroundStyle(done ? Theme.ink3 : Theme.ink)
+                                .strikethrough(done, color: Theme.ink3)
+                        case .link(let w, let url):
+                            Button { if let u = URL(string: url) { openURL(u) } } label: {
+                                Text(w).font(.system(size: size)).foregroundStyle(Theme.cobalt).underline(color: Theme.cobalt.opacity(0.35))
+                            }
+                            .buttonStyle(.plain)
+                            #if os(macOS)
+                            .help(url)
+                            #endif
                         case .mention(let title, let id):
                             chip(title: title, id: id)
                         }
@@ -534,40 +546,69 @@ struct MentionFlow: View {
         }
     }
 
-    func chip(title: String, id: String) -> some View {
+    @ViewBuilder func chip(title: String, id: String) -> some View {
         let item = model.item(id)
-        return Button {
+        Button {
             if let url = URL(string: "nook://item/\(id)") { openURL(url) }
         } label: {
-            MentionToken(title: item?.mentionTitle ?? title, kind: MentionKind(item), size: size * 0.9)
+            if let item, item.kind == .image, item.deletedAt == nil {
+                InlineImage(item: item)
+            } else {
+                MentionToken(title: item?.mentionTitle ?? title, kind: MentionKind(item), size: size * 0.9)
+            }
         }
         .buttonStyle(.plain)
     }
 
-    enum Piece { case word(String), mention(String, String) }
+    enum Piece { case word(String), mention(String, String), link(String, String) }
 
     var paragraphs: [[Piece]] {
         body_.components(separatedBy: "\n\n").map { para in
             var out: [Piece] = []
-            var rest = Substring(para)
-            while let at = rest.range(of: "@[") {
-                words(rest[..<at.lowerBound], into: &out)
-                let after = rest[at.upperBound...]
-                guard let close = after.range(of: "]("), let end = after[close.upperBound...].firstIndex(of: ")") else {
-                    words(rest[at.lowerBound...], into: &out); rest = ""; break
+            for inline in NoteMarkdown.inlines(para) {
+                switch inline {
+                case .text(let t):
+                    for w in plainText(t).split(whereSeparator: \.isWhitespace) { out.append(.word(String(w))) }
+                case .mention(let title, let id):
+                    out.append(.mention(title, id))
+                case .link(let text, let url):
+                    // A bare URL shows short; a labelled link wraps word by word.
+                    if text == url { out.append(.link(shortURL(url), url)) }
+                    else { for w in text.split(whereSeparator: \.isWhitespace) { out.append(.link(String(w), url)) } }
                 }
-                let title = String(after[..<close.lowerBound])
-                let id = URL(string: String(after[close.upperBound..<end]))?.lastPathComponent ?? ""
-                out.append(.mention(title, id))
-                rest = after[after.index(after: end)...]
             }
-            words(rest, into: &out)
             return out
         }
     }
+}
 
-    func words(_ s: Substring, into out: inout [Piece]) {
-        for w in plainText(String(s)).split(whereSeparator: \.isWhitespace) { out.append(.word(String(w))) }
+/// "github.com/foo/bar" for a bare URL, cut to fit a line.
+func shortURL(_ url: String) -> String {
+    var s = url
+    for p in ["https://", "http://"] where s.hasPrefix(p) { s.removeFirst(p.count) }
+    if s.hasPrefix("www.") { s.removeFirst(4) }
+    if s.hasSuffix("/") { s.removeLast() }
+    return s.count > 42 ? String(s.prefix(41)) + "…" : s
+}
+
+/// An image item mentioned in a body, as a thumbnail in the text.
+struct InlineImage: View {
+    let item: Item
+
+    var body: some View {
+        let w = item.meta["width"]?.numberValue ?? 4, h = item.meta["height"]?.numberValue ?? 3
+        let height: CGFloat = 150
+        let width = min(max(height * CGFloat(w / max(h, 1)), 90), 280)
+        MediaThumb(item: item, maxSide: max(width, height)) { WhiteboardThumb() }
+            .frame(width: width, height: height)
+            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
+            .padding(.vertical, 3)
+            .contentShape(Rectangle())
+            .accessibilityElement()
+            .accessibilityLabel(item.title.isEmpty ? "Image" : item.title)
+            .accessibilityAddTraits([.isImage, .isButton])
+            .accessibilityIdentifier("image.\(item.title)")
     }
 }
 

@@ -24,7 +24,7 @@ colors:
   quadrant-tint: "quadrant colour @ 9% light, 17% dark"
 typography:
   ui: "SF Pro (system font)"
-  mono: "SF Mono (.monospaced design): timestamps, counts, keycaps, eyebrows only"
+  mono: "SF Mono (.monospaced design): timestamps, counts, keycaps, eyebrows and note code lines only"
   mac-title: "15pt semibold"
   phone-title: "32pt bold"
   note-title: "26pt bold Mac, 24pt bold iPhone"
@@ -52,7 +52,7 @@ The source of truth is `apple/Shared/Theme.swift` (tokens, glyphs, shared views)
   materials. Custom drawing only where the product needs a look the system lacks (glyphs, timeline, matrix).
 - **One accent.** Cobalt marks selection, links, mentions, the primary button and "now". Quadrant colours
   appear only on glyphs, tints and time chips.
-- **Mono is data.** SF Mono only for timestamps, counts, keycaps and eyebrows. Everything else is SF Pro.
+- **Mono is data.** SF Mono only for timestamps, counts, keycaps, eyebrows and code lines in notes. Everything else is SF Pro.
 - **Quiet chrome.** Hairline rules (`line`), no drop shadows on rows, white cards on chalk; in Dark, raised
   surfaces get lighter, never shadowed.
 
@@ -121,8 +121,13 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
   or tap one, or ↑↓ then ↵ or Tab, to replace `@query` with `@[title](nook://item/<id>)`; esc, or a space when
   nothing matches, closes it. Editors show that token as raw markdown while editing. The Share Extension has no item
   store, so its note field has no picker.
-- **NoteBody**: renders `##` headings, `- [ ]` / `- [x]` checklists (tappable) and paragraphs with mentions.
-  Raw markdown never shows.
+- **NoteBody** (parsed by `NoteMarkdown` in NookKit): `#`–`###` headings (`###` and deeper in ink-2), paragraphs,
+  `-`/`*` bullets and `1.` numbered lists, `- [ ]` / `- [x]` checklists (tappable; ticking rewrites that body line only),
+  all nested by indent (2 spaces a level, 18pt a level on screen), and 4-space-indented or fenced code lines as SF Mono on
+  a `subtle` plate. Inline, `[text](url)` links and bare URLs are cobalt and open in the browser (bare ones shortened to
+  host and path), and mentions are `MentionToken`s. Raw markdown never shows.
+- **InlineImage**: a mention of an image item in any body renders as its picture (150pt tall, width from the image's
+  aspect, 90–280pt) instead of a token; tapping it opens the item (`image.<title>`).
 - **BacklinkCard**: the note or task that mentions this one, with a snippet. Tapping it opens
   `nook://item/<id>` through `openURL`, routed like an @mention.
 - **Toast**: surface-coloured text on an ink capsule, bottom centre (top on iPhone). After a delete or Clear it
