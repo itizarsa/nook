@@ -4,6 +4,8 @@ test('a Library link opens its detail', async ({ app, screen }) => {
   await app.open();
 
   await screen.getByLabel('Library').tap();
+  // On shorter phones the row sits under the tab bar.
+  await screen.scrollTo('bottom');
   await screen.getByTestId('library.SideStore: install guide').tap();
 
   await expect(screen.getByTestId('detail.title')).toHaveText('SideStore: install guide');

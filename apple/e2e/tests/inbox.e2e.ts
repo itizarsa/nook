@@ -42,7 +42,8 @@ test('the Notes tab opens a note with its backlinks', async ({ app, screen }) =>
 test('long-pressing a task opens its row menu, and Delete removes it', async ({ app, screen }) => {
   await app.open();
 
-  await screen.getByTestId('task.Pay electricity bill').longPress({ duration: 900 });
+  // The row is its check and its open button; press the open part.
+  await screen.getByTestId('open.Pay electricity bill').longPress({ duration: 900 });
   await expect(screen.getByTestId('rowMenu')).toBeVisible();
   await screen.getByTestId('rowMenu.Delete').tap();
 
