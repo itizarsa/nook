@@ -13,6 +13,12 @@ public struct Store: Sendable {
         try db.writer.write { [item] db in
             try item.save(db)
             try Pending(entity: .item, id: item.id, payload: nil, queuedAt: item.updatedAt).save(db)
+            // The server derives links from the body on push; index them now so backlinks show offline.
+            let toIds = item.deletedAt == nil ? Mentions.ids(in: item.body).filter { $0 != item.id } : []
+            try MentionLink.filter(Column("fromId") == item.id && !toIds.contains(Column("toId"))).deleteAll(db)
+            for to in toIds where try !MentionLink.exists(db, key: ["fromId": item.id, "toId": to]) {
+                try MentionLink(fromId: item.id, toId: to).insert(db)
+            }
         }
         return item
     }

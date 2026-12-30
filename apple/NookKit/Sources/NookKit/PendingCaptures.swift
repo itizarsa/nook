@@ -169,7 +169,7 @@ public struct PendingCaptures: Sendable {
     static func attach(_ item: Item, note: String?, to target: PendingCapture.TaskTarget, store: Store, now: Date, calendar: Calendar) throws -> Item {
         // The server derives this link from the body on push; keep it locally now so the backlink shows offline.
         try store.db.writer.write { try MentionLink(fromId: target.id, toId: item.id).save($0) }
-        let mention = "@[\(item.title.replacingOccurrences(of: "[", with: "(").replacingOccurrences(of: "]", with: ")"))](nook://item/\(item.id))"
+        let mention = Mentions.token(title: item.title, id: item.id)
         return try add(mention, fallbackTitle: item.title, note: note, to: target, store: store, now: now, calendar: calendar)
     }
 

@@ -125,7 +125,7 @@ public struct Block: Codable, Hashable, Identifiable, Sendable, FetchableRecord,
     }
 }
 
-/// A mention from one item to another; written by the server only.
+/// A mention from one item to another: derived from bodies by the server on push and by `Store.save` locally.
 public struct MentionLink: Codable, Hashable, Sendable, FetchableRecord, PersistableRecord {
     public static let databaseTableName = "link"
     public var fromId: String
