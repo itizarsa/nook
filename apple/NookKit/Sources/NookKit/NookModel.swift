@@ -100,7 +100,12 @@ public final class NookModel {
             }
             let db = try AppDatabase.onDisk()
             if seedIfEmpty, try SampleData.isEmpty(db) { try SampleData.load(into: db) }
+            #if os(macOS)
+            // No Share Extension on the Mac: drops and pastes leave their captures here.
+            let captures: PendingCaptures? = try PendingCaptures.onDisk()
+            #else
             let captures = PendingCaptures.shared()
+            #endif
             return NookModel(db: db, settings: SyncSettings(secrets: systemSecretStore()), captures: captures, media: captures == nil ? nil : try LocalMedia.onDisk())
         } catch {
             fatalError("Could not open the Nook database: \(error)")
@@ -157,6 +162,22 @@ public final class NookModel {
     public func ingestCaptures() {
         guard let captures, let media else { return }
         if !captures.ingest(into: store, media: media).isEmpty { syncSoon() }
+    }
+
+    /// Whether `addCaptures` can keep files: false when the app runs without a captures folder.
+    public var acceptsMedia: Bool { captures != nil && media != nil }
+
+    /// Leaves captures as the Share Extension does (moving each `media` file in), then takes them in, so a drop or
+    /// paste on the Mac files links and media exactly as a share does. Returns the items stored.
+    @discardableResult
+    public func addCaptures(_ pending: [(PendingCapture, URL?)]) -> [Item] {
+        guard let captures, let media else { return [] }
+        for (capture, file) in pending {
+            do { try captures.add(capture, media: file) } catch { print("Nook could not keep capture \(capture.id): \(error)") }
+        }
+        let stored = captures.ingest(into: store, media: media, calendar: calendar)
+        if !stored.isEmpty { syncSoon() }
+        return stored
     }
 
     public func toggleDone(_ item: Item) { perform { try $0.toggleDone(item.id) } }

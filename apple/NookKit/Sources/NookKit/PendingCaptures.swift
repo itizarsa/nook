@@ -93,6 +93,14 @@ public struct PendingCaptures: Sendable {
         #endif
     }
 
+    /// `Captures/` beside the database in Application Support: where the Mac app leaves the files and links dropped or
+    /// pasted onto it, so they take the Share Extension's path into the Inbox.
+    public static func onDisk() throws -> PendingCaptures {
+        let dir = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            .appendingPathComponent("Nook/Captures", isDirectory: true)
+        return PendingCaptures(dir: dir)
+    }
+
     /// Writes a capture, moving `media` in. The folder appears under its final name only when complete.
     public func add(_ capture: PendingCapture, media: URL? = nil) throws {
         let fm = FileManager.default

@@ -256,4 +256,20 @@ struct PendingCapturesTests {
         #expect(item.kind == .link && item.title == "Old share" && item.body == "From v0.2.1" && item.inboxAt != nil)
         #expect(try db.writer.read(Queries.inbox).saved.map(\.id) == [id])
     }
+
+    /// The Mac's drops and pastes: the model keeps each capture and takes it in at once, media and task target included.
+    @MainActor @Test func modelAddsCapturesAndTakesThemIn() throws {
+        let model = NookModel(db: db, settings: SyncSettings(secrets: MemoryStore(), defaults: UserDefaults(suiteName: "nook.tests.\(newID())")!),
+                              networking: false, captures: captures, media: media)
+        #expect(model.acceptsMedia)
+        let image = PendingCapture(kind: .image, title: "Dropped", mime: "image/png")
+        let target = PendingCapture.TaskTarget(title: "", destination: .do)
+        let link = PendingCapture(kind: .link, url: "https://example.com/a", task: target)
+        let stored = model.addCaptures([(image, try png()), (link, nil)])
+        #expect(stored.count == 3)
+        #expect(media.file(for: image.id) != nil && captures.all().isEmpty)
+        let task = try #require(try store.item(target.id))
+        #expect(task.kind == .task && task.quadrant == .do && task.title == "https://example.com/a" && task.body.contains("nook://item/\(link.id)"))
+        #expect(try store.item(image.id)?.inboxAt != nil)
+    }
 }
