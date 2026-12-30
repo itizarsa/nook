@@ -87,7 +87,8 @@ struct Palette: View {
                 .opacity(0).frame(width: 0, height: 0)
                 .accessibilityHidden(true)
         }
-        .onAppear { focused = true }
+        // After this frame, so the list under it has let go of the keys.
+        .onAppear { DispatchQueue.main.async { focused = true } }
     }
 
     func heading(_ s: String) -> some View {

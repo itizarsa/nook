@@ -16,15 +16,22 @@ struct RowKeys: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .focusable()
+            // Keys only: a click mustn't take focus, or it fights row drags and the palette's field.
+            .focusable(interactions: .edit)
             .focusEffectDisabled()
             .focused($focused)
-            .onAppear { focused = true }
-            .onChange(of: ui.paletteOpen) { if !ui.paletteOpen { focused = true } }
-            .onChange(of: current) { if current != nil, !editingText { focused = true } }
+            .onAppear { claim() }
+            .onChange(of: ui.paletteOpen) { if ui.paletteOpen { focused = false } else { claim() } }
+            .onChange(of: current) { if current != nil, !editingText { claim() } }
             .onKeyPress(.downArrow) { step(1) }
             .onKeyPress(.upArrow) { step(-1) }
-            .onKeyPress(.return) { act { open($0.id) } }
+            .onKeyPress(.return) {
+                act { item in
+                    open(item.id)
+                    // The opened detail's title field would take the keys (⌫ would edit it); keep them here.
+                    DispatchQueue.main.async { claim() }
+                }
+            }
             .onKeyPress(.space) {
                 act { item in
                     guard item.kind == .task else { return }
@@ -37,6 +44,9 @@ struct RowKeys: ViewModifier {
                 MediaDrop.capture(providers, to: .inbox, model: model) { ui.toast($0) }
             }
     }
+
+    /// Takes the keys unless the palette has them.
+    func claim() { if !ui.paletteOpen { focused = true } }
 
     /// A text field or editor has the keys.
     var editingText: Bool { NSApp.keyWindow?.firstResponder is NSText }

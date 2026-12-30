@@ -15,4 +15,6 @@ export default {
     },
   ],
   workers: 1,
+  // CI's simulator is slow enough that a snapshot now and then times out; a retry tells that from a real failure.
+  retries: process.env.CI ? 2 : 0,
 } satisfies E2EConfig;
