@@ -4,7 +4,7 @@
 
 ios
 
-Native Apple app: macOS 15+ (primary, SwiftUI + AppKit) and iOS 18+ (SwiftUI + UIKit), sharing one Swift package. HTML prototypes are review artifacts kept outside the repo.
+Native Apple app: macOS 27+ (primary, SwiftUI + AppKit) and iOS 27+ (SwiftUI + UIKit), sharing one Swift package. HTML prototypes are review artifacts kept outside the repo.
 
 ## Stack
 

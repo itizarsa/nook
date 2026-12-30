@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "NookKit",
-    platforms: [.macOS(.v15), .iOS(.v18)],
+    platforms: [.macOS("27.0"), .iOS("27.0")],
     products: [.library(name: "NookKit", targets: ["NookKit"])],
     dependencies: [
         .package(url: "https://github.com/groue/GRDB.swift.git", from: "7.0.0"),

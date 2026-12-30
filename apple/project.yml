@@ -2,8 +2,8 @@ name: Nook
 options:
   bundleIdPrefix: dev.itizarsa.nook
   deploymentTarget:
-    macOS: "15.0"
-    iOS: "18.0"
+    macOS: "27.0"
+    iOS: "27.0"
   createIntermediateGroups: true
 settings:
   base:
