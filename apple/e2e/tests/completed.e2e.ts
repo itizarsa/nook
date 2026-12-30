@@ -11,9 +11,12 @@ test('ticking a task moves it to Completed, and un-ticking moves it back', async
   await expect(screen.getByTestId('task.Pay electricity bill')).toBeHidden();
 
   await screen.getByTestId('completed.toggle').tap();
+  // Opened, the section runs under the capture bar; scroll it clear before tapping a row.
+  await screen.scrollTo('bottom');
   await expect(screen.getByTestId('task.Pay electricity bill')).toBeVisible();
   await screen.getByTestId('check.Pay electricity bill').tap();
 
+  await screen.scrollTo('top');
   await expect(screen.getByTestId('count.todo')).toHaveText('5');
   await expect(screen.getByTestId('section.completed')).toBeHidden();
 });

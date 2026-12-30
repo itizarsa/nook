@@ -67,7 +67,11 @@ test('the Note pill files the capture in Notes, not the Inbox', async ({ app, sc
   await app.open();
 
   await screen.getByTestId('capture').fill('Gift ideas for Mum');
-  await screen.getByTestId('capture.note').tap();
+  // The pills slide in with the keyboard; a tap during that slide can miss, so retry until Note is selected.
+  await expect(async () => {
+    await screen.getByTestId('capture.note').tap();
+    await expect(screen.getByTestId('capture.note')).toBeSelected({ timeout: 1500 });
+  }).toPass({ timeout: 10000 });
   await screen.getByTestId('capture.send').tap();
 
   await expect(screen.getByTestId('toast').first()).toHaveText('Added to Notes');
