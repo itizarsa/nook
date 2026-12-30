@@ -112,6 +112,12 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
   whiteboard placeholder until it loads (rows' `KindThumb`, Mac Library cards).
 - **MentionToken**: inline chip for an @mention. Task mentions use the quadrant colour, others cobalt with
   an icon per kind (link, note, day).
+- **MentionSuggestions** (`apple/Shared/MentionPicker.swift`): typing `@` and a letter in any body editor (Mac
+  notes, item and task detail, the day note; iPhone note edit, task note, the Edit sheet, the Today day note) lists
+  up to 8 matching items of any kind under the editor, each a kind glyph on its tint, the title and the kind. Click
+  or tap one, or ↑↓ then ↵ or Tab, to replace `@query` with `@[title](nook://item/<id>)`; esc, or a space when
+  nothing matches, closes it. Editors show that token as raw markdown while editing. The Share Extension has no item
+  store, so its note field has no picker.
 - **NoteBody**: renders `##` headings, `- [ ]` / `- [x]` checklists (tappable) and paragraphs with mentions.
   Raw markdown never shows.
 - **BacklinkCard**: the note or task that mentions this one, with a snippet. Tapping it opens
@@ -235,7 +241,7 @@ diamond (the Do mark). `apple/Design/render.sh` renders the asset catalogs, the 
   `notes.search`, `detail.schedule.clear`, `day.<yyyy-MM-dd>`, `menubar.*`, …); keep them stable. iPhone adds
   `open.<title>` (a task row's tap target), `taskDetail`, `detail.quadrant.<q>`, `detail.schedule[.date|.clear]`,
   `detail.share`, `matrix.swipe.<q>`, `matrix.add`, `today.add`, `today.note.edit`, `block.<title>`,
-  `backlink.<title>`, `note.edit[.title|.body]`, `note.done`, `search.open`, `search.field`, `search.<title>`,
+  `backlink.<title>`, `mention.suggestions`, `mention.<title>`, `note.edit[.title|.body]`, `note.done`, `search.open`, `search.field`, `search.<title>`,
   `capture.mic`.
 - Quadrants differ by glyph shape as well as colour; task checks read "Done: <title>".
 - Text contrast is checked in Light and Dark.

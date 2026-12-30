@@ -56,7 +56,7 @@ struct DayNoteBody: View {
     var size: CGFloat
     var body: some View {
         let text = model.snapshot.dayNote?.body ?? ""
-        ClickToEdit(text: text, placeholder: "Write a note for this day", size: size, save: { model.setDayNote($0) }) {
+        ClickToEdit(text: text, placeholder: "Write a note for this day", size: size, itemID: model.snapshot.dayNote?.id, save: { model.setDayNote($0) }) {
             MentionFlow(text, size: size)
         }
         .id(dayString(model.selectedDate))
@@ -144,7 +144,7 @@ struct DetailPanel: View {
                 TagEditor(item: item).id(item.id)
                 if item.kind == .link, let url = item.url { linkActions(url) }
                 ClickToEdit(text: item.body, placeholder: item.kind == .text ? "Add text" : "Add a note",
-                            size: item.kind == .text ? 14 : 13.5, save: { model.edit(item.id, title: item.title, body: $0) }) {
+                            size: item.kind == .text ? 14 : 13.5, itemID: item.id, save: { model.edit(item.id, title: item.title, body: $0) }) {
                     Text(mentionText(item.body)).font(.system(size: item.kind == .text ? 14 : 13.5))
                         .foregroundStyle(item.kind == .text ? Theme.ink : Theme.ink2).lineSpacing(4)
                 }

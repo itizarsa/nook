@@ -11,6 +11,8 @@ struct TaskDetailScreen: View {
 
     @State var title = ""
     @State var note = ""
+    @State var picker = MentionPicker()
+    @State var selection: TextSelection?
     @State var loaded = false
     @FocusState var field: Field?
 
@@ -41,11 +43,12 @@ struct TaskDetailScreen: View {
                         .onSubmit { field = nil }
                         .accessibilityIdentifier("detail.title")
                 }
-                TextField("Add a note", text: $note, axis: .vertical)
+                TextField("Add a note", text: $note, selection: $selection, axis: .vertical)
                     .font(.system(size: 15)).foregroundStyle(Theme.ink2).lineSpacing(4)
                     .lineLimit(1...12)
                     .focused($field, equals: .note)
                     .accessibilityIdentifier("detail.note")
+                    .mentionPicker(picker, text: $note, selection: $selection, excluding: item.id)
                 if !item.tags.isEmpty {
                     HStack(spacing: 6) { ForEach(item.tags, id: \.self) { TagChip(text: "#\($0)") } }
                 }

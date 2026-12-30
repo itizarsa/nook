@@ -120,6 +120,8 @@ struct NoteScreen: View {
     @State var started = false
     @State var title = ""
     @State var text = ""
+    @State var picker = MentionPicker()
+    @State var selection: TextSelection?
     @FocusState var field: Field?
 
     enum Field { case title, body }
@@ -143,11 +145,12 @@ struct NoteScreen: View {
                         .font(.system(size: 24, weight: .bold)).tracking(-0.4).foregroundStyle(Theme.ink).padding(.bottom, 10)
                         .focused($field, equals: .title)
                         .accessibilityIdentifier("note.edit.title")
-                    TextField("Write, @mention, - [ ] check", text: $text, axis: .vertical)
+                    TextField("Write, @mention, - [ ] check", text: $text, selection: $selection, axis: .vertical)
                         .font(.system(size: 15)).foregroundStyle(Theme.ink).lineSpacing(4)
                         .lineLimit(8...)
                         .focused($field, equals: .body)
                         .accessibilityIdentifier("note.edit.body")
+                        .mentionPicker(picker, text: $text, selection: $selection, excluding: id)
                 } else {
                     Text(current.title).font(.system(size: 24, weight: .bold)).tracking(-0.4).foregroundStyle(Theme.ink).padding(.bottom, 10)
                         .accessibilityAddTraits(.isHeader)

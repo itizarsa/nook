@@ -35,7 +35,7 @@ Everything the owner and their agents capture lands in ONE inbox. Notes, tasks, 
 
 ## Capabilities and Constraints
 
-- Item kinds: note, task, link, image, video, text. Fields: title, body, meta JSON. Link table for mentions and backlinks. A Day is a note for a date with time blocks pointing at items.
+- Item kinds: note, task, link, image, video, text. Fields: title, body, meta JSON. Link table for mentions and backlinks. Typing `@` in any body editor picks an item to mention; the clients index a body's mentions on save (as the server does on push), so "Mentioned in" shows offline. A Day is a note for a date with time blocks pointing at items.
 - Tasks live in four Eisenhower quadrants: Do, Plan, Delegate, Drop.
 - Sidebar: Inbox, Matrix, Notes, Library (no Today screen on the Mac: the day plan is the Inbox's side panel, and tasks get a date and time in their detail); group Library (Links, Images, Videos, Text). No Agents or Quadrants section: the Matrix shows quadrants.
 - Inbox groups: To do, Saved. Done tasks leave To do and the Matrix quadrants for one Completed section (collapsed, with Clear).

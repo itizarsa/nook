@@ -257,6 +257,8 @@ struct EditItemSheet: View {
     let item: Item
     @State var title = ""
     @State var note = ""
+    @State var picker = MentionPicker()
+    @State var selection: TextSelection?
     @State var tags = ""
 
     var body: some View {
@@ -267,8 +269,9 @@ struct EditItemSheet: View {
                         .accessibilityIdentifier("detail.edit.title")
                 }
                 Section(item.kind == .text ? "Text" : "Note") {
-                    TextField(item.kind == .text ? "Text" : "Add a note", text: $note, axis: .vertical).lineLimit(3...14)
+                    TextField(item.kind == .text ? "Text" : "Add a note", text: $note, selection: $selection, axis: .vertical).lineLimit(3...14)
                         .accessibilityIdentifier("detail.edit.note")
+                        .mentionPicker(picker, text: $note, selection: $selection, excluding: item.id)
                 }
                 .listRowBackground(Theme.surface)
                 Section("Tags") {

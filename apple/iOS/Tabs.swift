@@ -13,6 +13,8 @@ struct TodaySection: View {
     @AppStorage("inboxTodayOpen") var open = false
     @State var editingNote = false
     @State var noteText = ""
+    @State var notePicker = MentionPicker()
+    @State var noteSelection: TextSelection?
     @FocusState var noteFocused: Bool
 
     var body: some View {
@@ -98,11 +100,12 @@ struct TodaySection: View {
                     .accessibilityIdentifier(editingNote ? "today.note.save" : "today.note.edit")
             }
             if editingNote {
-                TextField("Write about this day, @mention anything", text: $noteText, axis: .vertical)
+                TextField("Write about this day, @mention anything", text: $noteText, selection: $noteSelection, axis: .vertical)
                     .font(.system(size: 14)).foregroundStyle(Theme.ink)
                     .lineLimit(3...6)
                     .focused($noteFocused)
                     .accessibilityIdentifier("today.note.field")
+                    .mentionPicker(notePicker, text: $noteText, selection: $noteSelection, excluding: s.dayNote?.id)
             } else if let note = s.dayNote, !note.body.isEmpty {
                 MentionFlow(note.body, size: 14)
             } else {

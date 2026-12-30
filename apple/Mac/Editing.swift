@@ -29,23 +29,28 @@ struct EditableTitle: View {
     }
 }
 
-/// Rendered text that turns into an editor on click. Saves when focus leaves or on esc.
+/// Rendered text that turns into an editor on click. Saves when focus leaves or on esc. Typing `@` offers items to
+/// mention (`MentionPicker`); esc closes the suggestions before it ends editing.
 struct ClickToEdit<Rendered: View>: View {
     let text: String
     let placeholder: String
     var size: CGFloat = 13.5
     /// The click target and editor fill at least this height, so a click anywhere below the text edits.
     var minHeight: CGFloat = 0
+    /// The item being edited, left out of its own mention suggestions.
+    var itemID: String? = nil
     let save: (String) -> Void
     @ViewBuilder let rendered: Rendered
     @State var editing = false
     @State var draft = ""
+    @State var selection: TextSelection?
+    @State var picker = MentionPicker()
     @FocusState var focused: Bool
 
     var body: some View {
         Group {
             if editing {
-                TextEditor(text: $draft)
+                TextEditor(text: $draft, selection: $selection)
                     .font(.system(size: size))
                     .foregroundStyle(Theme.ink)
                     .scrollContentBackground(.hidden)
@@ -53,7 +58,8 @@ struct ClickToEdit<Rendered: View>: View {
                     .frame(minHeight: max(size * 6, minHeight), alignment: .topLeading)
                     .padding(.horizontal, -5)
                     .focused($focused)
-                    .onExitCommand { focused = false }
+                    .onExitCommand { if picker.isShown { picker.dismiss() } else { focused = false } }
+                    .mentionPicker(picker, text: $draft, selection: $selection, excluding: itemID)
                     .onChange(of: focused) { if !focused { finish() } }
                     .onDisappear { if editing { finish() } }
             } else {
@@ -75,6 +81,7 @@ struct ClickToEdit<Rendered: View>: View {
 
     func start() {
         draft = text
+        selection = nil
         editing = true
         DispatchQueue.main.async { focused = true }
     }
