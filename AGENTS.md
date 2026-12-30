@@ -10,7 +10,7 @@ Personal capture, Eisenhower tasks, day planner, and one inbox that coding agent
 
 ## Rules
 
-- Swift builds, simulators and the macOS app need a Mac or the `macos-15` GitHub runner. The Linux devbox can build and test `backend/` only.
+- Swift builds, simulators and the macOS app need a Mac or the `xcode-27` GitHub runner. The Linux devbox can build and test `backend/` only.
 - Deploy prod (`nook.arshath.me`) only when the owner asks. State is in the Cloudflare state store `alchemy-state-store`, so any machine logged in with `bun alchemy profile edit --add Cloudflare` (once, in a browser) can deploy; `alchemy dev` and the tests keep local state. Command: `cd backend && mise x node@26.15.1 -- bun alchemy deploy --stage prod --no-input --yes < /dev/null`. Tests use local emulation (`alchemy dev`).
 - "Push to main" or "release" means the whole ship: push to `main`, deploy the backend to prod, tag a release, and bump the brew cask. Deploy before the apps ship, since new app builds may expect the new server.
 - Releases: push a `v*` tag; `release.yml` publishes the Mac zip and `testflight.yml` uploads the iOS app to TestFlight; then bump `Casks/nook.rb` in github.com/itizarsa/homebrew-tap.

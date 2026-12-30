@@ -175,9 +175,12 @@ final class UIState {
     func toastDeleted(_ message: String, model: NookModel) {
         if let undoManager = NSApp.mainWindow?.undoManager ?? NSApp.keyWindow?.undoManager {
             undoManager.registerUndo(withTarget: model) { [weak self] model in
-                guard model.canUndoDelete else { return }
-                model.undoDelete()
-                self?.toast("Restored")
+                // AppKit runs undo on the main thread.
+                MainActor.assumeIsolated {
+                    guard model.canUndoDelete else { return }
+                    model.undoDelete()
+                    self?.toast("Restored")
+                }
             }
             undoManager.setActionName("Delete")
         }
