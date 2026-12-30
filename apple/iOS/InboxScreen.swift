@@ -11,7 +11,7 @@ struct InboxScreen: View {
 
     var body: some View {
         let inbox = model.snapshot.inbox
-        let todoOpen = inbox.todo.filter { !$0.isDone }.count
+        let todoOpen = inbox.todo.count
         NavigationStack {
             List {
                 Section {
@@ -41,6 +41,7 @@ struct InboxScreen: View {
                     } header: {
                         GroupLabel(title: "To do", count: inbox.todo.count, id: "todo")
                     }
+                    CompletedSection(tasks: inbox.completed, inboxOnly: true)
                 }
                 if scope != .todo {
                     Section {

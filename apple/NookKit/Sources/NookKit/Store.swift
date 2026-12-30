@@ -94,6 +94,16 @@ public struct Store: Sendable {
         try save(item)
     }
 
+    /// Soft-deletes every done task (only those in the Inbox when `inboxOnly`), the Completed section's Clear.
+    /// Returns how many it deleted.
+    @discardableResult
+    public func clearCompleted(inboxOnly: Bool = false) throws -> Int {
+        var done = try db.writer.read { try Queries.completed($0) }
+        if inboxOnly { done = done.filter { $0.inboxAt != nil } }
+        for item in done { try delete(item.id) }
+        return done.count
+    }
+
     public func toggleDone(_ id: String) throws {
         guard var item = try self.item(id) else { return }
         item.doneAt = item.doneAt == nil ? nowMillis() : nil

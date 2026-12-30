@@ -3,15 +3,18 @@ import GRDB
 
 /// The Inbox, grouped as in PRODUCT.md.
 public struct Inbox: Equatable, Sendable {
+    /// Open tasks.
     public var todo: [Item] = []
     public var saved: [Item] = []
+    /// Done tasks, out of To do and into the Completed section, newest done first.
+    public var completed: [Item] = []
 
     public init() {}
 
     /// Open Do tasks, the "N tasks to do today" number.
-    public var doOpen: Int { todo.filter { $0.quadrant == .do && !$0.isDone }.count }
+    public var doOpen: Int { todo.filter { $0.quadrant == .do }.count }
     /// Items still waiting in the Inbox (the sidebar count).
-    public var openCount: Int { todo.filter { !$0.isDone }.count + saved.count }
+    public var openCount: Int { todo.count + saved.count }
 }
 
 public enum Queries {
@@ -26,24 +29,30 @@ public enum Queries {
         for item in rows {
             switch item.kind {
             case .task:
-                inbox.todo.append(item)
+                if item.isDone { inbox.completed.append(item) } else { inbox.todo.append(item) }
             default:
                 if item.day == nil { inbox.saved.append(item) }
             }
         }
+        inbox.completed.sort { ($0.doneAt ?? 0) > ($1.doneAt ?? 0) }
         return inbox
     }
 
-    /// Tasks by quadrant, open first.
+    /// Open tasks by quadrant. Done tasks are in `completed`.
     public static func matrix(_ db: Database) throws -> [Quadrant: [Item]] {
         let tasks = try Item
-            .filter(sql: "deletedAt IS NULL AND kind = 'task' AND quadrant IS NOT NULL")
-            .order(sql: "doneAt IS NOT NULL, createdAt")
+            .filter(sql: "deletedAt IS NULL AND kind = 'task' AND quadrant IS NOT NULL AND doneAt IS NULL")
+            .order(sql: "createdAt")
             .fetchAll(db)
         var out: [Quadrant: [Item]] = [:]
         for q in Quadrant.allCases { out[q] = [] }
         for t in tasks { if let q = t.quadrant { out[q, default: []].append(t) } }
         return out
+    }
+
+    /// Done tasks across all quadrants, newest done first: the Matrix's Completed section.
+    public static func completed(_ db: Database) throws -> [Item] {
+        try Item.filter(sql: "deletedAt IS NULL AND kind = 'task' AND doneAt IS NOT NULL").order(sql: "doneAt DESC").fetchAll(db)
     }
 
     public static func blocks(_ db: Database, date: String) throws -> [Block] {

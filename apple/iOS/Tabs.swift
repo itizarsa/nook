@@ -112,6 +112,7 @@ struct MatrixTab: View {
                         Text("Swipe to move").font(.system(size: 11)).foregroundStyle(Theme.ink3).textCase(nil)
                     }
                 }
+                CompletedSection(tasks: s.completed)
             }
             .alcoveList()
             .animation(Motion.pick(Motion.move, reduce: reduceMotion), value: tasks)

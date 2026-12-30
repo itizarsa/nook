@@ -100,12 +100,41 @@ struct QueriesTests {
         let now = Date()
         try SampleData.load(into: db, now: now)
         let matrix = try db.writer.read(Queries.matrix)
-        #expect(Quadrant.allCases.map { matrix[$0]?.count ?? 0 } == [4, 5, 2, 4])
-        #expect(Quadrant.allCases.map { q in matrix[q]?.filter { !$0.isDone }.count ?? 0 } == [3, 5, 2, 4])
+        #expect(Quadrant.allCases.map { matrix[$0]?.count ?? 0 } == [3, 5, 2, 4], "done tasks leave the quadrants")
+        #expect(try db.writer.read(Queries.completed).count == 1)
         let today = dayString(now)
         let blocks = try db.writer.read { try Queries.blocks($0, date: today) }
         #expect(blocks.map(\.startMin) == [510, 585, 660, 780, 870, 960])
         #expect(try db.writer.read { try Queries.dayNote($0, date: today) } != nil)
+    }
+
+    @Test func doneTasksMoveToCompletedAndClear() throws {
+        let db = try AppDatabase.inMemory()
+        let store = Store(db)
+        let inboxTask = try store.addTask(title: "Pay rent", quadrant: .do)
+        var filed = try store.addTask(title: "Book flights", quadrant: .plan)
+        try store.file(filed.id)
+        filed = try #require(try store.item(filed.id))
+        let open = try store.addTask(title: "Call mum", quadrant: .do)
+
+        try store.toggleDone(inboxTask.id)
+        try store.toggleDone(filed.id)
+        var inbox = try db.writer.read(Queries.inbox)
+        #expect(inbox.todo.map(\.id) == [open.id] && inbox.completed.map(\.id) == [inboxTask.id])
+        #expect(inbox.openCount == 1)
+        #expect(try db.writer.read(Queries.matrix)[.do]?.map(\.id) == [open.id])
+        #expect(Set(try db.writer.read(Queries.completed).map(\.id)) == [inboxTask.id, filed.id], "one Completed list across quadrants")
+
+        try store.toggleDone(inboxTask.id)
+        inbox = try db.writer.read(Queries.inbox)
+        #expect(inbox.completed.isEmpty && inbox.todo.contains { $0.id == inboxTask.id }, "un-ticking moves it back")
+        try store.toggleDone(inboxTask.id)
+
+        #expect(try store.clearCompleted(inboxOnly: true) == 1)
+        #expect(try store.item(inboxTask.id)?.deletedAt != nil && store.item(filed.id)?.deletedAt == nil, "Inbox Clear leaves filed tasks")
+        #expect(try store.clearCompleted() == 1)
+        #expect(try store.item(filed.id)?.deletedAt != nil, "deletes are soft so they sync")
+        #expect(try db.writer.read(Queries.completed).isEmpty && store.item(open.id)?.deletedAt == nil)
     }
 
     @Test func captureKinds() throws {

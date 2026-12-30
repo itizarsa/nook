@@ -32,6 +32,8 @@ struct MatrixView: View {
             .background(Theme.surface)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
+
+            CompletedSection(tasks: s.completed, maxHeight: 240).padding(.top, 14)
         }
         .padding(.horizontal, 26).padding(.vertical, 18)
         .sensoryFeedback(.alignment, trigger: hovered)

@@ -15,6 +15,8 @@ public struct Snapshot: Equatable, Sendable {
     public var dayNote: Item?
     public var notes: [Item] = []
     public var library: [Item] = []
+    /// Done tasks across all quadrants, newest done first.
+    public var completed: [Item] = []
     public init() {}
 
     public func openCount(_ q: Quadrant) -> Int { matrix[q]?.filter { !$0.isDone }.count ?? 0 }
@@ -123,6 +125,7 @@ public final class NookModel {
             s.dayNote = try Queries.dayNote(db, date: date)
             s.notes = try Queries.notes(db)
             s.library = try Queries.library(db)
+            s.completed = try Queries.completed(db)
             return s
         }
         cancellable = observation.start(in: db.writer, scheduling: .immediate, onError: { error in
@@ -196,6 +199,14 @@ public final class NookModel {
 
     /// Files an item out of the Inbox.
     public func file(_ id: String) { perform { try $0.file(id) } }
+
+    /// Deletes every done task (only the Inbox's when `inboxOnly`), soft so it syncs. Returns how many.
+    @discardableResult
+    public func clearCompleted(inboxOnly: Bool = false) -> Int {
+        var n = 0
+        perform { n = try $0.clearCompleted(inboxOnly: inboxOnly) }
+        return n
+    }
 
     /// Deletes an item (soft, so it syncs).
     public func delete(_ id: String) { perform { try $0.delete(id) } }

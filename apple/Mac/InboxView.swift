@@ -19,6 +19,7 @@ struct InboxView: View {
                         if inbox.todo.isEmpty { EmptyRow("No tasks. Capture one with ⌘K, or ⌘↵ to drop it straight into Do.") }
                     }
                     .padding(.bottom, 22)
+                    CompletedSection(tasks: inbox.completed, inboxOnly: true).padding(.bottom, 22)
                 }
                 if show(.saved) {
                     SectionRule(title: "Saved", count: inbox.saved.count, id: "saved").padding(.bottom, 8)
@@ -52,7 +53,7 @@ struct ScopeBar: View {
     @Namespace var ns
 
     var body: some View {
-        let todo = inbox.todo.filter { !$0.isDone }.count
+        let todo = inbox.todo.count
         HStack(spacing: 2) {
             segment(nil, "All", todo + inbox.saved.count)
             segment(.todo, "To do", todo)
@@ -93,7 +94,7 @@ struct LoadReadout: View {
     var body: some View {
         HStack(spacing: 10) {
             ForEach(Quadrant.allCases, id: \.self) { q in
-                let n = inbox.todo.filter { $0.quadrant == q && !$0.isDone }.count
+                let n = inbox.todo.filter { $0.quadrant == q }.count
                 if n > 0 {
                     HStack(spacing: 5) {
                         QuadrantGlyph(quadrant: q, size: 11)

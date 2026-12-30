@@ -112,13 +112,16 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
 - **Sidebar**: Inbox, Matrix, Notes, Library; then Library kinds with mono counts. Its toggle (⌃⌘S) sits in the title band beside the traffic lights in both states, so it never moves; collapsed, the sidebar is a 56pt icon rail with names and counts in tooltips.
   Footer shows the account host with a "MCP" chip when signed in, or the sign-in prompt.
 - **Inbox**: scope bar (All, To do, Saved), quadrant load readout ("3 Do · 1 Plan · 1 Del"), To do and Saved
-  sections. The side panel shows Today (week strip, "Add a task", timeline, day note) or the selected item's detail,
+  sections, then Completed (done tasks, collapsed, Clear). The side panel shows Today (week strip, "Add a task", timeline, day note) or the selected item's detail,
   with Delete beside its title.
 - **Matrix**: one continuous 2×2 plane with axis labels (urgent → , important ↑) and a crosshair. Drags track
   the pointer 1:1, lift the row (scale 1.02, tilt −1.8°), glow the target quadrant and land with momentum
   (`Motion.project`). Every row also has "Move to" accessibility actions. Click a task for its detail beside the
   plane (Schedule gives it a date and time); each quadrant ends in an "Add a task" field. Rows show when they're
-  scheduled.
+  scheduled. Done tasks leave the quadrants for one Completed section under the plane, shared by all four.
+- **Completed**: a section rule with a disclosure chevron and the count, collapsed by default, and a Clear
+  button that deletes every done task in it (soft, after a confirmation dialog, then a toast). Un-ticking a
+  task sends it back to its list.
 - **Notes**: a 284pt list (title, mono date, snippet, backlink count) beside the note: eyebrow
   ("EDITED … · N MENTIONS · N BACKLINKS"), title, body, "Mentioned in" cards.
 - **Library**: kind segments over a card grid.
@@ -136,10 +139,11 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
 
 - **TabView**: Inbox (badge: open Do count), Today, Matrix, Notes, Library.
 - **Inbox**: header with Settings, segmented To do / Saved, inset grouped sections, and a capture bar in the
-  bottom safe area that expands to destination pills, mic and send.
+  bottom safe area that expands to destination pills, mic and send. Done tasks sit in a Completed section under
+  To do, as on the Mac (collapsed, Clear with a confirmation dialog).
 - **Today**: week strip, timeline card, day note card.
 - **Matrix**: a 2×2 switcher of quadrant cards (count, job) over the selected quadrant's list. Rows swipe,
-  or use the row menu's Move to.
+  or use the row menu's Move to. Done tasks leave the lists for one Completed section below, for all quadrants.
 - **Row menu**: long-press any row for a hand-drawn card (not the system menu) matching the Mac right-click
   menu: copy, done, Move to and Schedule (drill-in pages), Move out of Inbox, Delete. It drops below the row,
   trailing-aligned, over a dimmed backdrop that closes it.
