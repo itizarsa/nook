@@ -135,8 +135,7 @@ struct Palette: View {
         switch opt {
         case .item(let item)?:
             close()
-            ui.screen = item.kind == .note && item.inboxAt == nil ? .notes : .inbox
-            if ui.screen == .inbox { ui.selection = item.id }
+            ui.show(item.id, model: model)
         case .capture(let d)?:
             guard !q.isEmpty else { return }
             model.capture(q, to: d)

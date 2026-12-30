@@ -35,6 +35,7 @@ struct InboxView: View {
             .padding(.horizontal, 26).padding(.top, 14).padding(.bottom, 40)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .rowKeys((show(.todo) ? inbox.todo.map(\.id) : []) + (show(.saved) ? inbox.saved.map(\.id) : []), ui: ui)
         .accessibilityIdentifier("inbox")
         .sidePanel(ui.inspectorShown) {
             if let id = ui.selection, let item = model.item(id) {

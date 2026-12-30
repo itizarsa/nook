@@ -28,7 +28,7 @@ Everything the owner and their agents capture lands in ONE inbox. Notes, tasks, 
 
 ## Operating Context
 
-- Mac: global ⌘⇧Space capture panel, menu bar, ⌘K "Search, or capture anything".
+- Mac: global ⌘⇧Space capture panel, a menu bar item (capture with the destination pills, today's blocks, sync status), ⌘K "Search, or capture anything". Images, videos and links dropped or pasted onto the window or the capture panel take the Share Extension's path (kept as full copies, sent to the panel's destination).
 - iPhone: Share Extension (images, videos, links, text kept as full copies, with an optional note; sent to the Inbox, a Do, Plan or Today task, or a Note filed in Notes), Shortcuts. The extension works offline: it leaves each share in the App Group and the app files it into the Inbox and uploads the media.
 - Agents (local and on a remote EC2 devbox) connect over MCP to capture, search and read items.
 

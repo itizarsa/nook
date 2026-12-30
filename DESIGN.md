@@ -142,18 +142,31 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
 - **Completed**: a section rule with a disclosure chevron and the count, collapsed by default, and a Clear
   button that deletes every done task in it (soft, then a toast with Undo). Un-ticking a
   task sends it back to its list.
-- **Notes**: a 284pt list (title, mono date, snippet, backlink count) beside the note: eyebrow
+- **Notes**: a 284pt list (search field filtering by title and body, then title, mono date, snippet, backlink count) beside the note: eyebrow
   ("EDITED … · N MENTIONS · N BACKLINKS", with Move to Library at its trailing edge), title, body, "Mentioned in" cards.
 - **Library**: kind segments over a card grid.
 - **⌘K palette**: frosted panel, search plus capture. Typed text offers Inbox, Do, Plan, Today and Note rows (Note files it in Notes); ↑↓ and ↵
-  pick one, ⌘↵ is Do. Capturing keeps the current screen.
+  pick one, ⌘↵ is Do. Capturing keeps the current screen. Opening a match (or clicking an @mention) shows a note on
+  the Notes screen and anything else in the current screen's detail (the Inbox's side panel from Notes).
 - **Editing**: clicking a row opens its detail, never the browser. Titles edit in place; a note, text or day note
   turns into an editor on click and saves when focus leaves. Every item row and card has a right-click menu: Open,
   Open in Browser and Copy Link (links), Copy Text, Mark as Done, Move to and Schedule (tasks), Move to Notes
   (text) or Move to Library (notes), Move out of Inbox, Delete; native menus, each item with an SF Symbol.
 - **⌘⇧Space capture HUD**: a 680pt frosted (`.hudWindow`) panel from anywhere. Destination pill on the
   trailing edge, chips for ↵ Inbox, ⌘1 Do, ⌘2 Plan, ⌘T Today, ⌘N Note (Today adds a 30-minute block at the next free
-  half hour; Note files a note in Notes, first line as its title). A clipboard URL is offered as a link capture.
+  half hour; Note files a note in Notes, first line as its title). A clipboard URL or image is offered ("Clipboard URL
+  ready"); ↵ on the empty field saves it to the chosen destination. Dropping images, videos or links on the HUD
+  saves them there too, the typed text naming the task or note.
+- **Drops and paste**: images, videos and web links dropped on the window (a dashed cobalt outline while hovering) or
+  pasted (⌘V) on a focused list land in the Inbox through the Share Extension's capture path; other files are refused
+  with a toast.
+- **Row keys**: in the Inbox, Matrix, Notes and Library lists ↑↓ move the highlight (an open detail follows), Space
+  ticks a task, ⌫ deletes as the row menu does, ↵ opens the detail. Keys typed in a field stay in the field.
+- **Menus**: Go (⌘1–4: Inbox, Matrix, Notes, Library) and Item (Mark as Done ⌘D, Move to, Schedule, Move to Notes,
+  Move to Library, Delete), acting on the open detail, else the highlighted row, else the open note. Delete has no
+  shortcut there: ⌘⌫ belongs to text fields.
+- **Menu bar item**: a tray icon opening a 340pt window: capture field with the Inbox / Do / Plan / Today / Note pills,
+  today's blocks (mono times), then a sync status line with Open Nook.
 
 ## iPhone
 
@@ -203,7 +216,8 @@ diamond (the Do mark). `apple/Design/render.sh` renders the asset catalogs, the 
 
 ## Accessibility
 
-- Identifiers are part of the test contract (`task.<title>`, `scope.<s>`, `quadrant.<q>`, `note.title`, …);
+- Identifiers are part of the test contract (`task.<title>`, `scope.<s>`, `quadrant.<q>`, `note.title`, `notes.new`,
+  `notes.search`, `detail.schedule.clear`, `day.<yyyy-MM-dd>`, `menubar.*`, …);
   keep them stable.
 - Quadrants differ by glyph shape as well as colour; task checks read "Done: <title>".
 - Text contrast is checked in Light and Dark.

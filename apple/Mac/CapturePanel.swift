@@ -46,7 +46,11 @@ final class CaptureState {
     var text = ""
     var destination = CaptureDestination.inbox
     var shown = false
-    var clipboardURL = false
+    /// The clipboard's web URL, which ↵ on an empty field saves as a link.
+    var clipboardURL: String?
+    /// The clipboard holds an image or a file, which ↵ on an empty field saves.
+    var clipboardMedia = false
+    var dropTargeted = false
 }
 
 /// The frosted ⌘⇧Space capsule. A titled NSPanel can become key, so the field takes typing.
@@ -75,14 +79,15 @@ final class CapturePanel {
         panel.contentView = NSHostingView(rootView: CaptureField(model: model, state: state, onDone: { [weak self] message in
             self?.dismiss()
             if let message { onCapture(message) }
-        }))
+        }, toast: onCapture))
     }
 
     func present() {
         state.text = ""
         state.destination = .inbox
-        let clip = NSPasteboard.general.string(forType: .string) ?? ""
-        state.clipboardURL = clip.hasPrefix("http://") || clip.hasPrefix("https://")
+        let clip = (NSPasteboard.general.string(forType: .string) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        state.clipboardURL = (clip.hasPrefix("http://") || clip.hasPrefix("https://")) && !clip.contains(where: \.isWhitespace) ? clip : nil
+        state.clipboardMedia = state.clipboardURL == nil && !MediaDrop.pasteboardProviders().isEmpty
         panel.center()
         panel.setFrameOrigin(NSPoint(x: panel.frame.minX, y: panel.frame.minY + 160))
         panel.makeKeyAndOrderFront(nil)
@@ -108,6 +113,8 @@ struct CaptureField: View {
     let model: NookModel
     @Bindable var state: CaptureState
     let onDone: (String?) -> Void
+    /// A toast that may come after the panel closes (media loads off the main thread).
+    let toast: (String) -> Void
     @FocusState var focused: Bool
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
@@ -116,7 +123,7 @@ struct CaptureField: View {
             HStack(spacing: 12) {
                 Image(systemName: "plus").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
                     .frame(width: 28, height: 28).background(Theme.cobalt, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                TextField("Capture anything", text: $state.text)
+                TextField(prompt, text: $state.text)
                     .textFieldStyle(.plain).font(.system(size: 18))
                     .foregroundStyle(Theme.ink)
                     .focused($focused)
@@ -141,8 +148,11 @@ struct CaptureField: View {
             HStack(spacing: 8) {
                 ForEach(CaptureDestination.allCases, id: \.self) { chip($0) }
                 Spacer()
-                if state.clipboardURL {
-                    Label("Clipboard URL ready", systemImage: "paperclip").font(.system(size: 11.5)).foregroundStyle(Theme.ink3)
+                if state.clipboardURL != nil || state.clipboardMedia {
+                    Label(state.clipboardURL != nil ? "Clipboard URL ready" : "Clipboard image ready", systemImage: "paperclip")
+                        .font(.system(size: 11.5)).foregroundStyle(Theme.ink3)
+                        .help("Press ↵ with the field empty to save it")
+                        .accessibilityIdentifier("capture-panel.clipboard")
                 }
             }
             .padding(.horizontal, 18).frame(height: 44)
@@ -150,6 +160,12 @@ struct CaptureField: View {
         }
         .frame(width: 640)
         .background(VisualEffect().overlay(Theme.surface.opacity(0.82)))
+        .mediaDrop($state.dropTargeted, cornerRadius: 16) { providers in
+            let title = state.text.trimmingCharacters(in: .whitespaces)
+            let accepted = MediaDrop.capture(providers, to: state.destination, title: title, model: model, done: toast)
+            if accepted { state.text = ""; onDone(nil) }
+            return accepted
+        }
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.strongLine.opacity(0.6), lineWidth: 1))
         .shadow(color: .black.opacity(0.3), radius: 30, y: 16)
@@ -191,12 +207,30 @@ struct CaptureField: View {
     func color(_ d: CaptureDestination) -> Color { d.quadrant.map(Theme.q) ?? Theme.cobalt }
     func tint(_ d: CaptureDestination) -> Color { d.quadrant.map(Theme.qTint) ?? Theme.cobaltTint }
 
+    var prompt: String {
+        state.clipboardURL != nil ? "Capture anything, or ↵ to save the clipboard link"
+            : state.clipboardMedia ? "Capture anything, or ↵ to save the clipboard image" : "Capture anything"
+    }
+
     func done(_ d: CaptureDestination) {
         let t = state.text.trimmingCharacters(in: .whitespaces)
-        guard !t.isEmpty else { return onDone(nil) }
+        guard !t.isEmpty else { return captureClipboard(d) }
         model.capture(t, to: d)
         state.text = ""
         onDone(d.toast)
+    }
+
+    /// ↵ on an empty field: the clipboard's link or media, through the share path; otherwise just close.
+    func captureClipboard(_ d: CaptureDestination) {
+        let target = d == .inbox ? nil : PendingCapture.TaskTarget(title: "", destination: d)
+        if let url = state.clipboardURL {
+            let stored = model.addCaptures([(PendingCapture(kind: .link, url: url, task: target), nil)])
+            return onDone(stored.isEmpty ? nil : d.toast)
+        }
+        if state.clipboardMedia {
+            MediaDrop.capture(MediaDrop.pasteboardProviders(), to: d, model: model, done: toast)
+        }
+        onDone(nil)
     }
 }
 

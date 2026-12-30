@@ -85,6 +85,7 @@ struct WeekStrip: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(date.formatted(.dateTime.weekday(.wide).day().month()))
                 .accessibilityAddTraits(on ? .isSelected : [])
+                .accessibilityIdentifier("day.\(dayString(date))")
             }
         }
     }

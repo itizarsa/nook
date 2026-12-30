@@ -44,7 +44,20 @@ struct NookMacApp: App {
                 Button("Quick Capture Panel") { delegate.showCapturePanel() }
                     .keyboardShortcut(.space, modifiers: [.command, .shift])
             }
+            GoCommands(ui: delegate.ui)
+            ItemCommands(model: delegate.model, ui: delegate.ui)
         }
+
+        MenuBarExtra {
+            MenuBarPanel()
+                .environment(delegate.model)
+                .environment(delegate.ui)
+                .tint(Theme.cobalt)
+        } label: {
+            Image(systemName: "tray.full")
+                .accessibilityLabel("Nook")
+        }
+        .menuBarExtraStyle(.window)
 
         Settings {
             SettingsView().environment(delegate.model)
@@ -129,9 +142,11 @@ final class UIState {
     }
     enum Filter: String { case todo, saved }
 
-    var screen: Screen = .inbox { didSet { selection = nil; filter = nil } }
+    var screen: Screen = .inbox { didSet { selection = nil; filter = nil; highlight = nil } }
     var filter: Filter?
     var selection: String?
+    /// The note open on the Notes screen. Kept apart from `selection`, which closes on every screen change.
+    var noteSelection: String?
     /// A row shown as focused without opening its detail (keyboard focus, debug screenshots).
     var highlight: String?
     var inspectorShown = true
@@ -178,10 +193,42 @@ final class UIState {
             openExternally(url)
             return .handled
         }
-        screen = .inbox
+        show(id, model: model)
+        return .handled
+    }
+
+    /// Opens an item where it lives: a note from the Notes list on the Notes screen; anything else in the current
+    /// screen's detail (the Inbox's side panel from Notes, which has none).
+    func show(_ id: String, model: NookModel) {
+        if model.snapshot.notes.contains(where: { $0.id == id }) {
+            screen = .notes
+            noteSelection = id
+            return
+        }
+        if screen == .notes { screen = .inbox }
+        highlight = nil
         selection = id
         inspectorShown = true
-        return .handled
+    }
+
+    /// The item the Item menu and row keys act on: the open detail, else the highlighted row, else the open note.
+    func target(_ model: NookModel) -> Item? {
+        let id = screen == .notes ? noteSelection ?? model.snapshot.notes.first?.id : selection ?? highlight
+        return id.flatMap(model.item).flatMap { $0.deletedAt == nil ? $0 : nil }
+    }
+
+    /// Delete from a row's menu, the Item menu or ⌫: soft, with an Undo toast and ⌘Z.
+    func delete(_ id: String, model: NookModel) {
+        if selection == id { selection = nil }
+        if highlight == id { highlight = nil }
+        if noteSelection == id { noteSelection = nil }
+        model.delete(id)
+        toastDeleted("Deleted", model: model)
+    }
+
+    func move(_ id: String, to kind: Kind, model: NookModel) {
+        model.move(id, to: kind)
+        toast(kind == .note ? "Moved to Notes" : "Moved to Library")
     }
 }
 

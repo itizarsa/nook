@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 
 /// End-to-end checks of the Mac app on the seeded sample data (`-uitest`: fresh in-memory database).
@@ -209,5 +210,75 @@ final class NookMacUITests: XCTestCase {
         app.menuBars.menuBarItems["File"].click()
         app.menuItems["Quick Capture Panel"].firstMatch.click()
         require(app.descendants(matching: .any)["capture-panel.input"])
+    }
+
+    func testCapturePanelSavesTheClipboardURL() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString("https://example.com/nook-clip", forType: .string)
+        app.menuBars.menuBarItems["File"].click()
+        app.menuItems["Quick Capture Panel"].firstMatch.click()
+        let field = app.textFields["capture-panel.input"]
+        require(field)
+        require(app.descendants(matching: .any)["capture-panel.clipboard"])
+        // ↵ on the empty field saves the clipboard's link to the Inbox.
+        field.typeText("\r")
+        waitFor("count.saved", toBe: "5")
+        XCTAssertTrue(app.descendants(matching: .any)["saved.https://example.com/nook-clip"].waitForExistence(timeout: 5))
+    }
+
+    func testCommandKOpensTheChosenNote() {
+        app.typeKey("k", modifierFlags: .command)
+        let field = app.textFields["palette.input"]
+        require(field)
+        // Only the Ledger note's body has this; other notes mention its title.
+        field.typeText("HDFC CSV")
+        // Past the five capture rows to the match.
+        for _ in 0..<5 { field.typeKey(.downArrow, modifierFlags: []) }
+        field.typeText("\r")
+        require(app.descendants(matching: .any)["notes"])
+        waitFor("note.title", toBe: "Ledger March import")
+    }
+
+    func testRowKeysMoveTickOpenAndDelete() {
+        waitFor("count.todo", toBe: "5")
+        // ↓ highlights the first task, Space ticks it.
+        app.typeKey(.downArrow, modifierFlags: [])
+        app.typeKey(" ", modifierFlags: [])
+        waitFor("count.todo", toBe: "4")
+        waitFor("nav.matrix", toBe: "13")
+        // ↵ opens the highlighted row's detail; ⌫ deletes it.
+        app.typeKey(.downArrow, modifierFlags: [])
+        app.typeKey(.return, modifierFlags: [])
+        require(app.descendants(matching: .any)["detail-panel"])
+        app.typeKey(.delete, modifierFlags: [])
+        waitFor("count.todo", toBe: "3")
+        XCTAssertTrue(app.descendants(matching: .any)["toast"].waitForExistence(timeout: 5))
+    }
+
+    func testGoAndItemMenus() {
+        app.typeKey("2", modifierFlags: .command)
+        require(app.descendants(matching: .any)["matrix"])
+        let row = app.descendants(matching: .any)["matrix.task.Pay electricity bill"].firstMatch
+        require(row)
+        row.click()
+        require(app.descendants(matching: .any)["detail-panel"])
+        app.menuBars.menuBarItems["Item"].click()
+        app.menuItems["Mark as Done"].firstMatch.click()
+        waitFor("nav.matrix", toBe: "13")
+        app.typeKey("3", modifierFlags: .command)
+        require(app.descendants(matching: .any)["notes"])
+        app.typeKey("1", modifierFlags: .command)
+        require(app.descendants(matching: .any)["inbox"])
+    }
+
+    func testNotesSearchFiltersTheList() {
+        app.buttons["nav.notes"].firstMatch.click()
+        let search = app.textFields["notes.search"]
+        require(search)
+        search.click()
+        search.typeText("hdfc")
+        XCTAssertTrue(app.descendants(matching: .any)["note.Ledger March import"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["note.Nook data model"].waitForNonExistence(timeout: 5))
+        require(app.buttons["notes.new"])
     }
 }

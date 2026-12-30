@@ -37,6 +37,7 @@ struct MatrixView: View {
         }
         .padding(.horizontal, 26).padding(.vertical, 18)
         .sensoryFeedback(.alignment, trigger: hovered)
+        .rowKeys(Quadrant.allCases.flatMap { s.matrix[$0] ?? [] }.filter { !$0.isDone }.map(\.id), ui: ui)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("matrix")
         .sidePanel(ui.selection != nil) {
@@ -210,7 +211,7 @@ struct MatrixTaskRow: View {
         .zIndex(dragging ? 1 : 0)
         .animation(Motion.pick(Motion.snappy, reduce: reduceMotion), value: moving)
         .contentShape(Rectangle())
-        .onTapGesture { withAnimation(Motion.snappy) { ui.selection = selected ? nil : task.id } }
+        .onTapGesture { withAnimation(Motion.snappy) { ui.highlight = nil; ui.selection = ui.selection == task.id ? nil : task.id } }
         .contextMenu { ItemMenu(item: task) }
         .gesture(
             DragGesture(minimumDistance: 4, coordinateSpace: .named("matrix"))
@@ -242,7 +243,7 @@ struct MatrixTaskRow: View {
         }
     }
 
-    var selected: Bool { ui.selection == task.id }
+    var selected: Bool { ui.selection == task.id || ui.highlight == task.id }
 
     var meta: String {
         if let b = model.snapshot.scheduled[task.id] { return scheduleText(b, calendar: model.calendar) }
@@ -257,11 +258,19 @@ struct MatrixTaskRow: View {
 struct NotesView: View {
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
-    @State var selected: String?
+    @State var query = ""
+
+    /// The notes the search keeps: title or body containing every word typed.
+    var notes: [Item] {
+        let words = query.split(whereSeparator: \.isWhitespace)
+        let all = model.snapshot.notes
+        guard !words.isEmpty else { return all }
+        return all.filter { note in words.allSatisfy { note.title.localizedStandardContains($0) || note.body.localizedStandardContains($0) } }
+    }
 
     var body: some View {
-        let notes = model.snapshot.notes
-        let current = notes.first { $0.id == selected } ?? notes.first
+        let notes = notes
+        let current = notes.first { $0.id == ui.noteSelection } ?? notes.first
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 6) {
@@ -276,14 +285,16 @@ struct NotesView: View {
                     .buttonStyle(.plain)
                     .help("New note")
                     .accessibilityLabel("New note")
+                    .accessibilityIdentifier("notes.new")
                 }
-                .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 10)
+                .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 8)
+                searchField.padding(.horizontal, 12).padding(.bottom, 8)
                 ScrollView {
                     VStack(spacing: 3) {
                         ForEach(Array(notes.enumerated()), id: \.element.id) { i, note in
                             noteRow(note, on: note.id == current?.id, last: i == notes.count - 1)
                         }
-                        if notes.isEmpty { EmptyRow("No notes yet") }
+                        if notes.isEmpty { EmptyRow(query.isEmpty ? "No notes yet" : "No notes match “\(query)”") }
                     }
                     .padding(.horizontal, 10)
                 }
@@ -308,6 +319,9 @@ struct NotesView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .id(current.id)
                         .transition(.opacity)
+                } else if !model.snapshot.notes.isEmpty {
+                    EmptyState(icon: "magnifyingglass", title: "No matches", message: "Try other words, or clear the search.")
+                        .padding(.top, 120)
                 } else {
                     VStack(spacing: 14) {
                         EmptyState(icon: "doc.text", title: "No notes yet",
@@ -318,19 +332,43 @@ struct NotesView: View {
                 }
             }
         }
+        .modifier(RowKeys(ids: notes.map(\.id), current: current?.id,
+                          highlight: { ui.noteSelection = $0 }, open: { ui.noteSelection = $0 }))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("notes")
     }
 
+    var searchField: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "magnifyingglass").font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.ink3)
+            TextField("Search notes", text: $query)
+                .textFieldStyle(.plain).font(.system(size: 12.5))
+                .onExitCommand { query = "" }
+                .accessibilityIdentifier("notes.search")
+            if !query.isEmpty {
+                Button { query = "" } label: {
+                    Image(systemName: "xmark.circle.fill").font(.system(size: 11.5)).foregroundStyle(Theme.ink3)
+                }
+                .buttonStyle(.plain)
+                .help("Clear search")
+                .accessibilityIdentifier("notes.search.clear")
+            }
+        }
+        .padding(.horizontal, 9).frame(height: 28)
+        .background(Theme.subtle, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Theme.line, lineWidth: 0.75))
+    }
+
     func newNote() {
         guard let id = model.newNote() else { return }
-        withAnimation(Motion.snappy) { selected = id }
+        query = ""
+        withAnimation(Motion.snappy) { ui.noteSelection = id }
     }
 
     func noteRow(_ note: Item, on: Bool, last: Bool) -> some View {
         let backlinks = model.backlinks(note.id).count
         return VStack(alignment: .leading, spacing: 0) {
-            Button { withAnimation(Motion.snappy) { selected = note.id } } label: {
+            Button { withAnimation(Motion.snappy) { ui.noteSelection = note.id } } label: {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(note.title).font(.system(size: 13.5, weight: on ? .semibold : .medium)).foregroundStyle(Theme.ink).lineLimit(1)
@@ -450,6 +488,7 @@ struct LibraryView: View {
             }
             .padding(.horizontal, 26).padding(.top, 14).padding(.bottom, 40)
         }
+        .rowKeys(items.map(\.id), ui: ui)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("library")
         .sidePanel(ui.selection != nil) {
@@ -512,7 +551,7 @@ struct LibraryCard: View {
     var body: some View {
         Button {
             // Only the detail panel, as on iPhone: its Open in Browser button opens a link.
-            withAnimation(Motion.snappy) { ui.selection = item.id }
+            withAnimation(Motion.snappy) { ui.highlight = nil; ui.selection = item.id }
         } label: { card }
         .buttonStyle(.plain)
         .onHover { h in withAnimation(Motion.snappy) { hover = h } }
@@ -523,7 +562,7 @@ struct LibraryCard: View {
         .accessibilityIdentifier("library.card.\(item.title)")
     }
 
-    var selected: Bool { ui.selection == item.id }
+    var selected: Bool { ui.selection == item.id || ui.highlight == item.id }
 
     var card: some View {
         VStack(alignment: .leading, spacing: 0) {

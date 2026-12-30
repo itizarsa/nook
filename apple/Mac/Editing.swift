@@ -130,17 +130,10 @@ struct ItemMenu: View {
             Button("Move out of Inbox", systemImage: "tray.and.arrow.up") { model.file(item.id); ui.toast("Moved out of Inbox") }
         }
         Divider()
-        Button("Delete", systemImage: "trash", role: .destructive) {
-            if ui.selection == item.id { ui.selection = nil }
-            model.delete(item.id)
-            ui.toastDeleted("Deleted", model: model)
-        }
+        Button("Delete", systemImage: "trash", role: .destructive) { ui.delete(item.id, model: model) }
     }
 
-    func moveKind(_ kind: Kind) {
-        model.move(item.id, to: kind)
-        ui.toast(kind == .note ? "Moved to Notes" : "Moved to Library")
-    }
+    func moveKind(_ kind: Kind) { ui.move(item.id, to: kind, model: model) }
 
     func copy(_ s: String) {
         NSPasteboard.general.clearContents()
@@ -196,6 +189,7 @@ struct ScheduleRow: View {
                 .buttonStyle(.plain)
                 .help("Clear schedule")
                 .accessibilityLabel("Clear schedule")
+                .accessibilityIdentifier("detail.schedule.clear")
             } else {
                 Button { model.schedule(item.id, at: nextHalfHour(calendar: model.calendar)) } label: {
                     Label("Schedule", systemImage: "calendar")

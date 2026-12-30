@@ -46,7 +46,13 @@ struct RootView: View {
         .overlay { if ui.paletteOpen { Palette() } }
         .animation(Motion.snappy, value: ui.paletteOpen)
         .overlay(alignment: .bottom) { Toast() }
+        // Images, videos and links dropped anywhere on the window land in the Inbox, as a share does.
+        .mediaDrop($dropTargeted, cornerRadius: 10) { providers in
+            MediaDrop.capture(providers, to: .inbox, model: model) { ui.toast($0) }
+        }
     }
+
+    @State var dropTargeted = false
 
     @ViewBuilder var mainView: some View {
         switch ui.screen {

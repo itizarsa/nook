@@ -1,0 +1,155 @@
+import AppKit
+import NookKit
+import SwiftUI
+
+/// Keys on a screen's rows: ↑↓ move the highlight (an open detail follows it), Space ticks a task, ⌫ deletes as the
+/// row menu does, ↵ opens. `ids` are the rows in screen order. Keys typed into a text field stay with the field.
+struct RowKeys: ViewModifier {
+    @Environment(NookModel.self) var model
+    @Environment(UIState.self) var ui
+    let ids: [String]
+    /// The row the keys start from; the highlight, else the open detail.
+    var current: String?
+    let highlight: (String) -> Void
+    let open: (String) -> Void
+    @FocusState var focused: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .focusable()
+            .focusEffectDisabled()
+            .focused($focused)
+            .onAppear { focused = true }
+            .onChange(of: ui.paletteOpen) { if !ui.paletteOpen { focused = true } }
+            .onChange(of: current) { if current != nil, !editingText { focused = true } }
+            .onKeyPress(.downArrow) { step(1) }
+            .onKeyPress(.upArrow) { step(-1) }
+            .onKeyPress(.return) { act { open($0.id) } }
+            .onKeyPress(.space) {
+                act { item in
+                    guard item.kind == .task else { return }
+                    withAnimation(Motion.snappy) { model.toggleDone(item) }
+                }
+            }
+            .onKeyPress(.delete) { remove() }
+            .onKeyPress(.deleteForward) { remove() }
+            .onPasteCommand(of: MediaDrop.types) { providers in
+                MediaDrop.capture(providers, to: .inbox, model: model) { ui.toast($0) }
+            }
+    }
+
+    /// A text field or editor has the keys.
+    var editingText: Bool { NSApp.keyWindow?.firstResponder is NSText }
+
+    func step(_ by: Int) -> KeyPress.Result {
+        guard !editingText, !ids.isEmpty else { return .ignored }
+        let i = current.flatMap(ids.firstIndex(of:)).map { min(max($0 + by, 0), ids.count - 1) } ?? (by > 0 ? 0 : ids.count - 1)
+        withAnimation(Motion.snappy) { highlight(ids[i]) }
+        return .handled
+    }
+
+    func act(_ run: (Item) -> Void) -> KeyPress.Result {
+        guard !editingText, let id = current, let item = model.item(id) else { return .ignored }
+        run(item)
+        return .handled
+    }
+
+    func remove() -> KeyPress.Result {
+        guard !editingText, let id = current else { return .ignored }
+        // Keep a highlight in the list: the next row, else the one before.
+        let next = ids.firstIndex(of: id).flatMap { i in ids.indices.contains(i + 1) ? ids[i + 1] : (i > 0 ? ids[i - 1] : nil) }
+        withAnimation(Motion.snappy) {
+            ui.delete(id, model: model)
+            if let next { highlight(next) }
+        }
+        return .handled
+    }
+}
+
+extension View {
+    /// Row keys for a list whose rows open in a side panel: the highlight is `ui.highlight`, ↵ opens the detail.
+    func rowKeys(_ ids: [String], ui: UIState) -> some View {
+        modifier(RowKeys(ids: ids, current: ui.highlight ?? ui.selection,
+                         highlight: { id in
+                             ui.highlight = id
+                             // An open detail follows the highlight.
+                             if ui.selection != nil { ui.selection = id }
+                         },
+                         open: { id in
+                             ui.highlight = id
+                             ui.selection = id
+                             ui.inspectorShown = true
+                         }))
+    }
+}
+
+/// The Go menu: ⌘1–4 switch screens.
+struct GoCommands: Commands {
+    let ui: UIState
+
+    var body: some Commands {
+        CommandMenu("Go") {
+            ForEach(Array(UIState.Screen.allCases.enumerated()), id: \.element) { i, screen in
+                Button(screen.title) { withAnimation(Motion.snappy) { ui.screen = screen } }
+                    .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
+            }
+        }
+    }
+}
+
+/// The Item menu: the row menu's actions on the open or highlighted item (`UIState.target`).
+struct ItemCommands: Commands {
+    let model: NookModel
+    let ui: UIState
+
+    var body: some Commands {
+        CommandMenu("Item") { ItemCommandsMenu(model: model, ui: ui) }
+    }
+}
+
+/// A view so the menu follows the selection through observation.
+struct ItemCommandsMenu: View {
+    let model: NookModel
+    let ui: UIState
+
+    var body: some View {
+        let item = ui.target(model)
+        let task = item?.kind == .task ? item : nil
+        Button(task?.isDone == true ? "Mark as Not Done" : "Mark as Done") { if let task { model.toggleDone(task) } }
+            .keyboardShortcut("d", modifiers: .command)
+            .disabled(task == nil)
+        Menu("Move to") {
+            ForEach(Quadrant.allCases, id: \.self) { q in
+                Button(q.name) { if let task { withAnimation(Motion.land) { model.setQuadrant(task.id, q) } } }
+                    .disabled(task?.quadrant == q)
+            }
+        }
+        .disabled(task == nil)
+        Menu("Schedule") {
+            Button("Today, Next Free Half Hour") {
+                guard let task else { return }
+                model.schedule(task.id, at: nextHalfHour(calendar: model.calendar))
+                ui.toast("Scheduled")
+            }
+            Button("Tomorrow at 09:00") {
+                guard let task else { return }
+                let cal = model.calendar
+                model.schedule(task.id, at: cal.date(byAdding: .day, value: 1, to: Date()).flatMap { cal.date(bySettingHour: 9, minute: 0, second: 0, of: $0) })
+                ui.toast("Scheduled")
+            }
+            Divider()
+            Button("Clear Schedule") { if let task { model.schedule(task.id, at: nil) } }
+                .disabled(task.map { model.snapshot.scheduled[$0.id] == nil } ?? true)
+        }
+        .disabled(task == nil)
+        Divider()
+        Button("Move to Notes") { if let item { ui.move(item.id, to: .note, model: model) } }
+            .disabled(item?.moveKind != .note)
+        Button("Move to Library") { if let item { ui.move(item.id, to: .text, model: model) } }
+            .disabled(item?.moveKind != .text)
+        Divider()
+        // No ⌘⌫: in a text field it deletes to the line start, and the menu would take it first. ⌫ on a row deletes.
+        Button("Delete") { if let item { ui.delete(item.id, model: model) } }
+            .disabled(item == nil)
+    }
+}
