@@ -117,16 +117,14 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      # Unsigned builds to sideload, on main only.
+      # Unsigned Mac build, on main only.
       - name: Release builds
         if: github.ref == 'refs/heads/main'
         run: |
           set -euo pipefail
-          for args in "-scheme NookMac -destination generic/platform=macOS" "-scheme NookiOS -sdk iphoneos -destination generic/platform=iOS"; do
-            xcodebuild build -project Nook.xcodeproj $args -configuration Release \
-              -derivedDataPath build -clonedSourcePackagesDirPath ~/spm CODE_SIGNING_ALLOWED=NO | xcbeautify
-          done
-          scripts/package-ipa.sh
+          xcodebuild build -project Nook.xcodeproj -scheme NookMac -destination generic/platform=macOS -configuration Release \
+            -derivedDataPath build -clonedSourcePackagesDirPath ~/spm CODE_SIGNING_ALLOWED=NO | xcbeautify
+          mkdir -p out
           ditto -c -k --keepParent build/Build/Products/Release/Nook.app out/Nook-mac.zip
 
       - name: Upload apps
@@ -134,7 +132,5 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nook-apps
-          path: |
-            apple/out/Nook.ipa
-            apple/out/Nook-mac.zip
+          path: apple/out/Nook-mac.zip
           retention-days: 30

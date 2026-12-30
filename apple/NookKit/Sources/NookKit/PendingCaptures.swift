@@ -4,18 +4,11 @@ import ImageIO
 /// The App Group the app and its Share Extension share.
 public enum AppGroup {
     /// The group declared in the entitlements files.
-    public static let declared = "group.me.arshath.nook"
-
-    /// The group to open. AltStore re-signs the group as `<declared>.<TEAMID>` for the free team and lists the
-    /// real IDs under `ALTAppGroups` in each bundle's Info.plist; signed any other way, it is `declared`.
-    public static func identifier(info: [String: Any]? = Bundle.main.infoDictionary) -> String {
-        let groups = info?["ALTAppGroups"] as? [String] ?? []
-        return groups.first { $0.hasPrefix(declared) } ?? groups.first ?? declared
-    }
+    public static let identifier = "group.me.arshath.nook"
 
     /// The shared container, or nil when the build carries no App Group entitlement.
-    public static func containerURL(info: [String: Any]? = Bundle.main.infoDictionary) -> URL? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: identifier(info: info))
+    public static var containerURL: URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: identifier)
     }
 }
 
@@ -93,7 +86,7 @@ public struct PendingCaptures: Sendable {
     /// a group container the app isn't entitled to prompts for access to other apps' data.
     public static func shared() -> PendingCaptures? {
         #if os(iOS)
-        AppGroup.containerURL().map { PendingCaptures(dir: $0.appendingPathComponent("Captures", isDirectory: true)) }
+        AppGroup.containerURL.map { PendingCaptures(dir: $0.appendingPathComponent("Captures", isDirectory: true)) }
         #else
         nil
         #endif

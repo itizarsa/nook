@@ -33,13 +33,6 @@ struct PendingCapturesTests {
         return SyncEngine(db: db, client: client, captures: captures, media: media)
     }
 
-    @Test func appGroupPrefersTheAltStoreGroup() {
-        #expect(AppGroup.identifier(info: [:]) == "group.me.arshath.nook")
-        #expect(AppGroup.identifier(info: ["ALTAppGroups": ["group.com.rileytestut.AltStore.ABCDE12345", "group.me.arshath.nook.ABCDE12345"]])
-                == "group.me.arshath.nook.ABCDE12345")
-        #expect(AppGroup.identifier(info: ["ALTAppGroups": ["group.other.ABCDE12345"]]) == "group.other.ABCDE12345")
-    }
-
     @Test func writeReadIngestDelete() throws {
         let link = PendingCapture(kind: .link, title: "Swift Testing", url: "https://developer.apple.com/xcode/swift-testing/", note: "Read later", createdAt: 1)
         let text = PendingCapture(kind: .text, text: "First line\nSecond line", note: "From a book", createdAt: 2)

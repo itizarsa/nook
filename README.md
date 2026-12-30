@@ -34,23 +34,8 @@ are no longer used; delete them in Keychain Access if you like.
 `gh workflow run testflight.yml --ref <branch>` uploads a build without a release. TestFlight builds expire
 after 90 days.
 
-**iPhone** without TestFlight, sideloaded with AltStore Classic and a free Apple ID:
-
-1. Install [AltServer](https://altstore.io) on the Mac and run it.
-2. Connect the iPhone by cable once; in Finder, select it and turn on "Show this iPhone when on Wi-Fi".
-3. From the AltServer menu bar icon, choose Install AltStore › your iPhone.
-4. On the iPhone, trust the profile in Settings › General › VPN & Device Management, then turn on
-   Settings › Privacy & Security › Developer Mode and restart.
-5. In AltStore, open Sources, tap +, and add
-   `https://github.com/itizarsa/nook/releases/latest/download/altstore.json`. Then install Nook from it.
-
-AltStore refreshes the app every 7 days over Wi-Fi while AltServer is running on the Mac. New releases
-appear under My Apps › Updates. Without the source, download `Nook.ipa` from the
-[latest release](https://github.com/itizarsa/nook/releases/latest) and tap My Apps › + to pick it.
-
 To save from other apps, tap Share and pick Nook: links, text, photos and videos go to the Inbox, with an
-optional note. Nook takes them in the next time it opens. Nook uses 2 of the 3 app slots a free Apple ID
-allows (the app and its Share Extension), so AltStore itself fills the third.
+optional note. Nook takes them in the next time it opens.
 
 ## Set up your server
 
@@ -114,7 +99,7 @@ cd NookKit && swift test
 ```
 
 The iOS e2e suite lives in `apple/e2e` (`npm ci && npx e2e run --target ios` against a booted simulator
-with the app installed). Releases: push a `v*` tag; `release.yml` publishes the Mac zip and `Nook.ipa`.
+with the app installed). Releases: push a `v*` tag; `release.yml` publishes the Mac zip and `testflight.yml` uploads the iPhone app.
 
 ## Architecture
 

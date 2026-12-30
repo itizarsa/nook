@@ -8,7 +8,7 @@ Native Apple app: macOS 15+ (primary, SwiftUI + AppKit) and iOS 18+ (SwiftUI + U
 
 ## Stack
 
-- Clients: SwiftUI for Mac and iPhone. The iPhone app ships through TestFlight (internal testing) and stays installable through AltStore Classic with a free Apple ID (no paid Developer Program), so: no CloudKit, no APNs. The free ID allows 3 active apps and AltStore, the app and each extension each count, so Nook gets exactly one extension: the Share Extension. No widget.
+- Clients: SwiftUI for Mac and iPhone. The iPhone app ships through TestFlight (internal testing). No CloudKit, no APNs. Exactly one extension: the Share Extension. No widget.
 - Backend: Effect (TypeScript) on a Cloudflare Worker, D1 for data, R2 for full media copies, deployed with Alchemy. Durable Objects only if needed.
 - Agent access: agents can capture into and read from the inbox over MCP.
 - No push alerts.

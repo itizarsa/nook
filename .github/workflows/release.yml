@@ -1,6 +1,6 @@
 name: release
 
-# A pushed v* tag builds the Mac zip, Nook.ipa and the AltStore source and publishes them as a release.
+# A pushed v* tag builds the Mac zip and publishes it as a release. testflight.yml ships the iPhone app.
 #
 # The Mac app is signed with the self-signed `nook-codesign` certificate from the CODESIGN_P12_BASE64 and
 # CODESIGN_P12_PASSWORD secrets (no Apple Developer ID, so it isn't notarized; the Homebrew cask clears its
@@ -68,7 +68,7 @@ jobs:
             exit 1
           }
 
-      # Mac: built unsigned, then signed with nook-codesign (nested code first). iOS: unsigned, for sideloading.
+      # Built unsigned, then signed with nook-codesign (nested code first).
       - name: Build
         run: |
           set -euo pipefail
@@ -78,8 +78,6 @@ jobs:
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER")
           xcodebuild build "${common[@]}" -scheme NookMac -destination generic/platform=macOS \
             CODE_SIGNING_ALLOWED=NO | xcbeautify
-          xcodebuild build "${common[@]}" -scheme NookiOS -sdk iphoneos -destination generic/platform=iOS \
-            CODE_SIGNING_ALLOWED=NO | xcbeautify
           app=build/Build/Products/Release/Nook.app
           lipo -archs "$app/Contents/MacOS/Nook"
           find "$app/Contents" -depth \( -name '*.framework' -o -name '*.dylib' -o -name '*.appex' -o -name '*.xpc' \) \
@@ -88,58 +86,9 @@ jobs:
           codesign --verify --deep --strict "$app"
           codesign -dvv "$app" 2>&1 | grep -E "^(Identifier|Authority|Signature)=" | tee -a "$GITHUB_STEP_SUMMARY"
           codesign -d -r- "$app" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
-          scripts/package-ipa.sh
           ditto -c -k --keepParent "$app" "out/Nook-$VERSION.zip"
-
-      # AltStore source, served from releases/latest/download/altstore.json. AltStore refuses an
-      # install whose entitlements or privacy keys differ from the source's, so they are read from the
-      # entitlements files and the built app and its Share Extension.
-      - name: AltStore source
-        run: |
-          python3 - <<'PY'
-          import datetime, glob, json, os, plistlib
-          repo, tag, version = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_REF_NAME"], os.environ["VERSION"]
-          def plist(path):
-              with open(path, "rb") as f:
-                  return plistlib.load(f)
-          info = plist("out/Payload/Nook.app/Info.plist")
-          bundles = [info] + [plist(p) for p in glob.glob("out/Payload/Nook.app/PlugIns/*.appex/Info.plist")]
-          privacy = {k: v for b in bundles for k, v in b.items() if k.startswith("NS") and k.endswith("UsageDescription")}
-          entitlements = sorted({k for p in ["iOS/Nook.entitlements", "Share/NookShare.entitlements"] for k in plist(p)})
-          raw = f"https://raw.githubusercontent.com/{repo}/main"
-          source = {
-              "name": "Nook",
-              "identifier": "dev.itizarsa.nook.source",
-              "sourceURL": f"https://github.com/{repo}/releases/latest/download/altstore.json",
-              "website": f"https://github.com/{repo}",
-              "tintColor": "#1B56D6",
-              "apps": [{
-                  "name": "Nook",
-                  "bundleIdentifier": info["CFBundleIdentifier"],
-                  "developerName": "itizarsa",
-                  "subtitle": "Capture, tasks and your day in one place.",
-                  "localizedDescription": "Quick capture, Eisenhower tasks, a day planner, notes and a library.",
-                  "iconURL": f"{raw}/apple/Design/AppIcon-256.png",
-                  "tintColor": "#1B56D6",
-                  "category": "lifestyle",
-                  "versions": [{
-                      "version": version,
-                      "buildVersion": os.environ["GITHUB_RUN_NUMBER"],
-                      "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                      "downloadURL": f"https://github.com/{repo}/releases/download/{tag}/Nook.ipa",
-                      "size": os.path.getsize("out/Nook.ipa"),
-                      "minOSVersion": info["MinimumOSVersion"],
-                  }],
-                  "appPermissions": {"entitlements": entitlements, "privacy": privacy},
-              }],
-              "news": [],
-          }
-          with open("out/altstore.json", "w") as f:
-              json.dump(source, f, indent=2)
-          PY
-          cat out/altstore.json
 
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" "out/Nook-$VERSION.zip" out/Nook.ipa out/altstore.json --title "Nook $VERSION" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" "out/Nook-$VERSION.zip" --title "Nook $VERSION" --generate-notes
