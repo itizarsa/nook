@@ -39,9 +39,16 @@ struct RootView: View {
         .navigationTitle(ui.screen.title)
         .toolbar(removing: .title)
         .overlay(alignment: .topLeading) {
-            // Beside the traffic lights whether the sidebar is expanded or a rail, so it never moves on click.
-            SidebarToggle().frame(height: topBarHeight).padding(.leading, trafficLightsWidth).offset(y: -topBarHeight)
+            // Beside the traffic lights whether the sidebar is expanded or a rail, so it never moves on click: centred on
+            // them and one button-gap after the zoom button, measured from the window so it follows the OS's metrics.
+            let l = lights ?? TrafficLights(zoomMaxX: trafficLightsWidth - 8, midY: topBarHeight / 2, gap: 8)
+            SidebarToggle()
+                .frame(height: topBarHeight)
+                // The symbol carries about 2pt of margin of its own.
+                .padding(.leading, l.zoomMaxX + l.gap - SidebarToggle.inset - 2)
+                .offset(y: l.midY - topBarHeight / 2 - topBarHeight)
         }
+        .background(TrafficLightsReader { lights = $0 })
         .environment(\.openURL, OpenURLAction { ui.open($0, model: model) })
         .overlay { if ui.paletteOpen { Palette() } }
         .animation(Motion.snappy, value: ui.paletteOpen)
@@ -53,6 +60,7 @@ struct RootView: View {
     }
 
     @State var dropTargeted = false
+    @State var lights: TrafficLights?
 
     @ViewBuilder var mainView: some View {
         switch ui.screen {
@@ -93,10 +101,13 @@ struct BandHolder: ToolbarContent {
 
 struct SidebarToggle: View {
     @Environment(UIState.self) var ui
+    /// Clear space between the button's edge and the glyph.
+    static let inset: CGFloat = 6
+
     var body: some View {
         Button { withAnimation(Motion.snappy) { ui.sidebarShown.toggle() } } label: {
             Image(systemName: "sidebar.leading").font(.system(size: 13.5, weight: .medium)).foregroundStyle(Theme.ink3)
-                .frame(width: 28, height: 28).contentShape(Rectangle())
+                .padding(.horizontal, Self.inset).frame(height: 28).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .keyboardShortcut("s", modifiers: [.command, .control])
@@ -447,6 +458,45 @@ struct Toast: View {
             .shadow(color: .black.opacity(0.25), radius: 14, y: 8)
             .padding(.bottom, 24)
             .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+    }
+}
+
+/// Where the window's traffic lights sit, in points from the window's top-left.
+struct TrafficLights: Equatable {
+    var zoomMaxX: CGFloat
+    var midY: CGFloat
+    /// The space between two of the buttons.
+    var gap: CGFloat
+}
+
+/// Reads the traffic lights' frames once the view is in a window.
+struct TrafficLightsReader: NSViewRepresentable {
+    let found: (TrafficLights) -> Void
+
+    func makeNSView(context: Context) -> Probe { Probe(found: found) }
+    func updateNSView(_ view: Probe, context: Context) {}
+
+    final class Probe: NSView {
+        let found: (TrafficLights) -> Void
+        init(found: @escaping (TrafficLights) -> Void) { self.found = found; super.init(frame: .zero) }
+        required init?(coder: NSCoder) { fatalError() }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            DispatchQueue.main.async { [weak self] in self?.measure() }
+        }
+
+        func measure() {
+            guard let window, let content = window.contentView,
+                  let close = window.standardWindowButton(.closeButton),
+                  let mini = window.standardWindowButton(.miniaturizeButton),
+                  let zoom = window.standardWindowButton(.zoomButton) else { return }
+            func rect(_ b: NSButton) -> CGRect { content.convert(b.convert(b.bounds, to: nil), from: nil) }
+            let c = rect(close), m = rect(mini), z = rect(zoom)
+            // The content view is flipped or not; measure from its top either way.
+            let midY = content.isFlipped ? z.midY : content.bounds.height - z.midY
+            found(TrafficLights(zoomMaxX: z.maxX, midY: midY, gap: m.minX - c.maxX))
         }
     }
 }
