@@ -50,7 +50,7 @@ struct TaskDetailScreen: View {
                     .accessibilityIdentifier("detail.note")
                     .mentionPicker(picker, text: $note, selection: $selection, excluding: item.id)
                 if !item.tags.isEmpty {
-                    HStack(spacing: 6) { ForEach(item.tags, id: \.self) { TagChip(text: "#\($0)") } }
+                    FlowLayout(spacing: 6, lineSpacing: 6) { ForEach(item.tags, id: \.self) { TagChip(tag: $0) } }
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     label("Quadrant")

@@ -179,16 +179,39 @@ struct TaskCheck: View {
     }
 }
 
-/// `#tag` on a subtle plate.
+/// `#tag` on a subtle plate. Made with `tag:`, it opens that tag's items where the app provides `openTag`.
 struct TagChip: View {
+    @Environment(\.openTag) var openTag
     let text: String
+    var tag: String? = nil
+
+    init(text: String) { self.text = text }
+    init(tag: String) { self.text = "#\(tag)"; self.tag = tag }
+
     var body: some View {
+        if let tag, let openTag {
+            Button { openTag(tag) } label: { plate }
+                .buttonStyle(.plain)
+                .help("Show everything tagged #\(tag)")
+                .accessibilityIdentifier("tagchip.\(tag)")
+        } else {
+            plate
+        }
+    }
+
+    var plate: some View {
         Text(text)
             .font(.system(size: 11.5, weight: .medium))
             .foregroundStyle(Theme.ink3)
             .padding(.horizontal, 6).padding(.vertical, 2)
             .background(Theme.subtle, in: RoundedRectangle(cornerRadius: 5))
+            .contentShape(Rectangle())
     }
+}
+
+extension EnvironmentValues {
+    /// Opens the items carrying a tag: the Mac's tag screen, the iPhone's pushed tag list.
+    @Entry var openTag: (@MainActor (String) -> Void)? = nil
 }
 
 /// A time on a quadrant tint, SF Mono.

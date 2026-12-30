@@ -15,6 +15,8 @@ public struct Snapshot: Equatable, Sendable {
     public var dayNote: Item?
     public var notes: [Item] = []
     public var library: [Item] = []
+    /// Tags on live items, by name, with counts.
+    public var tags: [TagCount] = []
     /// Done tasks across all quadrants, newest done first.
     public var completed: [Item] = []
     /// Local writes still waiting to push.
@@ -145,6 +147,7 @@ public final class NookModel {
             s.dayNote = try Queries.dayNote(db, date: date)
             s.notes = try Queries.notes(db)
             s.library = try Queries.library(db)
+            s.tags = try Queries.tags(db)
             s.completed = try Queries.completed(db)
             s.pending = try Pending.fetchCount(db)
             return s
@@ -321,6 +324,12 @@ public final class NookModel {
 
     public func backlinks(_ id: String) -> [Item] {
         (try? db.writer.read { try Queries.backlinks($0, to: id) }) ?? []
+    }
+
+    /// Items carrying `tag`, newest edit first. Reads `snapshot` so views showing it follow every write.
+    public func tagged(_ tag: String) -> [Item] {
+        _ = snapshot.tags
+        return (try? db.writer.read { try Queries.tagged($0, tag) }) ?? []
     }
 
     /// Title and body matches, newest first: 6 for the palette, more (say 50) for a search screen.

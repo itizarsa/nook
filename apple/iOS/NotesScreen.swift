@@ -14,6 +14,7 @@ struct NotesTab: View {
             List {
                 Section {
                     PhoneHeader(eyebrow: counted(all.count, "note"), title: "Notes") {
+                        TagsButton(id: "notes.tags")
                         Button {
                             if let id = model.newNote() { router.open(id, edit: true) }
                         } label: {
@@ -51,7 +52,7 @@ struct NotesTab: View {
                 } header: {
                     GroupLabel(title: "Recently edited", count: notes.count, id: "notes")
                 } footer: {
-                    Text("No folders · Connect any item with @mentions").font(.system(size: 12)).foregroundStyle(Theme.ink3)
+                    Text("No folders · Tags and @mentions connect items").font(.system(size: 12)).foregroundStyle(Theme.ink3)
                         .frame(maxWidth: .infinity).padding(.top, 8)
                 }
             }
@@ -155,6 +156,10 @@ struct NoteScreen: View {
                     Text(current.title).font(.system(size: 24, weight: .bold)).tracking(-0.4).foregroundStyle(Theme.ink).padding(.bottom, 10)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("note.title")
+                    if !current.tags.isEmpty {
+                        FlowLayout(spacing: 6, lineSpacing: 6) { ForEach(current.tags, id: \.self) { TagChip(tag: $0) } }
+                            .padding(.bottom, 12)
+                    }
                     if current.body.isEmpty {
                         Text("Empty note. Tap Edit to write.").font(.system(size: 15)).foregroundStyle(Theme.ink3)
                             .accessibilityIdentifier("note.body")

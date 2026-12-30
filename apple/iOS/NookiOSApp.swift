@@ -79,6 +79,7 @@ struct RootTabs: View {
         .environment(router)
         // `nook://item/<id>` mention chips push the item on the tab on screen.
         .environment(\.openURL, OpenURLAction { url in router.open(url, model: model) ? .handled : .systemAction })
+        .environment(\.openTag) { router.openTag($0) }
         .overlay(alignment: .top) {
             if let message = toaster.message {
                 HStack(spacing: 12) {

@@ -79,7 +79,7 @@ public enum SampleData {
                              createdAt: ms - 30 * 24 * 60 * min, updatedAt: ms - 24 * min))
         let day = 24 * 60 * min
         _ = add(Item(id: ledgerID, kind: .note, title: "Ledger March import", body: "Verify HDFC CSV column renames before running the D1 migration on prod.",
-                     createdAt: ms - 20 * day, updatedAt: ms - day))
+                     meta: tags(["finance", "nook"]), createdAt: ms - 20 * day, updatedAt: ms - day))
         _ = add(Item(id: captureID, kind: .note, title: "Capture panel ergonomics",
                      body: "Global ⌘⇧Space capsule with live destination pill on the trailing edge. Route pasted URLs straight into the Item schema from @[Nook data model](nook://item/\(modelID)).",
                      createdAt: ms - 20 * day, updatedAt: ms - 3 * day))

@@ -99,7 +99,7 @@ struct GoCommands: Commands {
 
     var body: some Commands {
         CommandMenu("Go") {
-            ForEach(Array(UIState.Screen.allCases.enumerated()), id: \.element) { i, screen in
+            ForEach(Array(UIState.Screen.main.enumerated()), id: \.element) { i, screen in
                 Button(screen.title) { withAnimation(Motion.snappy) { ui.screen = screen } }
                     .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
             }

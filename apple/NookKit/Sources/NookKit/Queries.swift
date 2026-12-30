@@ -17,6 +17,13 @@ public struct Inbox: Equatable, Sendable {
     public var openCount: Int { todo.count + saved.count }
 }
 
+/// A tag and how many live items carry it.
+public struct TagCount: Equatable, Hashable, Sendable {
+    public var name: String
+    public var count: Int
+    public init(name: String, count: Int) { self.name = name; self.count = count }
+}
+
 public enum Queries {
     static let savedKinds: Set<Kind> = [.note, .link, .image, .video, .text]
 
@@ -90,6 +97,23 @@ public enum Queries {
 
     public static func library(_ db: Database) throws -> [Item] {
         try Item.filter(sql: "deletedAt IS NULL AND kind IN ('link','image','video','text')").order(sql: "createdAt DESC").fetchAll(db)
+    }
+
+    /// Every tag on a live item with how many items carry it, by name.
+    public static func tags(_ db: Database) throws -> [TagCount] {
+        try Row.fetchAll(db, sql: """
+            SELECT tag.value AS name, COUNT(*) AS count FROM item, json_each(item.meta, '$.tags') AS tag
+            WHERE item.deletedAt IS NULL AND json_type(item.meta, '$.tags') = 'array' AND tag.type = 'text' AND tag.value != ''
+            GROUP BY tag.value ORDER BY tag.value COLLATE NOCASE
+            """).map { TagCount(name: $0["name"], count: $0["count"]) }
+    }
+
+    /// Live items carrying `tag`, newest edit first.
+    public static func tagged(_ db: Database, _ tag: String) throws -> [Item] {
+        try Item.filter(sql: """
+            deletedAt IS NULL AND json_type(meta, '$.tags') = 'array'
+            AND EXISTS (SELECT 1 FROM json_each(item.meta, '$.tags') WHERE value = ?)
+            """, arguments: [tag]).order(sql: "updatedAt DESC").fetchAll(db)
     }
 
     public static func backlinks(_ db: Database, to id: String) throws -> [Item] {

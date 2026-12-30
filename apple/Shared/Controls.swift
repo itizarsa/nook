@@ -33,6 +33,7 @@ struct DurationPicker: View {
 /// An item's `#tags` as removable chips, then a field that adds more (space or comma separated) on ↵.
 struct TagEditor: View {
     @Environment(NookModel.self) var model
+    @Environment(\.openTag) var openTag
     let item: Item
     var size: CGFloat = 11.5
     @State var text = ""
@@ -40,19 +41,26 @@ struct TagEditor: View {
     var body: some View {
         FlowLayout(spacing: 6, lineSpacing: 6) {
             ForEach(item.tags, id: \.self) { tag in
-                Button { model.setTags(item.id, item.tags.filter { $0 != tag }) } label: {
-                    HStack(spacing: 4) {
-                        Text("#\(tag)")
-                        Image(systemName: "xmark").font(.system(size: size * 0.7, weight: .bold))
+                HStack(spacing: 4) {
+                    // Where the app can show a tag's items, the name opens them and the × removes the tag.
+                    if let openTag {
+                        Button { openTag(tag) } label: { Text("#\(tag)").contentShape(Rectangle()) }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Show #\(tag)")
+                            .accessibilityIdentifier("tagchip.\(tag)")
+                        remove(tag) { Image(systemName: "xmark").font(.system(size: size * 0.7, weight: .bold)) }
+                    } else {
+                        remove(tag) {
+                            HStack(spacing: 4) {
+                                Text("#\(tag)")
+                                Image(systemName: "xmark").font(.system(size: size * 0.7, weight: .bold))
+                            }
+                        }
                     }
-                    .font(.system(size: size, weight: .medium)).foregroundStyle(Theme.ink3)
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(Theme.subtle, in: RoundedRectangle(cornerRadius: 5))
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Remove tag \(tag)")
-                .accessibilityIdentifier("tag.\(tag)")
+                .font(.system(size: size, weight: .medium)).foregroundStyle(Theme.ink3)
+                .padding(.horizontal, 6).padding(.vertical, 2)
+                .background(Theme.subtle, in: RoundedRectangle(cornerRadius: 5))
             }
             TextField("Add tag", text: $text)
                 .textFieldStyle(.plain)
@@ -65,6 +73,13 @@ struct TagEditor: View {
                 .onSubmit(add)
                 .accessibilityIdentifier("tags.add")
         }
+    }
+
+    func remove<Label: View>(_ tag: String, @ViewBuilder label: () -> Label) -> some View {
+        Button { model.setTags(item.id, item.tags.filter { $0 != tag }) } label: { label().contentShape(Rectangle()) }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Remove tag \(tag)")
+            .accessibilityIdentifier("tag.\(tag)")
     }
 
     func add() {

@@ -6,6 +6,11 @@ import SwiftUI
 struct ItemRoute: Hashable {
     let id: String
     var edit = false
+    /// Not an item: a tag's items, or the list of tags when empty.
+    var tag: String? = nil
+
+    static func tagged(_ tag: String) -> ItemRoute { ItemRoute(id: "", tag: tag) }
+    static let tags = ItemRoute(id: "", tag: "")
 }
 
 /// One navigation path per tab, so a row, a mention chip, a timeline block or a search result pushes onto the tab
@@ -21,6 +26,11 @@ final class Router {
 
     func open(_ id: String, edit: Bool = false) {
         paths[tab, default: []].append(ItemRoute(id: id, edit: edit))
+    }
+
+    /// Pushes everything tagged `tag` on the tab on screen.
+    func openTag(_ tag: String) {
+        paths[tab, default: []].append(.tagged(tag))
     }
 
     /// `nook://item/<id>`: pushes the item when it exists. Returns false for any other URL.
@@ -42,6 +52,14 @@ struct ItemRouteScreen: View {
     let route: ItemRoute
 
     var body: some View {
+        if let tag = route.tag {
+            if tag.isEmpty { TagsScreen() } else { TagScreen(tag: tag) }
+        } else {
+            itemScreen
+        }
+    }
+
+    @ViewBuilder var itemScreen: some View {
         switch model.item(route.id)?.kind {
         case .task: TaskDetailScreen(id: route.id)
         case .note: NoteScreen(id: route.id, startEditing: route.edit)
@@ -153,5 +171,107 @@ struct SearchSheet: View {
         }
         .tint(Theme.cobalt)
         .accessibilityIdentifier("search")
+    }
+}
+
+// MARK: Tags
+
+/// Every tag with how many items carry it, from the Notes and Library headers. Tags take the place of folders.
+struct TagsScreen: View {
+    @Environment(NookModel.self) var model
+
+    var body: some View {
+        let tags = model.snapshot.tags
+        List {
+            Section {
+                ForEach(tags, id: \.name) { tag in
+                    NavigationLink(value: ItemRoute.tagged(tag.name)) {
+                        HStack(spacing: 12) {
+                            Image(systemName: "number").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.cobalt)
+                                .frame(width: 30, height: 30)
+                                .background(Theme.cobaltTint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            Text(tag.name).font(.system(size: 15.5, weight: .medium)).foregroundStyle(Theme.ink)
+                            Spacer()
+                            Text("\(tag.count)").font(.mono(12.5)).foregroundStyle(Theme.ink3)
+                        }
+                    }
+                    .listRowBackground(Theme.surface)
+                    .accessibilityIdentifier("tags.\(tag.name)")
+                }
+                if tags.isEmpty {
+                    Text("No tags yet. Type #word in a capture, or add tags in an item's detail.")
+                        .font(.subheadline).foregroundStyle(Theme.ink3).listRowBackground(Theme.surface)
+                }
+            } header: {
+                GroupLabel(title: "Tags", count: tags.count, id: "tags")
+            }
+        }
+        .alcoveList()
+        .navigationTitle("Tags")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .accessibilityIdentifier("tagsScreen")
+    }
+}
+
+/// Everything tagged `tag`, newest edit first: tasks with their check, notes and saved items as on their tabs.
+struct TagScreen: View {
+    @Environment(NookModel.self) var model
+    let tag: String
+
+    var body: some View {
+        let items = model.tagged(tag)
+        List {
+            Section {
+                ForEach(items) { item in
+                    if item.kind == .task {
+                        PhoneTaskRow(item: item)
+                    } else {
+                        NavigationLink(value: ItemRoute(id: item.id)) {
+                            if item.kind == .note {
+                                NoteListRow(note: item)
+                            } else {
+                                HStack(spacing: 12) {
+                                    KindThumb(item: item, width: 44, height: 42)
+                                    PhoneRowText(title: item.title, sub: libraryMeta(item), agent: item.capturedByAgent)
+                                }
+                                .accessibilityElement(children: .combine)
+                            }
+                        }
+                        .listRowBackground(Theme.surface)
+                        .rowMenu(item)
+                        .accessibilityIdentifier("tagged.\(item.title)")
+                    }
+                }
+                if items.isEmpty {
+                    Text("Nothing is tagged #\(tag) any more.").font(.subheadline).foregroundStyle(Theme.ink3).listRowBackground(Theme.surface)
+                }
+            } header: {
+                GroupLabel(title: "#\(tag)", count: items.count, id: "tag")
+            }
+        }
+        .alcoveList()
+        .navigationTitle("#\(tag)")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .accessibilityIdentifier("tagScreen")
+    }
+}
+
+/// The round header button that opens the list of tags.
+struct TagsButton: View {
+    let id: String
+
+    var body: some View {
+        NavigationLink(value: ItemRoute.tags) {
+            Image(systemName: "number").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.cobalt)
+                .frame(width: 36, height: 36)
+                .background(Theme.surface, in: Circle())
+                .overlay(Circle().strokeBorder(Theme.line, lineWidth: 0.75))
+                .frame(width: 44, height: 44).contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Tags")
+        .accessibilityIdentifier(id)
     }
 }

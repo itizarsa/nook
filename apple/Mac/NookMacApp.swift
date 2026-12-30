@@ -93,7 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ui.showCapturePanel = { [weak self] in self?.showCapturePanel() }
         hotKey = HotKey { [weak self] in self?.showCapturePanel() }
         Relaunch.shared.start()
-        // Screenshots without input: `-nookScreen matrix`, `-nookPalette YES`, `-nookCapture "text"`, `-nookSelect <title>`, `-nookSidebar hidden`,
+        // Screenshots without input: `-nookScreen matrix`, `-nookPalette YES`, `-nookCapture "text"`, `-nookSelect <title>`, `-nookSidebar hidden`, `-nookTag <tag>`, `-nookNote <title>`,
         // `-nookAppearance dark`, `-nookWindowSize 1240x780`. In every build, so screenshots come from the Release app.
         let d = UserDefaults.standard
         if let mode = d.string(forKey: "nookAppearance") { NSApp.appearance = NSAppearance(named: mode == "dark" ? .darkAqua : .aqua) }
@@ -108,6 +108,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         if let name = d.string(forKey: "nookScreen"), let screen = UIState.Screen(rawValue: name) { ui.screen = screen }
+        if let tag = d.string(forKey: "nookTag") { ui.openTag(tag) }
+        if let title = d.string(forKey: "nookNote") { ui.show(model.snapshot.notes.first { $0.title == title }?.id ?? "", model: model) }
         if d.bool(forKey: "nookPalette") { ui.paletteOpen = true }
         if d.string(forKey: "nookSidebar") == "hidden" { ui.sidebarShown = false }
         if let title = d.string(forKey: "nookSelect") {
@@ -138,7 +140,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 final class UIState {
     enum Screen: String, CaseIterable {
         case inbox, matrix, notes, library
+        /// One tag's items (`tag`), opened from the sidebar's Tags or a tag chip.
+        case tag
         var title: String { rawValue.capitalized }
+        /// The screens the Go menu and ⌘1–4 switch between.
+        static let main: [Screen] = [.inbox, .matrix, .notes, .library]
     }
     enum Filter: String { case todo, saved }
 
@@ -152,6 +158,8 @@ final class UIState {
     var inspectorShown = true
     var sidebarShown = true
     var libraryKind: Kind?
+    /// The tag the tag screen shows.
+    var tag: String?
     var paletteOpen = false
     var toastMessage: String?
     /// The toast's Undo button, when it has one.
@@ -212,6 +220,14 @@ final class UIState {
         highlight = nil
         selection = id
         inspectorShown = true
+    }
+
+    /// Shows everything tagged `tag`.
+    func openTag(_ tag: String) {
+        withAnimation(Motion.snappy) {
+            if screen == .tag { selection = nil; highlight = nil } else { screen = .tag }
+            self.tag = tag
+        }
     }
 
     /// The item the Item menu and row keys act on: the open detail, else the highlighted row, else the open note.

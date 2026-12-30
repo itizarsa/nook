@@ -194,7 +194,7 @@ struct MatrixTaskRow: View {
             }
             Spacer(minLength: 8)
             if dragging {
-                ForEach(task.tags.prefix(1), id: \.self) { TagChip(text: "#\($0)") }
+                ForEach(task.tags.prefix(1), id: \.self) { TagChip(tag: $0) }
             } else {
                 Text(meta).font(.mono(11)).foregroundStyle(Theme.ink3).lineLimit(1)
             }
@@ -438,8 +438,9 @@ struct NoteDetail: View {
                 }
             }
             .padding(.bottom, 10)
-            EditableTitle(item: note, size: 26).padding(.bottom, 14)
+            EditableTitle(item: note, size: 26).padding(.bottom, 10)
                 .accessibilityIdentifier("note.title")
+            TagEditor(item: note).id(note.id).padding(.bottom, 14)
             ClickToEdit(text: note.body, placeholder: "Start writing. Type @ to mention an item.", size: 14.5, minHeight: 320, itemID: note.id,
                         save: { model.edit(note.id, title: note.title, body: $0) }) {
                 NoteBody(note: note)
@@ -604,5 +605,47 @@ struct LibraryCard: View {
         .shadow(color: .black.opacity(hover ? 0.12 : 0.03), radius: hover ? 12 : 3, y: hover ? 6 : 1)
         .offset(y: hover ? -1 : 0)
         .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+// MARK: Tags
+
+/// Everything carrying one tag (`ui.tag`), newest edit first; a row opens its detail beside the list, a note as on
+/// the Notes screen.
+struct TagView: View {
+    @Environment(NookModel.self) var model
+    @Environment(UIState.self) var ui
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
+
+    var body: some View {
+        let tag = ui.tag ?? ""
+        let items = model.tagged(tag)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                SectionRule(title: "#\(tag)", count: items.count, id: "tag").padding(.bottom, 8)
+                VStack(spacing: 2) {
+                    ForEach(items) { item in
+                        if item.kind == .task { TaskRow(item: item) } else { SavedRow(item: item) }
+                    }
+                    if items.isEmpty { EmptyRow("Nothing is tagged #\(tag) any more.") }
+                }
+                .animation(Motion.pick(Motion.move, reduce: reduceMotion), value: items)
+            }
+            .frame(maxWidth: 900, alignment: .leading)
+            .padding(.horizontal, 26).padding(.top, 14).padding(.bottom, 40)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .rowKeys(items.map(\.id), ui: ui)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("tag")
+        .sidePanel(ui.selection != nil) {
+            if let id = ui.selection, let item = model.item(id), item.deletedAt == nil {
+                if item.kind == .note, item.day == nil {
+                    ScrollView { NoteDetail(note: item).padding(20) }.accessibilityIdentifier("detail-panel")
+                } else {
+                    DetailPanel(item: item)
+                }
+            }
+        }
     }
 }

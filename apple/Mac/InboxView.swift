@@ -179,7 +179,7 @@ struct TaskRow: View {
             if let b = model.snapshot.scheduled[item.id] {
                 TimeChip(text: Calendar.current.isDateInToday(startDate(b)) ? hourText(b.startMin) : scheduleText(b), quadrant: q)
             }
-            ForEach(item.tags, id: \.self) { TagChip(text: "#\($0)") }
+            ForEach(item.tags, id: \.self) { TagChip(tag: $0) }
         }
         .contextMenu { ItemMenu(item: item) }
         .accessibilityElement(children: .contain)
@@ -188,16 +188,22 @@ struct TaskRow: View {
 }
 
 struct SavedRow: View {
+    @Environment(NookModel.self) var model
     let item: Item
     var body: some View {
         RowShell(id: item.id, vertical: 7) {
             KindThumb(item: item)
-            RowText(title: item.title, sub: item.subtitle.isEmpty || item.subtitle == item.title ? libraryMeta(item) : item.subtitle, agent: item.capturedByAgent)
-            ForEach(item.tags, id: \.self) { TagChip(text: "#\($0)") }
+            RowText(title: item.title, sub: sub, agent: item.capturedByAgent)
+            ForEach(item.tags, id: \.self) { TagChip(tag: $0) }
         }
         .contextMenu { ItemMenu(item: item) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("saved.\(item.title)")
+    }
+
+    var sub: String {
+        if item.kind == .note { return model.snippet(item) }
+        return item.subtitle.isEmpty || item.subtitle == item.title ? libraryMeta(item) : item.subtitle
     }
 }
 

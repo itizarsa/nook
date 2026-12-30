@@ -41,6 +41,21 @@ struct QueriesTests {
         #expect(blocks.count == 1 && blocks[0].startMin == 540 && blocks[0].itemId == task.id)
     }
 
+    @Test func tagsCountLiveItemsAndFilter() throws {
+        let db = try AppDatabase.inMemory()
+        let store = Store(db)
+        let a = try store.addNote(title: "A")
+        let b = try store.addTask(title: "B", quadrant: .do)
+        let c = try store.addNote(title: "C")
+        try store.setTags(a.id, ["java", "git"])
+        try store.setTags(b.id, ["java"])
+        try store.setTags(c.id, ["Kubernetes"])
+        try store.delete(c.id)
+        #expect(try db.writer.read(Queries.tags) == [TagCount(name: "git", count: 1), TagCount(name: "java", count: 2)])
+        #expect(Set(try db.writer.read { try Queries.tagged($0, "java") }.map(\.id)) == [a.id, b.id])
+        #expect(try db.writer.read { try Queries.tagged($0, "Kubernetes") }.isEmpty, "deleted items drop out")
+    }
+
     @Test func schedulingATaskReplacesItsBlock() throws {
         let db = try AppDatabase.inMemory()
         let store = Store(db)

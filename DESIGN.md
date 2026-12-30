@@ -104,8 +104,11 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
   is selected (`week.prev`, `week.next`, `week.today`).
 - **DurationPicker**: a block's length as a menu (15, 30, 45, 60, 90, 120 minutes). Shared so the iPhone task
   detail can use it as the Mac schedule row does.
-- **TagEditor**: `#tag` chips that remove on click (`tag.<t>`), then an "Add tag" field (`tags.add`). Typed
-  captures turn `#word` into tags and drop them from the title.
+- **TagChip**: `#tag` on a `subtle` plate. Made from a tag, it is a button (`tagchip.<t>`) that opens that tag's items
+  through the `openTag` environment action: the Mac's tag screen, the iPhone's pushed tag list.
+- **TagEditor**: `#tag` chips, then an "Add tag" field (`tags.add`). Where the app has `openTag`, the name opens the tag
+  (`tagchip.<t>`) and the × removes it (`tag.<t>`); without it the whole chip removes. Typed captures turn `#word` into
+  tags and drop them from the title.
 - **SyncPill**: a small mono pill for sync trouble or work in flight: Signed out (amber), Sync failed (Do red),
   Offline · N, Syncing N, N pending. Nothing when synced or sync is off.
 - **MediaThumb**: an image item's picture, downsampled with ImageIO and cached in memory, drawn over the
@@ -130,7 +133,8 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
 - **Window**: a 224pt sidebar beside the screen (an HStack, not a NavigationSplitView) with a unified title bar. The top bar, drawn in the
   title bar's band, holds the title, the screen's own controls (Inbox scope and quadrant readout, Library
   kinds), then the ⌘K field (search and capture) and the Today toggle at the trailing edge.
-- **Sidebar**: Inbox, Matrix, Notes, Library; then Library kinds with mono counts. Its toggle (⌃⌘S) sits in the title band beside the traffic lights in both states, so it never moves; collapsed, the sidebar is a 56pt icon rail with names and counts in tooltips.
+- **Sidebar**: Inbox, Matrix, Notes, Library; then Library kinds with mono counts; then Tags (each tag with its count,
+  `nav.tag.<t>`), which take the place of folders. The collapsed rail leaves Tags out. Its toggle (⌃⌘S) sits in the title band beside the traffic lights in both states, so it never moves; collapsed, the sidebar is a 56pt icon rail with names and counts in tooltips.
   Footer shows the account host, the `SyncPill` and a "MCP" chip when signed in, or the sign-in prompt.
 - **Inbox**: scope bar (All, To do, Saved), quadrant load readout ("3 Do · 1 Plan · 1 Del"), To do and Saved
   sections, then Completed (done tasks, collapsed, Clear). The side panel shows Today (week nav, week strip, "Add a task", timeline, day note) or the selected item's detail,
@@ -151,6 +155,9 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
 - **Notes**: a 284pt list (search field filtering by title and body, then title, mono date, snippet, backlink count) beside the note: eyebrow
   ("EDITED … · N MENTIONS · N BACKLINKS", with Move to Library at its trailing edge), title, body, "Mentioned in" cards.
 - **Library**: kind segments over a card grid.
+- **Tag screen**: `#tag` as the title, then every item carrying it, newest edit first: tasks as task rows, the rest as saved
+  rows (notes with their snippet). A row opens its detail beside the list; a note shows as on the Notes screen. Opened
+  from the sidebar's Tags or any tag chip. Notes show their tags under the title (a `TagEditor`).
 - **⌘K palette**: frosted panel, search plus capture. Typed text offers Inbox, Do, Plan, Today and Note rows (Note files it in Notes); ↑↓ and ↵
   pick one, ⌘↵ is Do. Capturing keeps the current screen. Opening a match (or clicking an @mention) shows a note on
   the Notes screen and anything else in the current screen's detail (the Inbox's side panel from Notes).
@@ -201,6 +208,9 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
   menu: copy, done, Move to and Schedule (drill-in pages; Schedule's "Pick date & time…" opens the task detail),
   Move to Notes / Move to Library, Move out of Inbox, Delete (at once, with Undo in the toast). It drops below the row,
   trailing-aligned, over a dimmed backdrop that closes it.
+- **Tags**: a # button in the Notes and Library headers (`notes.tags`, `library.tags`) pushes the list of tags with counts
+  (`tags.<t>`); a tag pushes its items (`tagged.<title>`), tasks with their check. A tag chip (task detail, note screen,
+  item detail) pushes the same list on the tab on screen.
 - **Notes**: New Note in the header (opens the blank note in editing), search, recently edited list, note screen with
   body and "Mentioned in" backlinks; Edit turns the title and markdown body into fields, Done saves; Move to
   Library and Delete in its ⋯ menu.

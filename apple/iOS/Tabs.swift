@@ -272,7 +272,10 @@ struct LibraryTab: View {
         NavigationStack(path: router.path(.library)) {
             List {
                 Section {
-                    PhoneHeader(eyebrow: counted(model.snapshot.library.count, "full copy", "full copies"), title: "Library").bareRow(top: 4)
+                    PhoneHeader(eyebrow: counted(model.snapshot.library.count, "full copy", "full copies"), title: "Library") {
+                        TagsButton(id: "library.tags")
+                    }
+                    .bareRow(top: 4)
                     Segmented(options: [(nil, "All"), (.link, "Links"), (.image, "Images"), (.video, "Videos"), (.text, "Text")],
                               selection: $kind) { "library.kind.\($0?.rawValue ?? "all")" }
                         .bareRow(top: 6, bottom: 2)

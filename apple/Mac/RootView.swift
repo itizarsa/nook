@@ -36,7 +36,7 @@ struct RootView: View {
         // An empty item keeps the unified toolbar at full height; without any item the band shrinks and clips the
         // top bar drawn into it.
         .toolbar { BandHolder() }
-        .navigationTitle(ui.screen.title)
+        .navigationTitle(ui.screenTitle)
         .toolbar(removing: .title)
         .overlay(alignment: .topLeading) {
             // Beside the traffic lights whether the sidebar is expanded or a rail, so it never moves on click: centred on
@@ -50,6 +50,7 @@ struct RootView: View {
         }
         .background(TrafficLightsReader { lights = $0 })
         .environment(\.openURL, OpenURLAction { ui.open($0, model: model) })
+        .environment(\.openTag) { ui.openTag($0) }
         .overlay { if ui.paletteOpen { Palette() } }
         .animation(Motion.snappy, value: ui.paletteOpen)
         .overlay(alignment: .bottom) { Toast() }
@@ -68,6 +69,7 @@ struct RootView: View {
         case .matrix: MatrixView()
         case .notes: NotesView()
         case .library: LibraryView()
+        case .tag: TagView()
         }
     }
 }
@@ -177,7 +179,7 @@ struct TopBar: View {
 
     var title: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(ui.screen.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+            Text(ui.screenTitle).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
                 .fixedSize()
                 .accessibilityAddTraits(.isHeader)
             Text(subtitle).font(.system(size: 12.5)).foregroundStyle(Theme.ink3).lineLimit(1)
@@ -192,8 +194,14 @@ struct TopBar: View {
         case .matrix: return counted(model.openTasks, "open task")
         case .notes: return counted(model.snapshot.notes.count, "note")
         case .library: return counted(model.snapshot.library.count, "item")
+        case .tag: return counted(model.snapshot.tags.first { $0.name == ui.tag }?.count ?? 0, "item")
         }
     }
+}
+
+extension UIState {
+    /// The top bar's title: the screen's name, or `#tag` on the tag screen.
+    var screenTitle: String { screen == .tag ? "#\(tag ?? "")" : screen.title }
 }
 
 let sidePanelWidth: CGFloat = 332
@@ -268,6 +276,17 @@ struct Sidebar: View {
                         NavRow(icon: Theme.symbol(kind), title: name, count: s.libraryCount(kind), small: true,
                                active: ui.screen == .library && ui.libraryKind == kind, id: "nav.library.\(kind.rawValue)") {
                             go(.library); ui.libraryKind = kind
+                        }
+                    }
+
+                    // Tags take the place of folders. The rail has no room for their names.
+                    if !rail, !s.tags.isEmpty {
+                        GroupHeading("Tags")
+                        ForEach(s.tags, id: \.name) { tag in
+                            NavRow(icon: "number", title: tag.name, count: tag.count, small: true,
+                                   active: ui.screen == .tag && ui.tag == tag.name, id: "nav.tag.\(tag.name)") {
+                                ui.openTag(tag.name)
+                            }
                         }
                     }
                 }
