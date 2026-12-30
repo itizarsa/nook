@@ -38,3 +38,20 @@ test('a share sent to Do lands as a Do task with the link attached', async ({ de
   await expect(screen.getByTestId('detail.title')).toHaveText('Swift Charts');
   await expect(screen.getByTestId('count.detail.backlinks')).toHaveText('1');
 });
+
+test('a share sent to Note lands in Notes with its text and the link attached', async ({ device, screen }) => {
+  await device.openApp('me.arshath.nook.ios', {
+    relaunch: true,
+    launchArguments: ['-uitest', 'YES', '-uitestCaptures', 'YES'],
+  });
+
+  // Nothing of it waits in the Inbox.
+  await expect(screen.getByTestId('count.saved')).toHaveText('7');
+  await screen.getByLabel('Notes').tap();
+  await screen.getByTestId('note.Shared reading list').tap();
+  await expect(screen.getByTestId('note.title').first()).toHaveText('Shared reading list');
+
+  await screen.getByLabel('Library').tap();
+  await screen.getByTestId('library.Swift Book').tap();
+  await expect(screen.getByTestId('count.detail.backlinks')).toHaveText('1');
+});

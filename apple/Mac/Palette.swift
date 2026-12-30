@@ -2,7 +2,7 @@ import NookKit
 import SwiftUI
 
 /// ⌘K: "Search, or capture anything". ↵ runs the selected row: capture to the Inbox, add a task to Do, Plan or
-/// Today, or open a match. ⌘↵ adds a task in Do.
+/// Today, save a note to Notes, or open a match. ⌘↵ adds a task in Do.
 struct Palette: View {
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
@@ -108,6 +108,7 @@ struct Palette: View {
         let (icon, label, kind): (String, String, String) = switch opt {
         case .capture(.inbox): ("tray", "Capture “\(q)”", "Inbox")
         case .capture(.today): ("sun.horizon", "Add “\(q)” to today", "Do, next free half hour")
+        case .capture(.note): ("doc.text", "Save “\(q)” as a note", "Notes")
         case .capture(let d): ("checkmark.circle", "Add “\(q)” as a task", d.label)
         case .item(let item): (Theme.symbol(item.kind), item.title, item.quadrant?.name ?? item.kind.rawValue.capitalized)
         }

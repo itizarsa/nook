@@ -35,6 +35,7 @@ extension CaptureDestination {
         case .do: "⌘1"
         case .plan: "⌘2"
         case .today: "⌘T"
+        case .note: "⌘N"
         }
     }
 }
@@ -125,7 +126,7 @@ struct CaptureField: View {
                 if state.destination != .inbox {
                     HStack(spacing: 5) {
                         if let q = state.destination.quadrant { QuadrantGlyph(quadrant: q, size: 12) }
-                        else { Image(systemName: "sun.horizon").font(.system(size: 11, weight: .semibold)) }
+                        else { Image(systemName: state.destination == .note ? "doc.text" : "sun.horizon").font(.system(size: 11, weight: .semibold)) }
                         Text(state.destination.label).font(.system(size: 12, weight: .semibold))
                     }
                     .foregroundStyle(color(state.destination))
@@ -157,10 +158,10 @@ struct CaptureField: View {
         .animation(Motion.pick(Motion.snappy, reduce: reduceMotion), value: state.destination)
         .padding(20)
         .background {
-            // ⌘1, ⌘2, ⌘T pick the destination; ⌘↵ still adds a task in Do.
+            // ⌘1, ⌘2, ⌘T, ⌘N pick the destination; ⌘↵ still adds a task in Do.
             ForEach(CaptureDestination.allCases.filter { $0 != .inbox }, id: \.self) { d in
                 Button(d.label) { state.destination = state.destination == d ? .inbox : d }
-                    .keyboardShortcut(KeyEquivalent(d == .do ? "1" : d == .plan ? "2" : "t"), modifiers: .command)
+                    .keyboardShortcut(KeyEquivalent(d == .do ? "1" : d == .plan ? "2" : d == .today ? "t" : "n"), modifiers: .command)
             }
             .opacity(0).accessibilityHidden(true)
             Button("Task") { done(.do) }.keyboardShortcut(.return, modifiers: .command).opacity(0).accessibilityHidden(true)

@@ -158,9 +158,12 @@ public final class NookModel {
         perform { try $0.addTask(title: text, quadrant: quadrant, today: today ? now : nil, calendar: calendar) }
     }
 
-    /// Captures text to a pill's destination: the Inbox, or a Do, Plan or Today task.
+    /// Captures text to a pill's destination: the Inbox, a Do, Plan or Today task, or a note filed in Notes.
     public func capture(_ text: String, to destination: CaptureDestination, now: Date = Date()) {
-        if let q = destination.taskQuadrant {
+        if destination == .note {
+            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            perform { try $0.captureNote(text) }
+        } else if let q = destination.taskQuadrant {
             captureTask(text, quadrant: q, today: destination == .today, now: now)
         } else {
             capture(text)

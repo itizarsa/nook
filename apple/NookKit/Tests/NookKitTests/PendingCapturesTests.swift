@@ -190,6 +190,57 @@ struct PendingCapturesTests {
         #expect(try db.writer.read { try Item.fetchCount($0) } == 2)
     }
 
+    @Test func aShareSentToNoteIsFiledInNotesWithItsTextAndAttachments() throws {
+        let target = PendingCapture.TaskTarget(title: "Charts idea", destination: .note)
+        let text = PendingCapture(kind: .text, text: "Use a bar chart\nfor the weekly load", note: "From the WWDC talk", createdAt: 1, task: target)
+        let link = PendingCapture(kind: .link, title: "Swift Charts", url: "https://developer.apple.com/documentation/charts", note: "From the WWDC talk", createdAt: 2, task: target)
+        let image = PendingCapture(kind: .image, title: "Sketch", note: "From the WWDC talk", mime: "image/png", createdAt: 3, task: target)
+        try captures.add(text)
+        try captures.add(link)
+        try captures.add(image, media: try png())
+        ingest()
+        #expect(captures.all().isEmpty)
+
+        let note = try #require(try store.item(target.id))
+        #expect(note.kind == .note && note.title == "Charts idea" && note.inboxAt == nil && note.quadrant == nil)
+        #expect(note.body.hasPrefix("From the WWDC talk\n\nUse a bar chart\nfor the weekly load"))
+        #expect(note.body.contains("@[Swift Charts](nook://item/\(link.id))\n@[Sketch](nook://item/\(image.id))"), "mentions stack one per line")
+        #expect(try store.item(text.id) == nil, "shared text is the note's body, not its own item")
+
+        #expect(try db.writer.read(Queries.notes).map(\.id) == [target.id])
+        let inbox = try db.writer.read(Queries.inbox)
+        #expect(inbox.todo.isEmpty && inbox.saved.isEmpty, "nothing is left in the Inbox")
+        #expect(Set(try db.writer.read(Queries.library).map(\.id)) == [link.id, image.id])
+        #expect(try db.writer.read { try Queries.backlinks($0, to: image.id) }.map(\.id) == [target.id])
+        #expect(try db.writer.read { try Queries.blocks($0, date: dayString(Self.morning, calendar: Self.calendar)) }.isEmpty)
+    }
+
+    @Test func sharedTextSentToNoteIsAddedOnceAfterACrash() throws {
+        let target = PendingCapture.TaskTarget(title: "", destination: .note)
+        let text = PendingCapture(kind: .text, text: "A line worth keeping", task: target)
+        try captures.add(text)
+        ingest()
+        // The app stored the note, then died before deleting the capture.
+        try captures.add(text)
+        ingest()
+        let note = try #require(try store.item(target.id))
+        #expect(note.title == "A line worth keeping" && note.body == "A line worth keeping")
+        #expect(try db.writer.read { try Item.fetchCount($0) } == 1)
+    }
+
+    @Test func theNotePillMakesNoTask() {
+        #expect(CaptureDestination.note.taskQuadrant == nil && CaptureDestination.note.quadrant == nil)
+        #expect(CaptureDestination.note.toast == "Added to Notes" && CaptureDestination.note.label == "Note")
+        #expect(CaptureDestination.allCases.last == .note)
+    }
+
+    @Test func typedTextCapturedAsANoteSkipsTheInbox() throws {
+        let note = try store.captureNote("  Groceries\n- oat milk\n- bread \n")
+        #expect(note.kind == .note && note.title == "Groceries" && note.body == "- oat milk\n- bread" && note.inboxAt == nil)
+        #expect(try db.writer.read(Queries.notes).map(\.id) == [note.id])
+        #expect(try db.writer.read(Queries.inbox).saved.isEmpty)
+    }
+
     /// A capture.json as v0.2.1's Share Extension wrote it: no `task` key.
     @Test func v021FilesAreStillTakenIn() throws {
         let id = newID()

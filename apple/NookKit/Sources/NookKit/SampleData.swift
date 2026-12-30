@@ -127,5 +127,8 @@ public enum SampleData {
         try captures.add(PendingCapture(kind: .image, title: "Shared photo", mime: "image/png"), media: png)
         try captures.add(PendingCapture(kind: .link, title: "Swift Charts", url: "https://developer.apple.com/documentation/charts", note: "For the weekly review",
                                         task: .init(title: "Try Swift Charts", destination: .do)))
+        let note = PendingCapture.TaskTarget(title: "Shared reading list", destination: .note)
+        try captures.add(PendingCapture(kind: .text, text: "Start with the concurrency chapter", task: note))
+        try captures.add(PendingCapture(kind: .link, title: "Swift Book", url: "https://docs.swift.org/swift-book/", task: note))
     }
 }

@@ -27,12 +27,13 @@ public struct PendingCapture: Codable, Hashable, Sendable {
     public var mediaFile: String?
     public var mime: String?
     public var createdAt: Millis
-    /// Set when the share was sent to Do, Plan or Today: the capture becomes a Library item and the task mentions
-    /// it. Nil (and absent from files written by v0.2.1) keeps a plain Inbox item.
+    /// Set when the share was sent to Do, Plan, Today or Note: the capture becomes a Library item and the task (or
+    /// note) mentions it; shared text sent to Note becomes the note's body. Nil (and absent from files written by
+    /// v0.2.1) keeps a plain Inbox item.
     public var task: TaskTarget?
 
-    /// The task a share becomes. Every capture from one share names the same task, so it is made once and
-    /// mentions each of them.
+    /// The task (or, for Note, the note) a share becomes. Every capture from one share names the same target, so it
+    /// is made once and mentions each of them.
     public struct TaskTarget: Codable, Hashable, Sendable {
         public var id: String
         public var title: String
@@ -128,13 +129,18 @@ public struct PendingCaptures: Sendable {
     }
 
     /// Turns every pending capture into its item, then deletes the capture. A plain capture becomes an Inbox item;
-    /// one sent to Do, Plan or Today becomes a Library item mentioned by its task. Returns the items stored now.
+    /// one sent to Do, Plan, Today or Note becomes a Library item mentioned by its task or note (shared text sent to
+    /// Note becomes the note's body instead). Returns the items stored now.
     @discardableResult
     public func ingest(into store: Store, media: LocalMedia, now: Date = Date(), calendar: Calendar = .current) -> [Item] {
         var stored: [Item] = []
         for capture in all() {
             do {
-                if try store.item(capture.id) == nil {
+                if let target = capture.task, target.destination == .note, capture.kind == .text {
+                    // Shared text sent to Note is the note's body, not an item of its own.
+                    stored.append(try Self.add(Self.item(for: capture, mediaURL: nil).body, fallbackTitle: capture.suggestedTitle,
+                                               note: capture.note, to: target, store: store, now: now, calendar: calendar))
+                } else if try store.item(capture.id) == nil {
                     if let src = mediaURL(capture) { try media.copy(src, for: capture.id) }
                     let item = Self.item(for: capture, mediaURL: mediaURL(capture))
                     // The task first: if the app dies before the item is stored, the next run finds the mention
@@ -150,22 +156,34 @@ public struct PendingCaptures: Sendable {
         return stored
     }
 
-    /// Makes the share's task, set up as the capture bar sets up a task for the same pill, or adds the mention of
-    /// `item` to the task another capture of the share already made.
+    /// Makes the share's task (or note, for Note), set up as the capture bar sets one up for the same pill, or adds
+    /// the mention of `item` to the one another capture of the share already made.
     static func attach(_ item: Item, note: String?, to target: PendingCapture.TaskTarget, store: Store, now: Date, calendar: Calendar) throws -> Item {
         // The server derives this link from the body on push; keep it locally now so the backlink shows offline.
         try store.db.writer.write { try MentionLink(fromId: target.id, toId: item.id).save($0) }
         let mention = "@[\(item.title.replacingOccurrences(of: "[", with: "(").replacingOccurrences(of: "]", with: ")"))](nook://item/\(item.id))"
-        if var task = try store.item(target.id) {
-            guard !task.body.contains("nook://item/\(item.id))") else { return task }
-            task.body += "\n" + mention
-            return try store.save(task)
+        return try add(mention, fallbackTitle: item.title, note: note, to: target, store: store, now: now, calendar: calendar)
+    }
+
+    /// Adds `piece` (a mention, or shared text for a note) to the share's task or note, making it first if needed.
+    /// Mentions stack one per line; anything else gets its own paragraph. A piece already there is not added again.
+    static func add(_ piece: String, fallbackTitle: String, note: String?, to target: PendingCapture.TaskTarget,
+                    store: Store, now: Date, calendar: Calendar) throws -> Item {
+        if var existing = try store.item(target.id) {
+            guard !piece.isEmpty, !existing.body.contains(piece) else { return existing }
+            let mentions = piece.hasPrefix("@[") && existing.body.split(separator: "\n").last?.hasPrefix("@[") == true
+            existing.body += existing.body.isEmpty ? piece : (mentions ? "\n" : "\n\n") + piece
+            return try store.save(existing)
         }
         let note = note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let title = target.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return try store.addTask(id: target.id, title: title.isEmpty ? item.title : title,
-                                 body: [note, mention].filter { !$0.isEmpty }.joined(separator: "\n\n"),
-                                 quadrant: target.destination.taskQuadrant ?? .do,
+        let typed = target.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = typed.isEmpty ? fallbackTitle : typed
+        let body = [note, piece].filter { !$0.isEmpty }.joined(separator: "\n\n")
+        if target.destination == .note {
+            // Filed straight into Notes, never the Inbox.
+            return try store.save(Item(id: target.id, kind: .note, title: title, body: body))
+        }
+        return try store.addTask(id: target.id, title: title, body: body, quadrant: target.destination.taskQuadrant ?? .do,
                                  today: target.destination == .today ? now : nil, calendar: calendar)
     }
 

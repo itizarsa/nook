@@ -125,15 +125,15 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
 - **Notes**: a 284pt list (title, mono date, snippet, backlink count) beside the note: eyebrow
   ("EDITED … · N MENTIONS · N BACKLINKS", with Move to Library at its trailing edge), title, body, "Mentioned in" cards.
 - **Library**: kind segments over a card grid.
-- **⌘K palette**: frosted panel, search plus capture. Typed text offers Inbox, Do, Plan and Today rows; ↑↓ and ↵
+- **⌘K palette**: frosted panel, search plus capture. Typed text offers Inbox, Do, Plan, Today and Note rows (Note files it in Notes); ↑↓ and ↵
   pick one, ⌘↵ is Do. Capturing keeps the current screen.
 - **Editing**: clicking a row opens its detail, never the browser. Titles edit in place; a note, text or day note
   turns into an editor on click and saves when focus leaves. Every item row and card has a right-click menu: Open,
   Open in Browser and Copy Link (links), Copy Text, Mark as Done, Move to and Schedule (tasks), Move to Notes
   (text) or Move to Library (notes), Move out of Inbox, Delete; native menus, each item with an SF Symbol.
 - **⌘⇧Space capture HUD**: a 680pt frosted (`.hudWindow`) panel from anywhere. Destination pill on the
-  trailing edge, chips for ↵ Inbox, ⌘1 Do, ⌘2 Plan, ⌘T Today (Today adds a 30-minute block at the next free
-  half hour). A clipboard URL is offered as a link capture.
+  trailing edge, chips for ↵ Inbox, ⌘1 Do, ⌘2 Plan, ⌘T Today, ⌘N Note (Today adds a 30-minute block at the next free
+  half hour; Note files a note in Notes, first line as its title). A clipboard URL is offered as a link capture.
 
 ## iPhone
 
@@ -155,8 +155,10 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
   video plays in AVKit; text shows in full, selectable. Each has the note, tags, "Mentioned in", Move out of
   Inbox, and Edit (title, note), Move to Notes (text) and Delete in the ⋯ menu.
 - **Share Extension**: the capture bar as a compose card: title (prefilled with the page title or text), note,
-  the same Inbox / Do / Plan / Today pills (`DestinationPills`), then what is attached. Inbox saves each
-  attachment; Do, Plan and Today make one task that @mentions each attachment, kept in the Library.
+  the same Inbox / Do / Plan / Today / Note pills (`DestinationPills`), then what is attached. Inbox saves each
+  attachment; Do, Plan and Today make one task that @mentions each attachment, kept in the Library. Note makes one
+  note filed in Notes: shared text becomes its body, links and media are kept in the Library and @mentioned
+  ("Added to Notes").
 
 ## Motion
 

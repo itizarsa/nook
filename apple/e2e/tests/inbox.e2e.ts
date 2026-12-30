@@ -50,3 +50,19 @@ test('long-pressing a task opens its row menu, and Delete removes it', async ({ 
   await expect(screen.getByTestId('task.Pay electricity bill')).toBeHidden();
   await expect(screen.getByTestId('count.todo')).toHaveText('4');
 });
+
+test('the Note pill files the capture in Notes, not the Inbox', async ({ app, screen }) => {
+  await app.open();
+
+  await screen.getByTestId('capture').fill('Gift ideas for Mum');
+  await screen.getByTestId('capture.note').tap();
+  await screen.getByTestId('capture.send').tap();
+
+  await expect(screen.getByTestId('toast').first()).toHaveText('Added to Notes');
+  await expect(screen.getByTestId('count.saved')).toHaveText('4');
+  // Return on the emptied field ends editing, so the keyboard leaves the tab bar.
+  await screen.getByTestId('capture').press('Enter');
+  await screen.getByLabel('Notes').tap();
+  await expect(screen.getByTestId('count.notes')).toHaveText('5');
+  await expect(screen.getByTestId('note.Gift ideas for Mum')).toBeVisible();
+});

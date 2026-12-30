@@ -136,6 +136,15 @@ public struct Store: Sendable {
         }
     }
 
+    /// Files typed text straight into Notes (not the Inbox): the first line is the title, the rest the body.
+    @discardableResult
+    public func captureNote(_ text: String) throws -> Item {
+        let lines = text.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
+        let title = lines.first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+        let body = lines.count > 1 ? lines[1].trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        return try save(Item(kind: .note, title: title, body: body))
+    }
+
     /// A blank note outside the Inbox, for the Notes screen's New Note button.
     @discardableResult
     public func addNote(title: String) throws -> Item {

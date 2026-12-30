@@ -1,7 +1,7 @@
 import NookKit
 import SwiftUI
 
-/// The Inbox, Do, Plan and Today pills of the iPhone capture bar and the Share Extension. Tapping the selected
+/// The Inbox, Do, Plan, Today and Note pills of the iPhone capture bar and the Share Extension. Tapping the selected
 /// pill goes back to Inbox. `idPrefix` keeps each screen's test identifiers (`capture.do`, `share.do`).
 struct DestinationPills: View {
     @Binding var selection: CaptureDestination

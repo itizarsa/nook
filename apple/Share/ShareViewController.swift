@@ -107,7 +107,8 @@ final class ShareModel {
         do {
             let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
             let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
-            // Do, Plan and Today make one task that mentions every attachment; Inbox saves each as it is.
+            // Do, Plan and Today make one task that mentions every attachment, Note one note (shared text is its
+            // body); Inbox saves each as it is.
             let task = destination == .inbox ? nil
                 : PendingCapture.TaskTarget(title: title.isEmpty ? drafts[0].suggestedTitle : title, destination: destination)
             for (i, d) in drafts.enumerated() {
@@ -192,7 +193,7 @@ final class ShareModel {
 }
 
 /// Alcove's compose card, laid out like the iPhone capture bar: a title, what is attached, a note, and the
-/// Inbox, Do, Plan and Today pills.
+/// Inbox, Do, Plan, Today and Note pills.
 struct ShareView: View {
     @Bindable var model: ShareModel
     @FocusState var focus: Field?
@@ -296,6 +297,7 @@ struct ShareView: View {
         case .do: "A task in Do, with this attached."
         case .plan: "A task in Plan, with this attached."
         case .today: "A Do task, blocked at the next free half hour today."
+        case .note: "A note in Notes: text becomes its body, anything else is attached."
         }
     }
 }
