@@ -171,20 +171,35 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
 ## iPhone
 
 - **TabView**: Inbox (badge: open Do count), Matrix, Notes, Library. No Today tab, as on the Mac.
-- **Inbox**: header with the `SyncPill` and Settings, segmented All / To do / Saved, a Today section, inset grouped sections, and a
-  capture bar in the bottom safe area that expands to the Inbox / Do / Plan / Today / Note pills, mic and send.
-  Done tasks sit in a Completed section under To do, as on the Mac (collapsed, Clear then a toast with Undo).
+- **Inbox**: header with the `SyncPill`, Search and Settings, segmented All / To do / Saved, a Today section, inset grouped
+  sections, and a capture bar in the bottom safe area that expands to the Inbox / Do / Plan / Today / Note pills, mic and
+  send. The mic dictates into the field (`SFSpeechRecognizer`, on-device when the phone supports it); while it listens
+  it turns into a Do-red stop button. Done tasks sit in a Completed section under To do, as on the Mac (collapsed,
+  Clear then a toast with Undo).
+- **Search**: the Inbox's magnifier opens a sheet that searches every kind; a result pushes it as a mention does.
+- **Navigation**: one path per tab. A task row (Inbox, Matrix, Completed), a timeline block, an @mention chip, a
+  backlink card and a search result all push the item on the tab on screen: a task its detail, a note its note
+  screen, anything else its item screen.
+- **Task detail**: the check beside a title edited in place, the note under it (both save when focus leaves), the
+  quadrant as four glyph buttons, Scheduled (a date and time picker with clear, or Schedule for the next free half
+  hour), "Mentioned in" cards, and Copy Text, Move out of Inbox and Delete (with Undo) in the ⋯ menu.
 - **Today section** (All and To do scopes): a "TODAY · N blocks left" rule over one row naming the next block. Tap
   it to open the week nav and strip, the day's timeline trimmed to the hours in use, and the day note; the open state is
-  remembered. Closed by default so To do stays on screen.
+  remembered. Closed by default so To do stays on screen. Open, it ends in an "Add a task" row (a Do task blocked on
+  the next free half hour, Plan from 09:00 on a later day), and the day note has Edit (or a tap on an empty one) to
+  write it in place, Done to save.
 - **Matrix**: a 2×2 switcher of quadrant cards (count, job) over the selected quadrant's list. Rows swipe,
-  or use the row menu's Move to. Done tasks leave the lists for one Completed section below, for all quadrants.
+  or use the row menu's Move to. The list ends in an "Add a task" row for that quadrant. Done tasks leave the lists for
+  one Completed section below, for all quadrants.
 - **Row menu**: long-press any row for a hand-drawn card (not the system menu) matching the Mac right-click
-  menu: copy, done, Move to and Schedule (drill-in pages), Move to Notes / Move to Library, Move out of Inbox,
-  Delete (at once, with Undo in the toast). It drops below the row,
+  menu: copy, done, Move to and Schedule (drill-in pages; Schedule's "Pick date & time…" opens the task detail),
+  Move to Notes / Move to Library, Move out of Inbox, Delete (at once, with Undo in the toast). It drops below the row,
   trailing-aligned, over a dimmed backdrop that closes it.
-- **Notes**: search, recently edited list, note screen with body and "Mentioned in" backlinks, and Move to
-  Library in its ⋯ menu.
+- **Notes**: New Note in the header (opens the blank note in editing), search, recently edited list, note screen with
+  body and "Mentioned in" backlinks; Edit turns the title and markdown body into fields, Done saves; Move to
+  Library and Delete in its ⋯ menu.
+- **Shortcuts**: "Capture to Nook" (text, destination) runs in the app's process without opening it and captures
+  through the same model as the capture bar; Siri phrases come from an `AppShortcutsProvider`. No extension.
 - **Library**: kind segments over rows. Library rows and Saved rows push an item screen: a link shows its
   site, Open (Safari view) and Share; an image fills the width and opens a full-screen pinch-zoom viewer; a
   video plays in AVKit; text shows in full, selectable. Each has the note, editable tags, "Mentioned in" (tap a card
@@ -217,7 +232,10 @@ diamond (the Do mark). `apple/Design/render.sh` renders the asset catalogs, the 
 ## Accessibility
 
 - Identifiers are part of the test contract (`task.<title>`, `scope.<s>`, `quadrant.<q>`, `note.title`, `notes.new`,
-  `notes.search`, `detail.schedule.clear`, `day.<yyyy-MM-dd>`, `menubar.*`, …);
-  keep them stable.
+  `notes.search`, `detail.schedule.clear`, `day.<yyyy-MM-dd>`, `menubar.*`, …); keep them stable. iPhone adds
+  `open.<title>` (a task row's tap target), `taskDetail`, `detail.quadrant.<q>`, `detail.schedule[.date|.clear]`,
+  `detail.share`, `matrix.swipe.<q>`, `matrix.add`, `today.add`, `today.note.edit`, `block.<title>`,
+  `backlink.<title>`, `note.edit[.title|.body]`, `note.done`, `search.open`, `search.field`, `search.<title>`,
+  `capture.mic`.
 - Quadrants differ by glyph shape as well as colour; task checks read "Done: <title>".
 - Text contrast is checked in Light and Dark.

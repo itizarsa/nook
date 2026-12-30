@@ -3,15 +3,6 @@ import NookKit
 import SafariServices
 import SwiftUI
 
-/// A pushed Library or Saved item.
-struct ItemRoute: Hashable { let id: String }
-
-extension View {
-    func itemDetailDestination() -> some View {
-        navigationDestination(for: ItemRoute.self) { ItemDetailScreen(id: $0.id) }
-    }
-}
-
 /// A link, image, video or text item: what it holds, its note, tags and backlinks, as the Mac detail panel shows,
 /// plus edit, share, move out of the Inbox and delete.
 struct ItemDetailScreen: View {
@@ -79,11 +70,7 @@ struct ItemDetailScreen: View {
                 if !backlinks.isEmpty {
                     Rectangle().fill(Theme.line).frame(height: 1).padding(.top, 4)
                     GroupLabel(title: "Mentioned in", count: backlinks.count, id: "detail.backlinks")
-                    VStack(spacing: 8) {
-                        ForEach(backlinks) { from in
-                            BacklinkCard(title: from.mentionTitle, subtitle: model.backlinkSubtitle(from), kind: MentionKind(from), compact: true, id: from.id)
-                        }
-                    }
+                    BacklinkList(backlinks: backlinks)
                 }
             }
             .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 32)
@@ -165,6 +152,7 @@ struct ItemDetailScreen: View {
                             .background(Theme.subtle, in: Capsule())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("detail.share")
                 }
             }
         }

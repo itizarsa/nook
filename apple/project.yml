@@ -59,6 +59,8 @@ targets:
       path: iOS/Info.plist
       properties:
         ITSAppUsesNonExemptEncryption: false
+        NSSpeechRecognitionUsageDescription: Nook turns what you say into text in the capture bar.
+        NSMicrophoneUsageDescription: Nook listens while you dictate a capture.
         UILaunchScreen:
           UIColorName: LaunchBackground
           UIImageName: LaunchMark

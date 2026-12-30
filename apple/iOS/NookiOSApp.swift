@@ -3,11 +3,7 @@ import SwiftUI
 
 @main
 struct NookiOSApp: App {
-    #if DEBUG
-    @State var model = NookModel.launch(seedIfEmpty: true)
-    #else
-    @State var model = NookModel.launch(seedIfEmpty: false)
-    #endif
+    @State var model = AppModel.shared
     @Environment(\.scenePhase) var scenePhase
 
     var body: some Scene {
@@ -21,6 +17,17 @@ struct NookiOSApp: App {
 }
 
 enum PhoneTab: String { case inbox, matrix, notes, library }
+
+/// The app's one model, shared with App Intents: a Shortcut run while Nook is in the background (or that launches
+/// it in the background) captures through the same model the screens show.
+@MainActor
+enum AppModel {
+    #if DEBUG
+    static let shared = NookModel.launch(seedIfEmpty: true)
+    #else
+    static let shared = NookModel.launch(seedIfEmpty: false)
+    #endif
+}
 
 /// Toasts, shared by every tab.
 @MainActor @Observable
@@ -51,13 +58,14 @@ final class Toaster {
 
 struct RootTabs: View {
     @Environment(NookModel.self) var model
-    @State var tab: PhoneTab = .inbox
+    @State var router = Router()
     @State var toaster = Toaster()
     @State var rowMenu = RowMenu()
     @State var scheme: ColorScheme?
 
     var body: some View {
-        TabView(selection: $tab) {
+        @Bindable var router = router
+        TabView(selection: $router.tab) {
             Tab("Inbox", systemImage: "tray", value: .inbox) { InboxScreen() }
                 .badge(model.snapshot.inbox.doOpen)
             Tab("Matrix", systemImage: "square.grid.2x2", value: .matrix) { MatrixTab() }
@@ -68,7 +76,9 @@ struct RootTabs: View {
         .overlay { RowMenuOverlay() }
         .environment(toaster)
         .environment(rowMenu)
-        .environment(\.openURL, OpenURLAction { url in url.scheme == "nook" ? .handled : .systemAction })
+        .environment(router)
+        // `nook://item/<id>` mention chips push the item on the tab on screen.
+        .environment(\.openURL, OpenURLAction { url in router.open(url, model: model) ? .handled : .systemAction })
         .overlay(alignment: .top) {
             if let message = toaster.message {
                 HStack(spacing: 12) {
@@ -99,7 +109,7 @@ struct RootTabs: View {
             #if DEBUG
             // Screenshots without input: `-nookTab matrix`, `-nookAppearance dark`.
             let d = UserDefaults.standard
-            if let t = d.string(forKey: "nookTab").flatMap(PhoneTab.init(rawValue:)) { tab = t }
+            if let t = d.string(forKey: "nookTab").flatMap(PhoneTab.init(rawValue:)) { router.tab = t }
             if let a = d.string(forKey: "nookAppearance") { scheme = a == "dark" ? .dark : .light }
             // Every UI test starts with the day plan closed, whatever a previous run left.
             if d.bool(forKey: "uitest") { d.removeObject(forKey: "inboxTodayOpen") }

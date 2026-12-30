@@ -3,16 +3,31 @@ import SwiftUI
 
 struct NotesTab: View {
     @Environment(NookModel.self) var model
+    @Environment(Router.self) var router
     @State var query = ""
 
     var body: some View {
         let all = model.snapshot.notes
         let q = query.trimmingCharacters(in: .whitespaces)
         let notes = q.isEmpty ? all : all.filter { $0.title.localizedCaseInsensitiveContains(q) || $0.body.localizedCaseInsensitiveContains(q) }
-        NavigationStack {
+        NavigationStack(path: router.path(.notes)) {
             List {
                 Section {
-                    PhoneHeader(eyebrow: counted(all.count, "note"), title: "Notes").bareRow(top: 4)
+                    PhoneHeader(eyebrow: counted(all.count, "note"), title: "Notes") {
+                        Button {
+                            if let id = model.newNote() { router.open(id, edit: true) }
+                        } label: {
+                            Image(systemName: "square.and.pencil").font(.system(size: 17, weight: .medium)).foregroundStyle(Theme.cobalt)
+                                .frame(width: 36, height: 36)
+                                .background(Theme.surface, in: Circle())
+                                .overlay(Circle().strokeBorder(Theme.line, lineWidth: 0.75))
+                                .frame(width: 44, height: 44).contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("New Note")
+                        .accessibilityIdentifier("notes.new")
+                    }
+                    .bareRow(top: 4)
                     HStack(spacing: 8) {
                         Image(systemName: "magnifyingglass").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink3)
                         TextField("Search notes & @mentions", text: $query).font(.system(size: 16)).foregroundStyle(Theme.ink)
@@ -24,7 +39,7 @@ struct NotesTab: View {
                 }
                 Section {
                     ForEach(notes) { note in
-                        NavigationLink(value: note.id) { NoteListRow(note: note) }
+                        NavigationLink(value: ItemRoute(id: note.id)) { NoteListRow(note: note) }
                             .listRowBackground(Theme.surface)
                             .rowMenu(note)
                             .accessibilityIdentifier("note.\(note.title)")
@@ -42,9 +57,7 @@ struct NotesTab: View {
             }
             .alcoveList()
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: String.self) { id in
-                if let note = all.first(where: { $0.id == id }) { NoteScreen(note: note) }
-            }
+            .itemDetailDestination()
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("notes")
@@ -95,41 +108,74 @@ struct TightLabel: LabelStyle {
     }
 }
 
+/// A note: read with mentions and checklists, or Edit for its title and markdown body (saved on Done).
 struct NoteScreen: View {
     @Environment(NookModel.self) var model
     @Environment(Toaster.self) var toaster
     @Environment(\.dismiss) var dismiss
-    let note: Item
+    let id: String
+    var startEditing = false
+
+    @State var editing = false
+    @State var started = false
+    @State var title = ""
+    @State var text = ""
+    @FocusState var field: Field?
+
+    enum Field { case title, body }
 
     var body: some View {
-        let current = model.snapshot.notes.first { $0.id == note.id } ?? note
-        let backlinks = model.backlinks(note.id)
-        ScrollView {
+        let _ = model.snapshot.notes
+        if let current = model.item(id), current.deletedAt == nil {
+            content(current)
+        } else {
+            ContentUnavailableView("Deleted", systemImage: "trash").background(Theme.canvas)
+        }
+    }
+
+    func content(_ current: Item) -> some View {
+        let backlinks = model.backlinks(id)
+        return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text("EDITED \(model.editedText(current).uppercased())").font(.mono(11, .semibold)).foregroundStyle(Theme.ink3).padding(.bottom, 4)
-                Text(current.title).font(.system(size: 24, weight: .bold)).tracking(-0.4).foregroundStyle(Theme.ink).padding(.bottom, 10)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("note.title")
-                NoteBody(note: current, compact: true).accessibilityIdentifier("note.body")
+                if editing {
+                    TextField("Title", text: $title, axis: .vertical)
+                        .font(.system(size: 24, weight: .bold)).tracking(-0.4).foregroundStyle(Theme.ink).padding(.bottom, 10)
+                        .focused($field, equals: .title)
+                        .accessibilityIdentifier("note.edit.title")
+                    TextField("Write, @mention, - [ ] check", text: $text, axis: .vertical)
+                        .font(.system(size: 15)).foregroundStyle(Theme.ink).lineSpacing(4)
+                        .lineLimit(8...)
+                        .focused($field, equals: .body)
+                        .accessibilityIdentifier("note.edit.body")
+                } else {
+                    Text(current.title).font(.system(size: 24, weight: .bold)).tracking(-0.4).foregroundStyle(Theme.ink).padding(.bottom, 10)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("note.title")
+                    if current.body.isEmpty {
+                        Text("Empty note. Tap Edit to write.").font(.system(size: 15)).foregroundStyle(Theme.ink3)
+                            .accessibilityIdentifier("note.body")
+                    } else {
+                        NoteBody(note: current, compact: true).accessibilityIdentifier("note.body")
+                    }
+                }
                 if !backlinks.isEmpty {
                     Rectangle().fill(Theme.line).frame(height: 1).padding(.top, 6).padding(.bottom, 14)
                     GroupLabel(title: "Mentioned in", count: backlinks.count, id: "note.backlinks").padding(.bottom, 10)
-                    VStack(spacing: 8) {
-                        ForEach(backlinks) { from in
-                            BacklinkCard(title: from.mentionTitle, subtitle: model.backlinkSubtitle(from), kind: MentionKind(from), compact: true, id: from.id)
-                        }
-                    }
+                    BacklinkList(backlinks: backlinks)
                 }
             }
             .padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 32)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .scrollDismissesKeyboard(.interactively)
         .background(Theme.surface)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                if !backlinks.isEmpty {
+                if !backlinks.isEmpty, !editing {
                     Label("\(backlinks.count)", systemImage: "link").labelStyle(TightLabel())
                         .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.cobalt)
                         .padding(.horizontal, 9).padding(.vertical, 4)
@@ -138,12 +184,26 @@ struct NoteScreen: View {
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
-                if let kind = current.moveKind {
+                if editing {
+                    Button("Done") { finish(current) }.fontWeight(.semibold).accessibilityIdentifier("note.done")
+                } else {
+                    Button("Edit") { begin(current) }.accessibilityIdentifier("note.edit")
+                }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                if !editing {
                     Menu {
-                        Button(moveLabel(kind), systemImage: "books.vertical") {
+                        if let kind = current.moveKind {
+                            Button(moveLabel(kind), systemImage: "books.vertical") {
+                                dismiss()
+                                model.move(id, to: kind)
+                                toaster.show("Moved to Library")
+                            }
+                        }
+                        Button("Delete", systemImage: "trash", role: .destructive) {
                             dismiss()
-                            model.move(note.id, to: kind)
-                            toaster.show("Moved to Library")
+                            model.delete(id)
+                            toaster.showDeleted("Deleted", model: model)
                         }
                     } label: {
                         Image(systemName: "ellipsis.circle")
@@ -153,5 +213,27 @@ struct NoteScreen: View {
                 }
             }
         }
+        .onAppear {
+            guard !started else { return }
+            started = true
+            if startEditing { begin(current, focus: .title) }
+        }
+        .onDisappear { if editing, let item = model.item(id) { finish(item) } }
+        .accessibilityIdentifier("noteScreen")
+    }
+
+    func begin(_ note: Item, focus: Field = .body) {
+        title = note.title
+        text = note.body
+        withAnimation(Motion.snappy) { editing = true }
+        Task { @MainActor in field = focus }
+    }
+
+    func finish(_ note: Item) {
+        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let b = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if (!t.isEmpty && t != note.title) || b != note.body { model.edit(id, title: t.isEmpty ? note.title : t, body: b) }
+        field = nil
+        withAnimation(Motion.snappy) { editing = false }
     }
 }

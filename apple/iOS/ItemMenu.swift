@@ -75,6 +75,7 @@ struct RowMenuCard: View {
     @Environment(NookModel.self) var model
     @Environment(Toaster.self) var toaster
     @Environment(RowMenu.self) var menu
+    @Environment(Router.self) var router
     @Environment(\.openURL) var openURL
     let item: Item
 
@@ -135,6 +136,11 @@ struct RowMenuCard: View {
             let tomorrow = cal.date(byAdding: .day, value: 1, to: Date()).flatMap { cal.date(bySettingHour: 9, minute: 0, second: 0, of: $0) }
             model.schedule(item.id, at: tomorrow)
             toaster.show("Scheduled")
+        }
+        // Any date and time: the task's detail, with its date picker.
+        row("Pick date & time…") {
+            if model.snapshot.scheduled[item.id] == nil { model.schedule(item.id, at: nextHalfHour(calendar: model.calendar)) }
+            router.open(item.id)
         }
         if model.snapshot.scheduled[item.id] != nil {
             rule

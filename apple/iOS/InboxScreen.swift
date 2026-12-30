@@ -6,27 +6,23 @@ enum InboxScope: String { case all, todo, saved }
 struct InboxScreen: View {
     @Environment(NookModel.self) var model
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(Router.self) var router
     @State var settingsOpen = false
+    @State var searchOpen = false
     @State var scope = InboxScope.all
 
     var body: some View {
         let inbox = model.snapshot.inbox
         let todoOpen = inbox.todo.count
-        NavigationStack {
+        NavigationStack(path: router.path(.inbox)) {
             List {
                 Section {
                     PhoneHeader(eyebrow: Clock.now.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)), title: "Inbox") {
-                        SyncPill().padding(.bottom, 12)
-                        Button { settingsOpen = true } label: {
-                            Image(systemName: "gearshape").font(.system(size: 17, weight: .medium)).foregroundStyle(Theme.ink2)
-                                .frame(width: 36, height: 36)
-                                .background(Theme.surface, in: Circle())
-                                .overlay(Circle().strokeBorder(Theme.line, lineWidth: 0.75))
-                                .frame(width: 44, height: 44).contentShape(Circle())
+                        HStack(spacing: 0) {
+                            SyncPill().padding(.trailing, 6)
+                            headerButton("magnifyingglass", label: "Search", id: "search.open") { searchOpen = true }
+                            headerButton("gearshape", label: "Settings", id: "settings") { settingsOpen = true }
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Settings")
-                        .accessibilityIdentifier("settings")
                     }
                     .bareRow(top: 4)
                     Segmented(options: [(.all, "All · \(todoOpen + inbox.saved.count)"), (.todo, "To do · \(todoOpen)"), (.saved, "Saved · \(inbox.saved.count)")],
@@ -53,14 +49,8 @@ struct InboxScreen: View {
                                 KindThumb(item: item)
                                 PhoneRowText(title: item.title, sub: item.subtitle.isEmpty ? libraryMeta(item) : plainText(item.subtitle), agent: item.capturedByAgent)
                             }
-                            // Notes open in the Notes tab; links, media and text push their detail.
-                            Group {
-                                if item.kind == .note {
-                                    row.accessibilityElement(children: .contain)
-                                } else {
-                                    NavigationLink(value: ItemRoute(id: item.id)) { row }
-                                }
-                            }
+                            // Notes push their note screen; links, media and text their detail.
+                            NavigationLink(value: ItemRoute(id: item.id)) { row }
                             .listRowBackground(Theme.surface)
                             .rowMenu(item)
                             .accessibilityIdentifier("saved.\(item.title)")
@@ -79,11 +69,25 @@ struct InboxScreen: View {
             .toolbar(.hidden, for: .navigationBar)
             .itemDetailDestination()
             .sheet(isPresented: $settingsOpen) { SettingsScreen().environment(model) }
+            .sheet(isPresented: $searchOpen) { SearchSheet().environment(model).environment(router) }
             .safeAreaInset(edge: .bottom) {
                 CaptureBar().padding(.horizontal, 16).padding(.bottom, 8)
             }
         }
         .accessibilityIdentifier("inbox")
+    }
+
+    func headerButton(_ symbol: String, label: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 17, weight: .medium)).foregroundStyle(Theme.ink2)
+                .frame(width: 36, height: 36)
+                .background(Theme.surface, in: Circle())
+                .overlay(Circle().strokeBorder(Theme.line, lineWidth: 0.75))
+                .frame(width: 44, height: 44).contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
     }
 }
 
@@ -94,9 +98,13 @@ struct PhoneTaskRow: View {
     var body: some View {
         HStack(spacing: 12) {
             TaskCheck(item: item, size: 20) { model.toggleDone(item) }
-            PhoneRowText(title: item.title, sub: model.taskMeta(item), done: item.isDone)
-            if let b = model.block(for: item), let q = item.quadrant {
-                Text(hourText(b.startMin)).font(.mono(12, .medium)).foregroundStyle(Theme.q(q))
+            OpenTask(item: item) {
+                HStack(spacing: 12) {
+                    PhoneRowText(title: item.title, sub: model.taskMeta(item), done: item.isDone)
+                    if let b = model.block(for: item), let q = item.quadrant {
+                        Text(hourText(b.startMin)).font(.mono(12, .medium)).foregroundStyle(Theme.q(q))
+                    }
+                }
             }
         }
         .listRowBackground(Theme.surface)
@@ -104,6 +112,22 @@ struct PhoneTaskRow: View {
         .rowMenu(item)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("task.\(item.title)")
+    }
+}
+
+/// The part of a task row beside its check: a tap pushes the task's detail. A long press opens the row menu
+/// instead, so the release that ends it doesn't also push.
+struct OpenTask<Label: View>: View {
+    @Environment(Router.self) var router
+    @Environment(RowMenu.self) var menu
+    let item: Item
+    @ViewBuilder var label: Label
+
+    var body: some View {
+        Button { if menu.item == nil { router.open(item.id) } } label: { label.contentShape(Rectangle()) }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens the task")
+            .accessibilityIdentifier("open.\(item.title)")
     }
 }
 
@@ -137,6 +161,9 @@ struct CaptureBar: View {
     @State var text = ""
     @State var destination: CaptureDestination = .inbox
     @State var count = 0
+    @State var dictation = Dictation()
+    /// The text before dictation started; the transcript goes after it.
+    @State var spoken = ""
     @FocusState var focused: Bool
 
     var body: some View {
@@ -158,6 +185,17 @@ struct CaptureBar: View {
                 HStack(spacing: 7) {
                     DestinationPills(selection: $destination)
                     Spacer(minLength: 0)
+                    Button { Task { await dictate() } } label: {
+                        Image(systemName: dictation.listening ? "stop.fill" : "mic.fill")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(dictation.listening ? .white : Theme.ink2)
+                            .frame(width: 32, height: 32)
+                            .background(dictation.listening ? Theme.q(.do) : Theme.subtle, in: Circle())
+                            .symbolEffect(.pulse, isActive: dictation.listening)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(dictation.listening ? "Stop dictation" : "Dictate")
+                    .accessibilityIdentifier("capture.mic")
                     Button(action: submit) {
                         Image(systemName: "arrow.up").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
                             .frame(width: 32, height: 32).background(Theme.cobalt, in: Circle())
@@ -174,10 +212,20 @@ struct CaptureBar: View {
         .shadow(color: .black.opacity(focused ? 0.14 : 0.08), radius: focused ? 18 : 10, y: 4)
         .animation(Motion.pick(Motion.snappy, reduce: reduceMotion), value: focused)
         .sensoryFeedback(.success, trigger: count)
+        .onChange(of: dictation.error) { _, e in if let e { toaster.show(e) } }
+        .onChange(of: focused) { _, f in if !f, dictation.listening { dictation.stop() } }
+    }
+
+    func dictate() async {
+        spoken = text.trimmingCharacters(in: .whitespaces)
+        await dictation.toggle { heard in
+            text = spoken.isEmpty ? heard : "\(spoken) \(heard)"
+        }
     }
 
     func submit() {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if dictation.listening { dictation.stop() }
         guard !t.isEmpty else { focused = false; return }
         model.capture(t, to: destination)
         text = ""

@@ -8,8 +8,12 @@ import SwiftUI
 /// to the hours in use, and the day note. The choice is remembered.
 struct TodaySection: View {
     @Environment(NookModel.self) var model
+    @Environment(Router.self) var router
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @AppStorage("inboxTodayOpen") var open = false
+    @State var editingNote = false
+    @State var noteText = ""
+    @FocusState var noteFocused: Bool
 
     var body: some View {
         let s = model.snapshot
@@ -52,7 +56,7 @@ struct TodaySection: View {
                             .buttonStyle(.plain)
                             .accessibilityLabel(date.formatted(.dateTime.weekday(.wide).day().month()))
                             .accessibilityAddTraits(on ? .isSelected : [])
-                            .accessibilityIdentifier("today.day.\(dayString(date))")
+                            .accessibilityIdentifier("day.\(dayString(date))")
                         }
                     }
                     if s.blocks.isEmpty {
@@ -60,24 +64,17 @@ struct TodaySection: View {
                             .font(.system(size: 13.5)).foregroundStyle(Theme.ink3)
                     } else {
                         let (from, to) = hours(s.blocks, isToday: isToday)
-                        Timeline(from: from, to: to, hourHeight: 34, compact: true).padding(.top, 6)
+                        // A block's task pushes its detail.
+                        Timeline(from: from, to: to, hourHeight: 34, compact: true) { router.open($0.id) }.padding(.top, 6)
                     }
                     Rectangle().fill(Theme.line).frame(height: 1)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("DAY NOTE").font(.mono(10.5, .semibold)).foregroundStyle(Theme.ink3)
-                        if let note = s.dayNote, !note.body.isEmpty {
-                            MentionFlow(note.body, size: 14)
-                        } else {
-                            Text("Nothing written for this day.").font(.system(size: 14)).foregroundStyle(Theme.ink3)
-                        }
-                    }
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("today.note")
+                    dayNote(s)
                 }
                 .padding(.vertical, 6)
                 .listRowBackground(Theme.surface)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("today")
+                PhoneAddRow(prompt: "Add a task", id: "today.add") { model.addTaskToSelectedDay($0) }
             }
         } header: {
             HStack {
@@ -87,6 +84,52 @@ struct TodaySection: View {
                     .accessibilityIdentifier("today.left")
             }
         }
+    }
+
+    /// The day note: mentions and words; tap (or Edit) to write it, Done saves.
+    @ViewBuilder func dayNote(_ s: Snapshot) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("DAY NOTE").font(.mono(10.5, .semibold)).foregroundStyle(Theme.ink3)
+                Spacer()
+                Button(editingNote ? "Done" : "Edit") { editingNote ? saveNote() : editNote(s) }
+                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.cobalt)
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier(editingNote ? "today.note.save" : "today.note.edit")
+            }
+            if editingNote {
+                TextField("Write about this day, @mention anything", text: $noteText, axis: .vertical)
+                    .font(.system(size: 14)).foregroundStyle(Theme.ink)
+                    .lineLimit(3...6)
+                    .focused($noteFocused)
+                    .accessibilityIdentifier("today.note.field")
+            } else if let note = s.dayNote, !note.body.isEmpty {
+                MentionFlow(note.body, size: 14)
+            } else {
+                Button { editNote(s) } label: {
+                    Text("Nothing written for this day. Tap to write.").font(.system(size: 14)).foregroundStyle(Theme.ink3)
+                        .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("today.note")
+        .onChange(of: model.selectedDate) { if editingNote { saveNote() } }
+    }
+
+    func editNote(_ s: Snapshot) {
+        noteText = s.dayNote?.body ?? ""
+        editingNote = true
+        // Focus once the field exists, so the keyboard comes up and the list scrolls it into view.
+        Task { @MainActor in noteFocused = true }
+    }
+
+    func saveNote() {
+        let t = noteText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t != (model.snapshot.dayNote?.body ?? "") { model.setDayNote(t) }
+        noteFocused = false
+        editingNote = false
     }
 
     /// The hours the blocks cover (and now, today), at least two, so the timeline stays short.
@@ -107,6 +150,7 @@ struct TodaySection: View {
 /// for the row menu, to move it.
 struct MatrixTab: View {
     @Environment(NookModel.self) var model
+    @Environment(Router.self) var router
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @State var selected: Quadrant = .do
     @State var moves = 0
@@ -114,7 +158,7 @@ struct MatrixTab: View {
     var body: some View {
         let s = model.snapshot
         let tasks = s.matrix[selected] ?? []
-        NavigationStack {
+        NavigationStack(path: router.path(.matrix)) {
             List {
                 Section {
                     PhoneHeader(eyebrow: counted(model.openTasks, "open task"), title: "Matrix").bareRow(top: 4)
@@ -132,7 +176,7 @@ struct MatrixTab: View {
                     ForEach(tasks) { task in
                         HStack(spacing: 12) {
                             TaskCheck(item: task, size: 20) { model.toggleDone(task) }
-                            PhoneRowText(title: task.title, sub: meta(task), done: task.isDone)
+                            OpenTask(item: task) { PhoneRowText(title: task.title, sub: meta(task), done: task.isDone) }
                         }
                         .listRowBackground(Theme.surface)
                         .contentShape(Rectangle())
@@ -140,6 +184,7 @@ struct MatrixTab: View {
                         .swipeActions(edge: .trailing) {
                             ForEach(Quadrant.allCases.filter { $0 != selected }.reversed(), id: \.self) { other in
                                 Button(other.name) { move([task.id], to: other) }.tint(Theme.q(other))
+                                    .accessibilityIdentifier("matrix.swipe.\(other.rawValue)")
                             }
                         }
                         .accessibilityElement(children: .contain)
@@ -150,6 +195,7 @@ struct MatrixTab: View {
                             }
                         }
                     }
+                    PhoneAddRow(prompt: "Add a task", id: "matrix.add") { model.captureTask($0, quadrant: selected) }
                 } header: {
                     HStack {
                         GroupLabel(title: "\(selected.name) · \(Theme.job(selected))", count: nil, id: "matrix.list", color: Theme.q(selected))
@@ -164,6 +210,7 @@ struct MatrixTab: View {
             .toolbar(.hidden, for: .navigationBar)
             .sensoryFeedback(.impact(weight: .medium), trigger: moves)
             .sensoryFeedback(.selection, trigger: selected)
+            .itemDetailDestination()
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("matrix")
@@ -214,11 +261,12 @@ struct MatrixTab: View {
 
 struct LibraryTab: View {
     @Environment(NookModel.self) var model
+    @Environment(Router.self) var router
     @State var kind: Kind?
 
     var body: some View {
         let items = model.snapshot.library.filter { kind == nil || $0.kind == kind }
-        NavigationStack {
+        NavigationStack(path: router.path(.library)) {
             List {
                 Section {
                     PhoneHeader(eyebrow: counted(model.snapshot.library.count, "full copy", "full copies"), title: "Library").bareRow(top: 4)
