@@ -70,9 +70,10 @@ public struct Item: Codable, Hashable, Identifiable, Sendable, FetchableRecord, 
     public var isDone: Bool { doneAt != nil }
 
 
-    /// Tags kept in `meta.tags` (a client convention, not in the contract yet).
+    /// Tags kept in `meta.tags` (docs/api.md: optional `string[]`, without the `#`).
     public var tags: [String] {
-        if case .array(let a)? = meta["tags"] { a.compactMap(\.stringValue) } else { [] }
+        get { if case .array(let a)? = meta["tags"] { a.compactMap(\.stringValue) } else { [] } }
+        set { meta["tags"] = newValue.isEmpty ? nil : .array(newValue.map { .string($0) }) }
     }
 
     /// First line of the body, used as the secondary line in rows.
@@ -135,6 +136,37 @@ public struct MentionLink: Codable, Hashable, Sendable, FetchableRecord, Persist
         self.fromId = fromId
         self.toId = toId
         self.createdAt = createdAt
+    }
+}
+
+/// `#tag` words in typed text: `Tags.parse("Call mum #home #Family")` is `("Call mum", ["home", "Family"])`.
+/// A tag starts at the text's start or after whitespace, so a URL's `#fragment` stays put. Text that is only tags
+/// keeps its title.
+public enum Tags {
+    public static func parse(_ text: String) -> (title: String, tags: [String]) {
+        var words: [Substring] = []
+        var tags: [String] = []
+        for word in text.split(separator: " ", omittingEmptySubsequences: false) {
+            if let tag = tag(word) { if !tags.contains(tag) { tags.append(tag) } } else { words.append(word) }
+        }
+        let title = words.joined(separator: " ").replacingOccurrences(of: "  ", with: " ").trimmingCharacters(in: .whitespaces)
+        return title.isEmpty ? (text.trimmingCharacters(in: .whitespaces), []) : (title, tags)
+    }
+
+    static func tag(_ word: Substring) -> String? {
+        guard word.count > 1, word.first == "#" else { return nil }
+        let name = word.dropFirst()
+        return name.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }) && name.contains(where: \.isLetter) ? String(name) : nil
+    }
+
+    /// Tags as stored: trimmed, without `#`, blanks and repeats dropped (case-insensitively).
+    public static func clean(_ tags: [String]) -> [String] {
+        var out: [String] = []
+        for t in tags {
+            let t = t.trimmingCharacters(in: .whitespaces).drop { $0 == "#" }.trimmingCharacters(in: .whitespaces)
+            if !t.isEmpty, !out.contains(where: { $0.caseInsensitiveCompare(t) == .orderedSame }) { out.append(t) }
+        }
+        return out
     }
 }
 

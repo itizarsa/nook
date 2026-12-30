@@ -130,9 +130,9 @@ struct QueriesTests {
         #expect(inbox.completed.isEmpty && inbox.todo.contains { $0.id == inboxTask.id }, "un-ticking moves it back")
         try store.toggleDone(inboxTask.id)
 
-        #expect(try store.clearCompleted(inboxOnly: true) == 1)
+        #expect(try store.clearCompleted(inboxOnly: true).count == 1)
         #expect(try store.item(inboxTask.id)?.deletedAt != nil && store.item(filed.id)?.deletedAt == nil, "Inbox Clear leaves filed tasks")
-        #expect(try store.clearCompleted() == 1)
+        #expect(try store.clearCompleted().count == 1)
         #expect(try store.item(filed.id)?.deletedAt != nil, "deletes are soft so they sync")
         #expect(try db.writer.read(Queries.completed).isEmpty && store.item(open.id)?.deletedAt == nil)
     }

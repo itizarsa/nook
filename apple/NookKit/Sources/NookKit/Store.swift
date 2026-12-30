@@ -32,12 +32,13 @@ public struct Store: Sendable {
         try db.writer.read { try Item.fetchOne($0, key: id) }
     }
 
-    /// Captures text into the Inbox: a link if it looks like a URL, else a note; or a task in Do.
+    /// Captures text into the Inbox: a link if it looks like a URL, else a note; or a task in Do. `#tag` words
+    /// leave the title for `meta.tags`.
     @discardableResult
     public func capture(_ text: String, asTask: Bool = false, quadrant: Quadrant = .do) throws -> Item {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let (text, tags) = Tags.parse(text.trimmingCharacters(in: .whitespacesAndNewlines))
         let now = nowMillis()
-        let item: Item
+        var item: Item
         if asTask {
             item = Item(kind: .task, title: text, quadrant: quadrant, inboxAt: now, createdAt: now)
         } else if let url = URL(string: text), let scheme = url.scheme, ["http", "https"].contains(scheme) {
@@ -45,6 +46,7 @@ public struct Store: Sendable {
         } else {
             item = Item(kind: .note, title: text, inboxAt: now, createdAt: now)
         }
+        item.tags = tags
         return try save(item)
     }
 
@@ -53,8 +55,10 @@ public struct Store: Sendable {
     @discardableResult
     public func addTask(id: String = newID(), title: String, body: String = "", quadrant: Quadrant, createdAt: Millis = nowMillis(),
                         today: Date? = nil, calendar: Calendar = .current) throws -> Item {
-        let item = try save(Item(id: id, kind: .task, title: title.trimmingCharacters(in: .whitespacesAndNewlines), body: body,
-                                 quadrant: quadrant, inboxAt: nowMillis(), createdAt: createdAt))
+        let (title, tags) = Tags.parse(title.trimmingCharacters(in: .whitespacesAndNewlines))
+        var task = Item(id: id, kind: .task, title: title, body: body, quadrant: quadrant, inboxAt: nowMillis(), createdAt: createdAt)
+        task.tags = tags
+        let item = try save(task)
         if let today { try blockNextHalfHour(item, at: today, calendar: calendar) }
         return item
     }
@@ -94,14 +98,48 @@ public struct Store: Sendable {
         try save(item)
     }
 
+    /// Brings back a soft-deleted item, the toast's Undo.
+    public func restore(_ id: String) throws {
+        guard var item = try self.item(id), item.deletedAt != nil else { return }
+        item.deletedAt = nil
+        try save(item)
+    }
+
     /// Soft-deletes every done task (only those in the Inbox when `inboxOnly`), the Completed section's Clear.
-    /// Returns how many it deleted.
+    /// Returns the ids it deleted, for Undo.
     @discardableResult
-    public func clearCompleted(inboxOnly: Bool = false) throws -> Int {
+    public func clearCompleted(inboxOnly: Bool = false) throws -> [String] {
         var done = try db.writer.read { try Queries.completed($0) }
         if inboxOnly { done = done.filter { $0.inboxAt != nil } }
         for item in done { try delete(item.id) }
-        return done.count
+        return done.map(\.id)
+    }
+
+    /// Replaces an item's `meta.tags`; an empty list removes the key.
+    public func setTags(_ id: String, _ tags: [String]) throws {
+        guard var item = try self.item(id) else { return }
+        let tags = Tags.clean(tags)
+        guard item.tags != tags else { return }
+        item.tags = tags
+        try save(item)
+    }
+
+    /// Points a link at a new URL and drops the old preview, so the server fetches the page again (docs/api.md).
+    public func setURL(_ id: String, _ url: String) throws {
+        let url = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard var item = try self.item(id), item.kind == .link, !url.isEmpty, item.url != url else { return }
+        for key in ["previewAt", "description", "image", "siteName", "snapshotKey"] { item.meta[key] = nil }
+        if item.title == item.url { item.title = url }
+        item.meta["url"] = .string(url)
+        if let host = URL(string: url)?.host() { item.meta["siteName"] = .string(host) }
+        try save(item)
+    }
+
+    /// Writes a link without `meta.previewAt`, so the server fetches its preview again on the next push.
+    public func refreshPreview(_ id: String) throws {
+        guard var item = try self.item(id), item.kind == .link else { return }
+        item.meta["previewAt"] = nil
+        try save(item)
     }
 
     /// Moves a Library text entry to Notes (kind `note`) or a note to the Library (kind `text`), keeping title,
@@ -140,9 +178,11 @@ public struct Store: Sendable {
     @discardableResult
     public func captureNote(_ text: String) throws -> Item {
         let lines = text.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
-        let title = lines.first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
+        let (title, tags) = Tags.parse(lines.first.map { $0.trimmingCharacters(in: .whitespaces) } ?? "")
         let body = lines.count > 1 ? lines[1].trimmingCharacters(in: .whitespacesAndNewlines) : ""
-        return try save(Item(kind: .note, title: title, body: body))
+        var note = Item(kind: .note, title: title, body: body)
+        note.tags = tags
+        return try save(note)
     }
 
     /// A blank note outside the Inbox, for the Notes screen's New Note button.
@@ -164,6 +204,30 @@ public struct Store: Sendable {
         let from = (c.hour ?? 9) * 60 + (c.minute ?? 0)
         try save(Block(date: dayString(start, calendar: calendar), startMin: from, endMin: min(from + minutes, 24 * 60),
                        itemId: id, title: item.title))
+    }
+
+    /// A title-only block (no item) on `date` ("yyyy-MM-dd") from `start` (minutes after midnight).
+    @discardableResult
+    public func addBlock(title: String, date: String, start: Int, minutes: Int = 30) throws -> Block {
+        let start = max(0, min(start, 24 * 60 - 15))
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return try save(Block(date: date, startMin: start, endMin: min(start + max(minutes, 5), 24 * 60), title: title.isEmpty ? "Block" : title))
+    }
+
+    /// Renames a block and sets its length; a task's block keeps the task's title.
+    public func editBlock(_ id: String, title: String? = nil, minutes: Int? = nil) throws {
+        guard var block = try db.writer.read({ try Block.fetchOne($0, key: id) }), block.deletedAt == nil else { return }
+        let old = block
+        if let title = title?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty, block.itemId == nil { block.title = title }
+        if let minutes { block.endMin = min(block.startMin + max(minutes, 5), 24 * 60) }
+        guard block != old else { return }
+        try save(block)
+    }
+
+    public func deleteBlock(_ id: String) throws {
+        guard var block = try db.writer.read({ try Block.fetchOne($0, key: id) }), block.deletedAt == nil else { return }
+        block.deletedAt = nowMillis()
+        try save(block)
     }
 
     public func pendingCount() throws -> Int {

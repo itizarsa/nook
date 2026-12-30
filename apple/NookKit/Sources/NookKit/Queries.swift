@@ -100,6 +100,7 @@ public enum Queries {
         try Item.fetchAll(db, keys: ids)
     }
 
+    /// Items whose title or body holds `text`, newest first. The palette shows 6; search screens ask for more.
     public static func search(_ db: Database, _ text: String, limit: Int = 6) throws -> [Item] {
         let like = "%\(text)%"
         return try Item.filter(sql: "deletedAt IS NULL AND (title LIKE ? OR body LIKE ?) AND kind != 'question'", arguments: [like, like])

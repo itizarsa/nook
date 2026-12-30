@@ -17,6 +17,8 @@ public struct Snapshot: Equatable, Sendable {
     public var library: [Item] = []
     /// Done tasks across all quadrants, newest done first.
     public var completed: [Item] = []
+    /// Local writes still waiting to push.
+    public var pending = 0
     public init() {}
 
     public func openCount(_ q: Quadrant) -> Int { matrix[q]?.filter { !$0.isDone }.count ?? 0 }
@@ -105,6 +107,19 @@ public final class NookModel {
         }
     }
 
+    /// Moves the selected day by whole weeks (the week strip's chevrons).
+    public func shiftWeek(_ weeks: Int) {
+        if let d = calendar.date(byAdding: .day, value: 7 * weeks, to: selectedDate) { selectedDate = d }
+    }
+
+    /// Back to today (the week strip's Today button).
+    public func goToToday(_ now: Date = Date()) { selectedDate = now }
+
+    /// The selected day is in this week.
+    public func showsCurrentWeek(_ now: Date = Date()) -> Bool {
+        calendar.isDate(selectedDate, equalTo: now, toGranularity: .weekOfYear)
+    }
+
     public var weekDates: [Date] {
         let start = calendar.dateInterval(of: .weekOfYear, for: selectedDate)?.start ?? selectedDate
         return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
@@ -126,6 +141,7 @@ public final class NookModel {
             s.notes = try Queries.notes(db)
             s.library = try Queries.library(db)
             s.completed = try Queries.completed(db)
+            s.pending = try Pending.fetchCount(db)
             return s
         }
         cancellable = observation.start(in: db.writer, scheduling: .immediate, onError: { error in
@@ -204,18 +220,65 @@ public final class NookModel {
     public func file(_ id: String) { perform { try $0.file(id) } }
 
     /// Deletes every done task (only the Inbox's when `inboxOnly`), soft so it syncs. Returns how many.
+    /// `undoDelete` brings them all back.
     @discardableResult
     public func clearCompleted(inboxOnly: Bool = false) -> Int {
-        var n = 0
-        perform { n = try $0.clearCompleted(inboxOnly: inboxOnly) }
-        return n
+        var ids: [String] = []
+        perform { ids = try $0.clearCompleted(inboxOnly: inboxOnly) }
+        lastDeleted = ids
+        return ids.count
     }
 
     /// Moves a text entry to Notes (`.note`) or a note to the Library (`.text`).
     public func move(_ id: String, to kind: Kind) { perform { try $0.move(id, to: kind) } }
 
-    /// Deletes an item (soft, so it syncs).
-    public func delete(_ id: String) { perform { try $0.delete(id) } }
+    /// Deletes an item (soft, so it syncs). `undoDelete` brings it back.
+    public func delete(_ id: String) {
+        perform { try $0.delete(id) }
+        lastDeleted = [id]
+    }
+
+    /// What the last delete or Clear removed, until it's undone.
+    public private(set) var lastDeleted: [String] = []
+    public var canUndoDelete: Bool { !lastDeleted.isEmpty }
+
+    /// Restores what the last delete or Clear removed.
+    public func undoDelete() {
+        let ids = lastDeleted
+        lastDeleted = []
+        perform { store in for id in ids { try store.restore(id) } }
+    }
+
+    /// Restores one soft-deleted item.
+    public func restore(_ id: String) {
+        lastDeleted.removeAll { $0 == id }
+        perform { try $0.restore(id) }
+    }
+
+    /// Replaces an item's tags.
+    public func setTags(_ id: String, _ tags: [String]) { perform { try $0.setTags(id, tags) } }
+
+    /// Points a link at a new URL; the server fetches its preview again.
+    public func setURL(_ id: String, _ url: String) { perform { try $0.setURL(id, url) } }
+
+    /// Asks the server to fetch a link's preview again.
+    public func refreshPreview(_ id: String) { perform { try $0.refreshPreview(id) } }
+
+    /// Adds a title-only block to the selected day at `start` (minutes after midnight). Returns its id.
+    @discardableResult
+    public func addBlock(title: String, start: Int, minutes: Int = 30) -> String? {
+        let date = dayString(selectedDate, calendar: calendar)
+        var id: String?
+        perform { id = try $0.addBlock(title: title, date: date, start: start, minutes: minutes).id }
+        return id
+    }
+
+    /// Renames a title-only block and/or sets a block's length.
+    public func editBlock(_ id: String, title: String? = nil, minutes: Int? = nil) {
+        perform { try $0.editBlock(id, title: title, minutes: minutes) }
+    }
+
+    public func deleteBlock(_ id: String) { perform { try $0.deleteBlock(id) } }
 
     /// Replaces an item's body, as when a checklist box is ticked in a note.
     public func updateBody(_ id: String, _ body: String) {
@@ -239,8 +302,9 @@ public final class NookModel {
         (try? db.writer.read { try Queries.backlinks($0, to: id) }) ?? []
     }
 
-    public func search(_ text: String) -> [Item] {
-        (try? db.writer.read { try Queries.search($0, text) }) ?? []
+    /// Title and body matches, newest first: 6 for the palette, more (say 50) for a search screen.
+    public func search(_ text: String, limit: Int = 6) -> [Item] {
+        (try? db.writer.read { try Queries.search($0, text, limit: limit) }) ?? []
     }
 
     /// An image or video item's file: the local copy kept since capture, else a cached download through
