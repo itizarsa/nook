@@ -14,7 +14,8 @@ const Capture = Tool.make("capture", {
     title: Schema.String,
     body: Schema.optionalKey(Schema.String),
     url: Schema.optionalKey(Schema.String),
-    quadrant: Schema.optionalKey(Quadrant)
+    quadrant: Schema.optionalKey(Quadrant),
+    tags: Schema.optionalKey(Schema.Array(Schema.String))
   }),
   success: IdResult
 })
@@ -60,18 +61,25 @@ const create = Effect.fn("create")(function*(fields: Pick<Item, "kind" | "title"
   return (yield* store.putItem(yield* withPreview(item), { force: true })).row
 })
 
+/** Tags as stored in `meta.tags`: no `#`, trimmed, no empties or repeats. */
+const cleanTags = (tags: ReadonlyArray<string>) =>
+  [...new Set(tags.map((t) => t.trim().replace(/^#+/, "").trim()).filter((t) => t !== ""))]
+
 const notFound = (e: NotFound) => Effect.fail({ error: "not_found", message: e.message })
 
 const ToolHandlers = NookTools.toLayer(Effect.gen(function*() {
   const store = yield* Store
   const services = yield* Effect.context<Store>()
   return NookTools.of({
-    capture: ({ kind, title, body, url, quadrant }) =>
+    capture: ({ kind, title, body, url, quadrant, tags }) =>
       create({
         kind,
         title,
         body: body ?? "",
-        meta: kind === "link" && url !== undefined ? { url } : {},
+        meta: {
+          ...(kind === "link" && url !== undefined ? { url } : {}),
+          ...(tags !== undefined && cleanTags(tags).length > 0 ? { tags: cleanTags(tags) } : {})
+        },
         quadrant: kind === "task" ? quadrant ?? null : null
       }).pipe(Effect.map((item) => ({ id: item.id })), Effect.provide(services)),
     search: ({ query }) =>
