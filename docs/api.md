@@ -93,7 +93,7 @@ Sessionless protocol `2026-07-28` only. Workers spread requests across isolates,
 
 | Tool | Input | Result |
 |---|---|---|
-| `capture` | `{ kind: "note"\|"task"\|"link"\|"text", title, body?, url?, quadrant? }` | `{ id }`, lands in the Inbox |
+| `capture` | `{ kind: "note"\|"task"\|"link"\|"text", title, body?, url?, quadrant?, tags? }` | `{ id }`, lands in the Inbox. `tags` (`string[]`) is stored as `meta.tags`: a leading `#` and surrounding spaces are dropped, then empty and repeated tags |
 | `search` | `{ query }` | `{ items: [{ id, kind, title }] }` |
 | `get_item` | `{ id }` | Item with `backlinks: [{ id, title }]` |
 | `list_inbox` | `{}` | `{ items }` in the Inbox, newest first |
