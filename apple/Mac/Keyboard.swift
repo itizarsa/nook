@@ -38,8 +38,8 @@ struct RowKeys: ViewModifier {
                     withAnimation(Motion.snappy) { model.toggleDone(item) }
                 }
             }
-            .onKeyPress(.delete) { remove() }
-            .onKeyPress(.deleteForward) { remove() }
+            // ⌫ reaches a view as the delete command, not as a key press.
+            .onDeleteCommand { _ = remove() }
             .onPasteCommand(of: MediaDrop.types) { providers in
                 MediaDrop.capture(providers, to: .inbox, model: model) { ui.toast($0) }
             }
