@@ -99,6 +99,13 @@ struct ItemDetailScreen: View {
                 if let share = shareItem(item) { share }
                 Menu {
                     Button("Edit", systemImage: "pencil") { editing = true }
+                    if let kind = item.moveKind {
+                        Button(moveLabel(kind), systemImage: kind == .note ? "doc.text" : "books.vertical") {
+                            dismiss()
+                            model.move(item.id, to: kind)
+                            toaster.show(kind == .note ? "Moved to Notes" : "Moved to Library")
+                        }
+                    }
                     if item.inboxAt != nil {
                         Button("Move out of Inbox", systemImage: "tray.and.arrow.up") { model.file(item.id); toaster.show("Moved out of Inbox") }
                     }

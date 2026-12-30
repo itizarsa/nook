@@ -383,6 +383,21 @@ struct NoteDetail: View {
                 Text("EDITED \(model.editedText(note).uppercased()) · \(counted(mentions.count, "MENTION", "MENTIONS")) · \(counted(backlinks.count, "BACKLINK", "BACKLINKS"))")
                     .font(.mono(11, .medium)).foregroundStyle(Theme.ink3).lineLimit(1)
                 Spacer()
+                if let kind = note.moveKind {
+                    Button {
+                        model.move(note.id, to: kind)
+                        ui.toast("Moved to Library")
+                    } label: {
+                        Label(moveLabel(kind), systemImage: "books.vertical")
+                            .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink2)
+                            .padding(.horizontal, 10).frame(height: 24)
+                            .background(Theme.subtle, in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Move this note to the Library as a text entry")
+                    .accessibilityIdentifier("note.move")
+                }
             }
             .padding(.bottom, 10)
             EditableTitle(item: note, size: 26).padding(.bottom, 14)

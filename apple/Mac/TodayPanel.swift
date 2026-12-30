@@ -161,6 +161,20 @@ struct DetailPanel: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("detail.file")
                 }
+                if let kind = item.moveKind {
+                    Button {
+                        model.move(item.id, to: kind)
+                        ui.toast(kind == .note ? "Moved to Notes" : "Moved to Library")
+                    } label: {
+                        Label(moveLabel(kind), systemImage: kind == .note ? "doc.text" : "books.vertical")
+                            .font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink2)
+                            .padding(.horizontal, 11).frame(height: 28)
+                            .background(Theme.subtle, in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("detail.move")
+                }
                 let backlinks = model.backlinks(item.id)
                 if !backlinks.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {

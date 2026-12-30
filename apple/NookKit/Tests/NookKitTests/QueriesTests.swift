@@ -137,6 +137,28 @@ struct QueriesTests {
         #expect(try db.writer.read(Queries.completed).isEmpty && store.item(open.id)?.deletedAt == nil)
     }
 
+    @Test func textAndNotesSwapKinds() throws {
+        let db = try AppDatabase.inMemory()
+        let store = Store(db)
+        let text = try store.save(Item(kind: .text, title: "Quote", body: "Ship small", meta: ["source": .string("mcp")]))
+        try store.move(text.id, to: .note)
+        let note = try #require(try store.item(text.id))
+        #expect(note.kind == .note && note.title == "Quote" && note.body == "Ship small" && note.meta["source"]?.stringValue == "mcp")
+        #expect(try db.writer.read(Queries.notes).contains { $0.id == text.id })
+        #expect(!(try db.writer.read(Queries.library).contains { $0.id == text.id }))
+        try store.move(text.id, to: .text)
+        #expect(try store.item(text.id)?.kind == .text)
+        #expect(try db.writer.read(Queries.library).contains { $0.id == text.id })
+
+        try store.setDayNote("2027-01-04", body: "Dentist")
+        let day = try #require(try db.writer.read { try Queries.dayNote($0, date: "2027-01-04") })
+        try store.move(day.id, to: .text)
+        #expect(try store.item(day.id)?.kind == .note, "day notes stay notes")
+        let task = try store.addTask(title: "t", quadrant: .do)
+        try store.move(task.id, to: .note)
+        #expect(try store.item(task.id)?.kind == .task)
+    }
+
     @Test func captureKinds() throws {
         let db = try AppDatabase.inMemory()
         let store = Store(db)

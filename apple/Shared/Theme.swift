@@ -235,6 +235,9 @@ struct SectionRule: View {
     }
 }
 
+/// "Move to Notes" for a text entry, "Move to Library" for a note (see `Item.moveKind`).
+func moveLabel(_ kind: Kind) -> String { kind == .note ? "Move to Notes" : "Move to Library" }
+
 /// "1 note", "3 notes".
 func counted(_ n: Int, _ one: String, _ many: String? = nil) -> String { "\(n) \(n == 1 ? one : many ?? one + "s")" }
 

@@ -104,6 +104,14 @@ public struct Store: Sendable {
         return done.count
     }
 
+    /// Moves a Library text entry to Notes (kind `note`) or a note to the Library (kind `text`), keeping title,
+    /// body and meta. Day notes and other kinds stay put.
+    public func move(_ id: String, to kind: Kind) throws {
+        guard var item = try self.item(id), item.canMove(to: kind) else { return }
+        item.kind = kind
+        try save(item)
+    }
+
     public func toggleDone(_ id: String) throws {
         guard var item = try self.item(id) else { return }
         item.doneAt = item.doneAt == nil ? nowMillis() : nil

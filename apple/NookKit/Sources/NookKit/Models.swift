@@ -83,6 +83,19 @@ public struct Item: Codable, Hashable, Identifiable, Sendable, FetchableRecord, 
     /// `meta.day` for day notes.
     public var day: String? { meta["day"]?.stringValue }
     public var url: String? { meta["url"]?.stringValue }
+
+    /// Text and notes swap kinds: "Move to Notes" turns a text entry into a note, "Move to Library" the reverse.
+    /// Day notes stay notes.
+    public func canMove(to kind: Kind) -> Bool {
+        switch (self.kind, kind) {
+        case (.text, .note): true
+        case (.note, .text): day == nil
+        default: false
+        }
+    }
+
+    /// The kind "Move to Notes" / "Move to Library" turns this item into, if it can move.
+    public var moveKind: Kind? { canMove(to: .note) ? .note : canMove(to: .text) ? .text : nil }
 }
 
 /// A day planner block.

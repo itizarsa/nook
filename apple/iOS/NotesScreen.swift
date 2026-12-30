@@ -97,6 +97,8 @@ struct TightLabel: LabelStyle {
 
 struct NoteScreen: View {
     @Environment(NookModel.self) var model
+    @Environment(Toaster.self) var toaster
+    @Environment(\.dismiss) var dismiss
     let note: Item
 
     var body: some View {
@@ -133,6 +135,21 @@ struct NoteScreen: View {
                         .padding(.horizontal, 9).padding(.vertical, 4)
                         .background(Theme.cobaltTint, in: Capsule())
                         .accessibilityLabel(counted(backlinks.count, "backlink"))
+                }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                if let kind = current.moveKind {
+                    Menu {
+                        Button(moveLabel(kind), systemImage: "books.vertical") {
+                            dismiss()
+                            model.move(note.id, to: kind)
+                            toaster.show("Moved to Library")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .accessibilityLabel("More")
+                    .accessibilityIdentifier("note.more")
                 }
             }
         }

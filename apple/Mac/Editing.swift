@@ -123,6 +123,9 @@ struct ItemMenu: View {
                 }
             }
         }
+        if let kind = item.moveKind {
+            Button(moveLabel(kind), systemImage: kind == .note ? "doc.text" : "books.vertical") { moveKind(kind) }
+        }
         if item.inboxAt != nil {
             Button("Move out of Inbox", systemImage: "tray.and.arrow.up") { model.file(item.id); ui.toast("Moved out of Inbox") }
         }
@@ -132,6 +135,11 @@ struct ItemMenu: View {
             model.delete(item.id)
             ui.toast("Deleted")
         }
+    }
+
+    func moveKind(_ kind: Kind) {
+        model.move(item.id, to: kind)
+        ui.toast(kind == .note ? "Moved to Notes" : "Moved to Library")
     }
 
     func copy(_ s: String) {

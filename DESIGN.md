@@ -123,14 +123,14 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
   button that deletes every done task in it (soft, after a confirmation dialog, then a toast). Un-ticking a
   task sends it back to its list.
 - **Notes**: a 284pt list (title, mono date, snippet, backlink count) beside the note: eyebrow
-  ("EDITED … · N MENTIONS · N BACKLINKS"), title, body, "Mentioned in" cards.
+  ("EDITED … · N MENTIONS · N BACKLINKS", with Move to Library at its trailing edge), title, body, "Mentioned in" cards.
 - **Library**: kind segments over a card grid.
 - **⌘K palette**: frosted panel, search plus capture. Typed text offers Inbox, Do, Plan and Today rows; ↑↓ and ↵
   pick one, ⌘↵ is Do. Capturing keeps the current screen.
 - **Editing**: clicking a row opens its detail, never the browser. Titles edit in place; a note, text or day note
   turns into an editor on click and saves when focus leaves. Every item row and card has a right-click menu: Open,
-  Open in Browser and Copy Link (links), Copy Text, Mark as Done, Move to and Schedule (tasks), Move out of Inbox,
-  Delete; native menus, each item with an SF Symbol.
+  Open in Browser and Copy Link (links), Copy Text, Mark as Done, Move to and Schedule (tasks), Move to Notes
+  (text) or Move to Library (notes), Move out of Inbox, Delete; native menus, each item with an SF Symbol.
 - **⌘⇧Space capture HUD**: a 680pt frosted (`.hudWindow`) panel from anywhere. Destination pill on the
   trailing edge, chips for ↵ Inbox, ⌘1 Do, ⌘2 Plan, ⌘T Today (Today adds a 30-minute block at the next free
   half hour). A clipboard URL is offered as a link capture.
@@ -145,13 +145,15 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
 - **Matrix**: a 2×2 switcher of quadrant cards (count, job) over the selected quadrant's list. Rows swipe,
   or use the row menu's Move to. Done tasks leave the lists for one Completed section below, for all quadrants.
 - **Row menu**: long-press any row for a hand-drawn card (not the system menu) matching the Mac right-click
-  menu: copy, done, Move to and Schedule (drill-in pages), Move out of Inbox, Delete. It drops below the row,
+  menu: copy, done, Move to and Schedule (drill-in pages), Move to Notes / Move to Library, Move out of Inbox,
+  Delete. It drops below the row,
   trailing-aligned, over a dimmed backdrop that closes it.
-- **Notes**: search, recently edited list, note screen with body and "Mentioned in" backlinks.
+- **Notes**: search, recently edited list, note screen with body and "Mentioned in" backlinks, and Move to
+  Library in its ⋯ menu.
 - **Library**: kind segments over rows. Library rows and Saved rows push an item screen: a link shows its
   site, Open (Safari view) and Share; an image fills the width and opens a full-screen pinch-zoom viewer; a
   video plays in AVKit; text shows in full, selectable. Each has the note, tags, "Mentioned in", Move out of
-  Inbox, and Edit (title, note) and Delete in the ⋯ menu.
+  Inbox, and Edit (title, note), Move to Notes (text) and Delete in the ⋯ menu.
 - **Share Extension**: the capture bar as a compose card: title (prefilled with the page title or text), note,
   the same Inbox / Do / Plan / Today pills (`DestinationPills`), then what is attached. Inbox saves each
   attachment; Do, Plan and Today make one task that @mentions each attachment, kept in the Library.

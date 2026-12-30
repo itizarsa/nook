@@ -208,6 +208,9 @@ public final class NookModel {
         return n
     }
 
+    /// Moves a text entry to Notes (`.note`) or a note to the Library (`.text`).
+    public func move(_ id: String, to kind: Kind) { perform { try $0.move(id, to: kind) } }
+
     /// Deletes an item (soft, so it syncs).
     public func delete(_ id: String) { perform { try $0.delete(id) } }
 

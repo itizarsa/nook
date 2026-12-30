@@ -110,6 +110,9 @@ struct RowMenuCard: View {
             row("Move to", sub: true) { go(.move) }
             row("Schedule", sub: true) { go(.schedule) }
         }
+        if let kind = item.moveKind {
+            row(moveLabel(kind)) { model.move(item.id, to: kind); toaster.show(kind == .note ? "Moved to Notes" : "Moved to Library") }
+        }
         if item.inboxAt != nil {
             row("Move out of Inbox") { model.file(item.id); toaster.show("Moved out of Inbox") }
         }
