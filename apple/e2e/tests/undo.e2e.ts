@@ -5,7 +5,7 @@ import { expect, test } from 'e2e';
 test('Undo in the toast restores a deleted task', async ({ app, screen }) => {
   await app.open();
 
-  await screen.getByTestId('task.Pay electricity bill').longPress({ duration: 900 });
+  await screen.getByTestId('open.Pay electricity bill').longPress({ duration: 900 });
   await screen.getByTestId('rowMenu.Delete').tap();
   await expect(screen.getByTestId('count.todo')).toHaveText('4');
   await expect(screen.getByTestId('toast').first()).toHaveText('Deleted');

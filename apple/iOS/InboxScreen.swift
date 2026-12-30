@@ -165,8 +165,11 @@ struct CaptureBar: View {
     /// The text before dictation started; the transcript goes after it.
     @State var spoken = ""
     @FocusState var focused: Bool
+    /// The keyboard is up for some field; when it isn't this one, the bar steps aside so it doesn't cover it.
+    @State var keyboardUp = false
 
     var body: some View {
+        let aside = keyboardUp && !focused
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 if !focused {
@@ -180,11 +183,8 @@ struct CaptureBar: View {
                     .submitLabel(.done)
                     .onSubmit(submit)
                     .accessibilityIdentifier("capture")
-            }
-            if focused {
-                HStack(spacing: 7) {
-                    DestinationPills(selection: $destination)
-                    Spacer(minLength: 0)
+                // Beside the field, so the pills keep their row.
+                if focused {
                     Button { Task { await dictate() } } label: {
                         Image(systemName: dictation.listening ? "stop.fill" : "mic.fill")
                             .font(.system(size: 14, weight: .semibold))
@@ -196,6 +196,13 @@ struct CaptureBar: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(dictation.listening ? "Stop dictation" : "Dictate")
                     .accessibilityIdentifier("capture.mic")
+                    .transition(.opacity)
+                }
+            }
+            if focused {
+                HStack(spacing: 7) {
+                    DestinationPills(selection: $destination)
+                    Spacer(minLength: 0)
                     Button(action: submit) {
                         Image(systemName: "arrow.up").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
                             .frame(width: 32, height: 32).background(Theme.cobalt, in: Circle())
@@ -212,6 +219,12 @@ struct CaptureBar: View {
         .shadow(color: .black.opacity(focused ? 0.14 : 0.08), radius: focused ? 18 : 10, y: 4)
         .animation(Motion.pick(Motion.snappy, reduce: reduceMotion), value: focused)
         .sensoryFeedback(.success, trigger: count)
+        .opacity(aside ? 0 : 1)
+        .frame(height: aside ? 0 : nil)
+        .allowsHitTesting(!aside)
+        .accessibilityHidden(aside)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
         .onChange(of: dictation.error) { _, e in if let e { toaster.show(e) } }
         .onChange(of: focused) { _, f in if !f, dictation.listening { dictation.stop() } }
     }

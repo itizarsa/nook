@@ -25,15 +25,15 @@ test('tapping an Inbox task opens its detail, and its edits land', async ({ app,
   await expect(screen.getByTestId('matrix.count.plan')).toHaveText('6');
 });
 
-test('deleting from the task detail asks first', async ({ app, screen }) => {
+test('deleting from the task detail removes it with an Undo toast', async ({ app, screen }) => {
   await app.open();
 
   await screen.getByTestId('open.Pay electricity bill').tap();
   await screen.getByTestId('detail.more').tap();
   await screen.getByLabel('Delete').tap();
-  await screen.getByTestId('detail.delete.confirm').first().tap();
 
   await expect(screen.getByTestId('taskDetail')).toBeHidden();
+  await expect(screen.getByTestId('toast').first()).toHaveText('Deleted');
   await expect(screen.getByTestId('task.Pay electricity bill')).toBeHidden();
   await expect(screen.getByTestId('count.todo')).toHaveText('4');
 });

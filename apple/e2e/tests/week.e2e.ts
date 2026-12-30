@@ -15,14 +15,14 @@ test('the week strip pages by week and returns to today', async ({ app, screen }
   await expect(screen.getByTestId('week.today')).toBeHidden();
 
   await screen.getByTestId('week.next').tap();
-  await expect(screen.getByTestId(`today.day.${day(7)}`)).toBeSelected();
+  await expect(screen.getByTestId(`day.${day(7)}`)).toBeSelected();
   await expect(screen.getByTestId('week.today')).toBeVisible();
 
   await screen.getByTestId('week.prev').tap();
   await screen.getByTestId('week.prev').tap();
-  await expect(screen.getByTestId(`today.day.${day(-7)}`)).toBeSelected();
+  await expect(screen.getByTestId(`day.${day(-7)}`)).toBeSelected();
 
   await screen.getByTestId('week.today').tap();
-  await expect(screen.getByTestId(`today.day.${day(0)}`)).toBeSelected();
+  await expect(screen.getByTestId(`day.${day(0)}`)).toBeSelected();
   await expect(screen.getByTestId('week.today')).toBeHidden();
 });
