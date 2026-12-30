@@ -17,4 +17,6 @@ export default {
   workers: 1,
   // CI's simulator is slow enough that a snapshot now and then times out; a retry tells that from a real failure.
   retries: process.env.CI ? 2 : 0,
+  // Right after launch with shares to file, CI's simulator can take longer than the default 30 s for one step.
+  actionTimeout: process.env.CI ? 60000 : 30000,
 } satisfies E2EConfig;
