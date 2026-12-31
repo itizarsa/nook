@@ -16,7 +16,7 @@ struct NookiOSApp: App {
     }
 }
 
-enum PhoneTab: String { case inbox, matrix, notes, library }
+enum PhoneTab: String { case inbox, matrix, notes, library, scratchpad }
 
 /// The app's one model, shared with App Intents: a Shortcut run while Nook is in the background (or that launches
 /// it in the background) captures through the same model the screens show.
@@ -71,6 +71,7 @@ struct RootTabs: View {
             Tab("Matrix", systemImage: "square.grid.2x2", value: .matrix) { MatrixTab() }
             Tab("Notes", systemImage: "doc.text", value: .notes) { NotesTab() }
             Tab("Library", systemImage: "books.vertical", value: .library) { LibraryTab() }
+            Tab("Scratchpad", systemImage: "square.and.pencil", value: .scratchpad) { ScratchpadTab() }
         }
         .tint(Theme.cobalt)
         .overlay { RowMenuOverlay() }

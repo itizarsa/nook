@@ -182,6 +182,19 @@ final class NookMacUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).containing(NSPredicate(format: "label BEGINSWITH 'Capture panel ergonomics'")).firstMatch.exists)
     }
 
+    func testScratchpadTypesThenMovesToNotes() {
+        app.buttons["nav.scratchpad"].firstMatch.click()
+        let editor = app.textViews.firstMatch
+        require(editor)
+        // Opens ready to type: no click into the editor first.
+        app.typeText("Pad idea\nsome **bold** text")
+        XCTAssertTrue((editor.value as? String ?? "").contains("some **bold** text"))
+        app.buttons["scratchpad.move"].firstMatch.click()
+        XCTAssertEqual(editor.value as? String, "")
+        app.buttons["nav.notes"].firstMatch.click()
+        waitFor("count.notes", toBe: "5")
+    }
+
     func testLibraryCardOpensItsDetail() {
         app.buttons["nav.library"].firstMatch.click()
         // The grid is lazy: filter to Text so the card is on screen whatever the window size.

@@ -69,6 +69,7 @@ struct RootView: View {
         case .matrix: MatrixView()
         case .notes: NotesView()
         case .library: LibraryView()
+        case .scratchpad: ScratchpadView()
         case .tag: TagView()
         }
     }
@@ -152,6 +153,7 @@ struct TopBar: View {
             // The quadrant readout only where it fits beside the scope and the ⌘K field.
             if width > 900 { LoadReadout(inbox: model.snapshot.inbox) }
         case .library: LibraryKindBar()
+        case .scratchpad: ScratchpadMoveButton()
         default: EmptyView()
         }
     }
@@ -194,6 +196,9 @@ struct TopBar: View {
         case .matrix: return counted(model.openTasks, "open task")
         case .notes: return counted(model.snapshot.notes.count, "note")
         case .library: return counted(model.snapshot.library.count, "item")
+        case .scratchpad:
+            guard let pad = model.snapshot.scratchpad else { return "Saves as you type" }
+            return "Edited " + Date(timeIntervalSince1970: Double(pad.updatedAt) / 1000).formatted(.relative(presentation: .named))
         case .tag: return counted(model.snapshot.tags.first { $0.name == ui.tag }?.count ?? 0, "item")
         }
     }
@@ -270,6 +275,7 @@ struct Sidebar: View {
                     NavRow(icon: "books.vertical", title: "Library", count: s.library.count, active: ui.screen == .library && ui.libraryKind == nil, id: "nav.library") {
                         go(.library); ui.libraryKind = nil
                     }
+                    NavRow(icon: "square.and.pencil", title: "Scratchpad", active: ui.screen == .scratchpad, id: "nav.scratchpad") { go(.scratchpad) }
 
                     if rail { Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 10).padding(.horizontal, 6) } else { GroupHeading("Library") }
                     ForEach(libraryKinds, id: \.0) { kind, name in

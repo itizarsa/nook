@@ -138,7 +138,7 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
 - **Window**: a 224pt sidebar beside the screen (an HStack, not a NavigationSplitView) with a unified title bar. The top bar, drawn in the
   title bar's band, holds the title, the screen's own controls (Inbox scope and quadrant readout, Library
   kinds), then the ⌘K field (search and capture) and the Today toggle at the trailing edge.
-- **Sidebar**: Inbox, Matrix, Notes, Library; then Library kinds with mono counts; then Tags (each tag with its count,
+- **Sidebar**: Inbox, Matrix, Notes, Library, Scratchpad; then Library kinds with mono counts; then Tags (each tag with its count,
   `nav.tag.<t>`), which take the place of folders. The collapsed rail leaves Tags out. Its toggle (⌃⌘S) sits in the title band beside the traffic lights in both states, so it never moves; collapsed, the sidebar is a 56pt icon rail with names and counts in tooltips.
   Footer shows the account host, the `SyncPill` and a "MCP" chip when signed in, or the sign-in prompt.
 - **Inbox**: scope bar (All, To do, Saved), quadrant load readout ("3 Do · 1 Plan · 1 Del"), To do and Saved
@@ -160,6 +160,11 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
 - **Notes**: a 284pt list (search field filtering by title and body, then title, mono date, snippet, backlink count) beside the note: eyebrow
   ("EDITED … · N MENTIONS · N BACKLINKS", with Move to Library at its trailing edge), title, body, "Mentioned in" cards.
 - **Library**: kind segments over a card grid.
+- **Scratchpad**: one page, no list: a TextKit 2 editor (`LiveMarkdownEditor`, styled by `LiveMarkdown` in NookKit) on `surface`,
+  820pt wide at most, focused on open. Markdown renders as you type (headings, bold, italic, strike, code, links, lists,
+  checklists, quotes, fences) and its syntax shows, in ink-3, only on the lines the caret is on; clicking a `[ ]` ticks it.
+  It saves 0.6s after typing stops, on leaving and on quit, with no Save button. The top bar reads "Edited …" and has
+  Move to Notes (`scratchpad.move`), which files the text as a note (first line the title) and clears the pad.
 - **Tag screen**: `#tag` as the title, then every item carrying it, newest edit first: tasks as task rows, the rest as saved
   rows (notes with their snippet). A row opens its detail beside the list; a note shows as on the Notes screen. Opened
   from the sidebar's Tags or any tag chip. Notes show their tags under the title (a `TagEditor`).
@@ -180,15 +185,15 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
   with a toast.
 - **Row keys**: in the Inbox, Matrix, Notes and Library lists ↑↓ move the highlight (an open detail follows), Space
   ticks a task, ⌫ deletes as the row menu does, ↵ opens the detail. Keys typed in a field stay in the field.
-- **Menus**: Go (⌘1–4: Inbox, Matrix, Notes, Library) and Item (Mark as Done ⌘D, Move to, Schedule, Move to Notes,
+- **Menus**: Go (⌘1–5: Inbox, Matrix, Notes, Library, Scratchpad) and Item (Mark as Done ⌘D, Move to, Schedule, Move to Notes,
   Move to Library, Delete), acting on the open detail, else the highlighted row, else the open note. Delete has no
   shortcut there: ⌘⌫ belongs to text fields.
 - **Menu bar item**: a tray icon opening a 340pt window: capture field with the Inbox / Do / Plan / Today / Note pills,
-  today's blocks (mono times), then a sync status line with Open Nook.
+  today's blocks (mono times), then a sync status line with Scratchpad and Open Nook.
 
 ## iPhone
 
-- **TabView**: Inbox (badge: open Do count), Matrix, Notes, Library. No Today tab, as on the Mac.
+- **TabView**: Inbox (badge: open Do count), Matrix, Notes, Library, Scratchpad. No Today tab, as on the Mac.
 - **Inbox**: header with the `SyncPill`, Search and Settings, segmented All / To do / Saved, a Today section, inset grouped
   sections, and a capture bar in the bottom safe area that expands to the Inbox / Do / Plan / Today / Note pills, mic and
   send. The mic dictates into the field (`SFSpeechRecognizer`, on-device when the phone supports it); while it listens
@@ -219,6 +224,8 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
 - **Notes**: New Note in the header (opens the blank note in editing), search, recently edited list, note screen with
   body and "Mentioned in" backlinks; Edit turns the title and markdown body into fields, Done saves; Move to
   Library and Delete in its ⋯ menu.
+- **Scratchpad**: the header ("SAVES AS YOU TYPE" over Scratchpad, Move to Notes as a round button) over the same live
+  editor as the Mac on a `surface` card; the keyboard comes up when the tab opens.
 - **Shortcuts**: "Capture to Nook" (text, destination) runs in the app's process without opening it and captures
   through the same model as the capture bar; Siri phrases come from an `AppShortcutsProvider`. No extension.
 - **Library**: kind segments over rows. Library rows and Saved rows push an item screen: a link shows its

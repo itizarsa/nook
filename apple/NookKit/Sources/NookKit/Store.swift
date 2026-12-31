@@ -180,6 +180,28 @@ public struct Store: Sendable {
         }
     }
 
+    /// Writes the Scratchpad's text, making the Scratchpad note on its first write.
+    @discardableResult
+    public func setScratchpad(_ body: String) throws -> Item? {
+        if var pad = try db.writer.read({ try Queries.scratchpad($0) }) {
+            guard pad.body != body else { return pad }
+            pad.body = body
+            return try save(pad)
+        }
+        guard !body.isEmpty else { return nil }
+        return try save(Item(kind: .note, title: "Scratchpad", body: body, meta: ["scratchpad": .bool(true)]))
+    }
+
+    /// Files the Scratchpad's text as a note in Notes (first line the title) and clears the pad. Nil when it's empty.
+    @discardableResult
+    public func moveScratchpadToNotes() throws -> Item? {
+        guard let pad = try db.writer.read({ try Queries.scratchpad($0) }),
+              !pad.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        let note = try captureNote(pad.body)
+        try setScratchpad("")
+        return note
+    }
+
     /// Files typed text straight into Notes (not the Inbox): the first line is the title, the rest the body.
     @discardableResult
     public func captureNote(_ text: String) throws -> Item {

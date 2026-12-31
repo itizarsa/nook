@@ -37,7 +37,8 @@ Everything the owner and their agents capture lands in ONE inbox. Notes, tasks, 
 
 - Item kinds: note, task, link, image, video, text. Fields: title, body, meta JSON. Link table for mentions and backlinks. Typing `@` in any body editor picks an item to mention; the clients index a body's mentions on save (as the server does on push), so "Mentioned in" shows offline. A Day is a note for a date with time blocks pointing at items.
 - Tasks live in four Eisenhower quadrants: Do, Plan, Delegate, Drop.
-- Sidebar: Inbox, Matrix, Notes, Library (no Today screen on the Mac: the day plan is the Inbox's side panel, and tasks get a date and time in their detail); group Library (Links, Images, Videos, Text). No Agents or Quadrants section: the Matrix shows quadrants.
+- Scratchpad: one always-there page for quick typing (a `note` with `meta.scratchpad`, out of the Inbox and Notes); markdown renders inline as you type, it saves itself, and Move to Notes files its text as a note and clears it.
+- Sidebar: Inbox, Matrix, Notes, Library, Scratchpad (no Today screen on the Mac: the day plan is the Inbox's side panel, and tasks get a date and time in their detail); group Library (Links, Images, Videos, Text). No Agents or Quadrants section: the Matrix shows quadrants.
 - Inbox groups: To do, Saved. Done tasks leave To do and the Matrix quadrants for one Completed section (collapsed, with Clear).
 - A Library text entry and a note can swap kinds: Move to Notes / Move to Library keeps the title and body.
 - Tags: `#word` in a typed capture becomes a tag (`meta.tags`); items' tags edit in their detail.
@@ -48,7 +49,7 @@ Everything the owner and their agents capture lands in ONE inbox. Notes, tasks, 
 ## Brand Commitments
 
 - Name: Nook.
-- Look pinned by the owner: Moonframe Daybook's design language (dark chrome, floating white panels, ⌘K search/capture bar, a summary sentence with pill chips, quadrant-coloured ring checkboxes, tag chips, date strip), with Nook's own structure. "MCP on" status in the title bar. Right-hand Today panel only in the Inbox view. iPhone: native tab bar Inbox/Matrix/Notes/Library (no Today tab: the day plan is a Today section at the top of the Inbox), a capture bar with a mic and Inbox / Do / Plan / Today / Note pills.
+- Look pinned by the owner: Moonframe Daybook's design language (dark chrome, floating white panels, ⌘K search/capture bar, a summary sentence with pill chips, quadrant-coloured ring checkboxes, tag chips, date strip), with Nook's own structure. "MCP on" status in the title bar. Right-hand Today panel only in the Inbox view. iPhone: native tab bar Inbox/Matrix/Notes/Library/Scratchpad (no Today tab: the day plan is a Today section at the top of the Inbox), a capture bar with a mic and Inbox / Do / Plan / Today / Note pills.
 
 ## Evidence on Hand
 

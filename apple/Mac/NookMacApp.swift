@@ -94,7 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotKey = HotKey { [weak self] in self?.showCapturePanel() }
         Relaunch.shared.start()
         // Screenshots without input: `-nookScreen matrix`, `-nookPalette YES`, `-nookCapture "text"`, `-nookSelect <title>`, `-nookSidebar hidden`, `-nookTag <tag>`, `-nookNote <title>`,
-        // `-nookAppearance dark`, `-nookWindowSize 1240x780`. In every build, so screenshots come from the Release app.
+        // `-nookScratchpad "text"`, `-nookAppearance dark`, `-nookWindowSize 1240x780`. In every build, so screenshots come from the Release app.
         let d = UserDefaults.standard
         if let mode = d.string(forKey: "nookAppearance") { NSApp.appearance = NSAppearance(named: mode == "dark" ? .darkAqua : .aqua) }
         if let size = d.string(forKey: "nookWindowSize")?.split(separator: "x").compactMap({ Double($0) }), size.count == 2 {
@@ -110,6 +110,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let name = d.string(forKey: "nookScreen"), let screen = UIState.Screen(rawValue: name) { ui.screen = screen }
         if let tag = d.string(forKey: "nookTag") { ui.openTag(tag) }
         if let title = d.string(forKey: "nookNote") { ui.show(model.snapshot.notes.first { $0.title == title }?.id ?? "", model: model) }
+        if let text = d.string(forKey: "nookScratchpad") { model.setScratchpad(text.replacingOccurrences(of: "\\n", with: "\n")) }
         if d.bool(forKey: "nookPalette") { ui.paletteOpen = true }
         if d.string(forKey: "nookSidebar") == "hidden" { ui.sidebarShown = false }
         if let title = d.string(forKey: "nookSelect") {
@@ -124,6 +125,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        // A pending Scratchpad save would otherwise wait out its pause and be lost.
+        ui.scratchpad.flush(model)
         Relaunch.shared.willTerminate()
     }
 
@@ -139,12 +142,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 @MainActor @Observable
 final class UIState {
     enum Screen: String, CaseIterable {
-        case inbox, matrix, notes, library
+        case inbox, matrix, notes, library, scratchpad
         /// One tag's items (`tag`), opened from the sidebar's Tags or a tag chip.
         case tag
         var title: String { rawValue.capitalized }
-        /// The screens the Go menu and ⌘1–4 switch between.
-        static let main: [Screen] = [.inbox, .matrix, .notes, .library]
+        /// The screens the Go menu and ⌘1–5 switch between.
+        static let main: [Screen] = [.inbox, .matrix, .notes, .library, .scratchpad]
     }
     enum Filter: String { case todo, saved }
 
@@ -161,6 +164,8 @@ final class UIState {
     /// The tag the tag screen shows.
     var tag: String?
     var paletteOpen = false
+    /// The Scratchpad's text, kept across screen changes so a pending save survives leaving the page.
+    let scratchpad = ScratchpadDraft()
     var toastMessage: String?
     /// The toast's Undo button, when it has one.
     var toastUndo: (() -> Void)?

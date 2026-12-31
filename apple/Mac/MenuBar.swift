@@ -61,6 +61,13 @@ struct MenuBarPanel: View {
                 Text(statusText).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.ink2).lineLimit(1)
                     .accessibilityIdentifier("menubar.sync")
                 Spacer()
+                Button("Scratchpad") {
+                    ui.screen = .scratchpad
+                    openWindow(id: "main")
+                    NSApp.activate()
+                }
+                .buttonStyle(.plain).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Theme.cobalt)
+                .accessibilityIdentifier("menubar.scratchpad")
                 Button("Open Nook") {
                     openWindow(id: "main")
                     NSApp.activate()

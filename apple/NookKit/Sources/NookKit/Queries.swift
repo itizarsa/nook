@@ -92,8 +92,17 @@ public enum Queries {
     }
 
     public static func notes(_ db: Database) throws -> [Item] {
-        try Item.filter(sql: "deletedAt IS NULL AND kind = 'note' AND json_extract(meta, '$.day') IS NULL").order(sql: "updatedAt DESC").fetchAll(db)
+        try Item.filter(sql: "deletedAt IS NULL AND kind = 'note' AND json_extract(meta, '$.day') IS NULL AND \(notScratchpad)").order(sql: "updatedAt DESC").fetchAll(db)
     }
+
+    /// The Scratchpad (docs/api.md): the oldest live note with `meta.scratchpad: true`.
+    public static func scratchpad(_ db: Database) throws -> Item? {
+        try Item.filter(sql: "deletedAt IS NULL AND kind = 'note' AND json_extract(meta, '$.scratchpad') = 1")
+            .order(sql: "createdAt, id").fetchOne(db)
+    }
+
+    /// Keeps Scratchpad notes out of the Notes list and search.
+    static let notScratchpad = "json_extract(meta, '$.scratchpad') IS NOT 1"
 
     public static func library(_ db: Database) throws -> [Item] {
         try Item.filter(sql: "deletedAt IS NULL AND kind IN ('link','image','video','text')").order(sql: "createdAt DESC").fetchAll(db)
@@ -127,7 +136,7 @@ public enum Queries {
     /// Items whose title or body holds `text`, newest first. The palette shows 6; search screens ask for more.
     public static func search(_ db: Database, _ text: String, limit: Int = 6) throws -> [Item] {
         let like = "%\(text)%"
-        return try Item.filter(sql: "deletedAt IS NULL AND (title LIKE ? OR body LIKE ?) AND kind != 'question'", arguments: [like, like])
+        return try Item.filter(sql: "deletedAt IS NULL AND (title LIKE ? OR body LIKE ?) AND kind != 'question' AND \(notScratchpad)", arguments: [like, like])
             .order(sql: "updatedAt DESC").limit(limit).fetchAll(db)
     }
 }

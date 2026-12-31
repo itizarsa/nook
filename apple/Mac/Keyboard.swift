@@ -93,7 +93,7 @@ extension View {
     }
 }
 
-/// The Go menu: ⌘1–4 switch screens.
+/// The Go menu: ⌘1–5 switch screens.
 struct GoCommands: Commands {
     let ui: UIState
 

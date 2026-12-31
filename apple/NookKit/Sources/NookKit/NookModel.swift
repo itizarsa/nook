@@ -19,6 +19,8 @@ public struct Snapshot: Equatable, Sendable {
     public var tags: [TagCount] = []
     /// Done tasks across all quadrants, newest done first.
     public var completed: [Item] = []
+    /// The Scratchpad note, once it has been written.
+    public var scratchpad: Item?
     /// Local writes still waiting to push.
     public var pending = 0
     public init() {}
@@ -149,6 +151,7 @@ public final class NookModel {
             s.library = try Queries.library(db)
             s.tags = try Queries.tags(db)
             s.completed = try Queries.completed(db)
+            s.scratchpad = try Queries.scratchpad(db)
             s.pending = try Pending.fetchCount(db)
             return s
         }
@@ -237,6 +240,17 @@ public final class NookModel {
     public func newNote() -> String? {
         var id: String?
         perform { id = try $0.addNote(title: "Untitled").id }
+        return id
+    }
+
+    /// Writes the Scratchpad's text (the editor calls it after a pause in typing).
+    public func setScratchpad(_ body: String) { perform { try $0.setScratchpad(body) } }
+
+    /// Turns the Scratchpad's text into a note in Notes and clears the pad. Returns the note's id.
+    @discardableResult
+    public func moveScratchpadToNotes() -> String? {
+        var id: String?
+        perform { id = try $0.moveScratchpadToNotes()?.id }
         return id
     }
 
