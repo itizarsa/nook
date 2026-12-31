@@ -276,7 +276,7 @@ struct LibraryTab: View {
                         TagsButton(id: "library.tags")
                     }
                     .bareRow(top: 4)
-                    Segmented(options: [(nil, "All"), (.link, "Links"), (.image, "Images"), (.video, "Videos"), (.text, "Text")],
+                    Segmented(options: [(nil, "All"), (.link, "Links"), (.image, "Images"), (.video, "Videos")],
                               selection: $kind) { "library.kind.\($0?.rawValue ?? "all")" }
                         .bareRow(top: 6, bottom: 2)
                 }

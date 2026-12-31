@@ -163,7 +163,8 @@ struct QueriesTests {
         #expect(!(try db.writer.read(Queries.library).contains { $0.id == text.id }))
         try store.move(text.id, to: .text)
         #expect(try store.item(text.id)?.kind == .text)
-        #expect(try db.writer.read(Queries.library).contains { $0.id == text.id })
+        #expect(try db.writer.read(Queries.notes).contains { $0.id == text.id }, "text entries read as notes")
+        #expect(!(try db.writer.read(Queries.library).contains { $0.id == text.id }), "the Library is links, images and videos")
 
         try store.setDayNote("2027-01-04", body: "Dentist")
         let day = try #require(try db.writer.read { try Queries.dayNote($0, date: "2027-01-04") })

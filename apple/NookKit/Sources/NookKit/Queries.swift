@@ -91,8 +91,10 @@ public enum Queries {
         try Item.filter(sql: "deletedAt IS NULL AND kind = ?", arguments: [kind.rawValue]).order(sql: "createdAt DESC").fetchAll(db)
     }
 
+    /// Notes, plus `text` entries: the Library holds only links, images and videos, so a text capture (MCP's
+    /// `kind: "text"`, a shared quote) reads as a note. It keeps its stored kind.
     public static func notes(_ db: Database) throws -> [Item] {
-        try Item.filter(sql: "deletedAt IS NULL AND kind = 'note' AND json_extract(meta, '$.day') IS NULL AND \(notScratchpad)").order(sql: "updatedAt DESC").fetchAll(db)
+        try Item.filter(sql: "deletedAt IS NULL AND kind IN ('note','text') AND json_extract(meta, '$.day') IS NULL AND \(notScratchpad)").order(sql: "updatedAt DESC").fetchAll(db)
     }
 
     /// The Scratchpad (docs/api.md): the oldest live note with `meta.scratchpad: true`.
@@ -105,7 +107,7 @@ public enum Queries {
     static let notScratchpad = "json_extract(meta, '$.scratchpad') IS NOT 1"
 
     public static func library(_ db: Database) throws -> [Item] {
-        try Item.filter(sql: "deletedAt IS NULL AND kind IN ('link','image','video','text')").order(sql: "createdAt DESC").fetchAll(db)
+        try Item.filter(sql: "deletedAt IS NULL AND kind IN ('link','image','video')").order(sql: "createdAt DESC").fetchAll(db)
     }
 
     /// Every tag on a live item with how many items carry it, by name.

@@ -68,10 +68,10 @@ struct RootTabs: View {
         TabView(selection: $router.tab) {
             Tab("Inbox", systemImage: "tray", value: .inbox) { InboxScreen() }
                 .badge(model.snapshot.inbox.doOpen)
+            Tab("Scratchpad", systemImage: "square.and.pencil", value: .scratchpad) { ScratchpadTab() }
             Tab("Matrix", systemImage: "square.grid.2x2", value: .matrix) { MatrixTab() }
             Tab("Notes", systemImage: "doc.text", value: .notes) { NotesTab() }
             Tab("Library", systemImage: "books.vertical", value: .library) { LibraryTab() }
-            Tab("Scratchpad", systemImage: "square.and.pencil", value: .scratchpad) { ScratchpadTab() }
         }
         .tint(Theme.cobalt)
         .overlay { RowMenuOverlay() }

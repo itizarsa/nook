@@ -95,8 +95,9 @@ public struct Item: Codable, Hashable, Identifiable, Sendable, FetchableRecord, 
         }
     }
 
-    /// The kind "Move to Notes" / "Move to Library" turns this item into, if it can move.
-    public var moveKind: Kind? { canMove(to: .note) ? .note : canMove(to: .text) ? .text : nil }
+    /// The kind "Move to Notes" turns this item into, if it can move. Nothing moves to the Library any more: it holds
+    /// only links, images and videos, and text entries already read as notes.
+    public var moveKind: Kind? { canMove(to: .note) ? .note : nil }
 }
 
 /// A day planner block.
