@@ -169,17 +169,14 @@ final class NookMacUITests: XCTestCase {
         require(app.buttons["auth.prompt"])
     }
 
-    // macOS 27's XCUITest can't synthesize a drag that SwiftUI's DragGesture picks up (it fails on main too),
-    // so this moves the task through the right-click menu, which lands in the same `setQuadrant`.
+    // macOS 27's XCUITest can't synthesize a drag that SwiftUI's DragGesture picks up, so this moves the task with
+    // the peek's quadrant picker, which lands in the same `setQuadrant`.
     func testMovingATaskToAnotherQuadrant() {
         app.buttons["nav.matrix"].firstMatch.click()
         let row = app.descendants(matching: .any)["matrix.task.Pay electricity bill"].firstMatch
         require(row)
-        row.rightClick()
-        let moveTo = app.menuItems["Move to"].firstMatch
-        require(moveTo)
-        moveTo.hover()
-        let delegate = app.menuItems["Delegate"].firstMatch
+        row.click()
+        let delegate = app.buttons["detail.quadrant.delegate"].firstMatch
         require(delegate)
         delegate.click()
         waitFor("matrix.count.do", toBe: "2")
@@ -231,6 +228,11 @@ final class NookMacUITests: XCTestCase {
     }
 
     func testSavedItemMovesOutOfInbox() {
+        // Saved only, so the row sits near the top rather than under the capture bar. The scope bar is in the title
+        // bar's band, which XCUITest reports as not hittable; click its point.
+        let saved = app.buttons["scope.saved"].firstMatch
+        require(saved)
+        saved.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
         app.descendants(matching: .any)["saved.“Ship the smallest thing that answers the question.”"].firstMatch.click()
         require(app.descendants(matching: .any)["detail-panel"])
         app.buttons["detail.file"].firstMatch.click()

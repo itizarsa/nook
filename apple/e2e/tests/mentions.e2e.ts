@@ -6,6 +6,7 @@ test('@ in a note picks an item to mention, and the item lists the note as a bac
   await app.open();
 
   await screen.getByLabel('Notes').tap();
+  await screen.scrollUntilVisible(screen.getByTestId('note.Cloudflare MCP notes'));
   await screen.getByTestId('note.Cloudflare MCP notes').tap();
   await screen.getByTestId('note.edit').tap();
   await screen.getByTestId('note.edit.body').fill('Install with @SideSt');

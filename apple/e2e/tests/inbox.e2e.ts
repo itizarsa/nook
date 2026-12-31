@@ -32,7 +32,7 @@ test('the Notes tab opens a note with its backlinks', async ({ app, screen }) =>
   await app.open();
 
   await screen.getByLabel('Notes').tap();
-  await expect(screen.getByTestId('count.notes')).toHaveText('4');
+  await expect(screen.getByTestId('count.notes')).toHaveText('6');
   await screen.getByTestId('note.Nook data model').tap();
 
   await expect(screen.getByTestId('note.title').first()).toHaveText('Nook data model');
@@ -80,6 +80,6 @@ test('the Note pill files the capture in Notes, not the Inbox', async ({ app, sc
   // Return on the emptied field ends editing, so the keyboard leaves the tab bar.
   await screen.getByTestId('capture').press('Enter');
   await screen.getByLabel('Notes').tap();
-  await expect(screen.getByTestId('count.notes')).toHaveText('5');
+  await expect(screen.getByTestId('count.notes')).toHaveText('7');
   await expect(screen.getByTestId('note.Gift ideas for Mum')).toBeVisible();
 });

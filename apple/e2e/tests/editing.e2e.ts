@@ -14,7 +14,8 @@ test('New Note opens a blank note to write, and it lists in Notes', async ({ app
   await expect(screen.getByTestId('note.title')).toHaveText('Packing list');
   await expect(screen.getByText('Passport')).toBeVisible();
   await screen.getByRole('button', 'Back').tap();
-  await expect(screen.getByTestId('count.notes')).toHaveText('5');
+  // Four notes and the two text entries, which read as notes, then this one.
+  await expect(screen.getByTestId('count.notes')).toHaveText('7');
   await expect(screen.getByTestId('note.Packing list')).toBeVisible();
 });
 
@@ -22,6 +23,7 @@ test('an existing note edits in place', async ({ app, screen }) => {
   await app.open();
 
   await screen.getByLabel('Notes').tap();
+  await screen.scrollUntilVisible(screen.getByTestId('note.Cloudflare MCP notes'));
   await screen.getByTestId('note.Cloudflare MCP notes').tap();
   await screen.getByTestId('note.edit').tap();
   await screen.getByTestId('note.edit.title').fill('Cloudflare MCP');
