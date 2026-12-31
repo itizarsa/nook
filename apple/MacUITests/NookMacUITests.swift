@@ -48,6 +48,17 @@ final class NookMacUITests: XCTestCase {
         XCTAssertEqual(label(id), expected, file: file, line: line)
     }
 
+    /// Waits until `el` stops moving, so a point click doesn't land mid-transition.
+    func waitUntilStill(_ el: XCUIElement) {
+        var last = el.frame
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+            if el.frame == last { return }
+            last = el.frame
+        }
+    }
+
     func testInboxShowsSeededGroups() {
         for (id, count) in [("todo", "5"), ("saved", "4")] {
             XCTAssertTrue(app.staticTexts["section.\(id)"].waitForExistence(timeout: 5), id)
@@ -235,11 +246,12 @@ final class NookMacUITests: XCTestCase {
         saved.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
         app.descendants(matching: .any)["saved.“Ship the smallest thing that answers the question.”"].firstMatch.click()
         require(app.descendants(matching: .any)["detail-panel"])
-        // The peek slides in; clicked mid-transition, XCUITest tries to scroll the button into view and finds no hit
-        // point for the peek's scroll view.
+        // XCUITest reports this peek button as not hittable and fails scrolling the peek to it; once the peek has
+        // slid in, click its point instead.
         let file = app.buttons["detail.file"].firstMatch
-        XCTAssertTrue(file.wait(for: \.isHittable, toEqual: true, timeout: 5))
-        file.click()
+        require(file)
+        waitUntilStill(file)
+        file.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
         waitFor("count.saved", toBe: "3")
     }
 
