@@ -101,7 +101,7 @@ struct ItemMenu: View {
 
     var body: some View {
         if showOpen {
-            Button("Open", systemImage: "sidebar.trailing") { withAnimation(Motion.snappy) { ui.selection = item.id; ui.inspectorShown = true } }
+            Button("Open", systemImage: "rectangle.portrait.on.rectangle.portrait") { withAnimation(Motion.snappy) { ui.show(item.id, model: model) } }
         }
         if item.kind == .link, let url = item.url.flatMap(URL.init(string:)) {
             Button("Open in Browser", systemImage: "safari") { openExternally(url) }
@@ -129,9 +129,6 @@ struct ItemMenu: View {
                     Button("Clear Schedule") { model.schedule(item.id, at: nil) }
                 }
             }
-        }
-        if let kind = item.moveKind {
-            Button(moveLabel(kind), systemImage: kind == .note ? "doc.text" : "books.vertical") { moveKind(kind) }
         }
         if item.inboxAt != nil {
             Button("Move out of Inbox", systemImage: "tray.and.arrow.up") { model.file(item.id); ui.toast("Moved out of Inbox") }

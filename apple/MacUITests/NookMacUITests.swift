@@ -54,7 +54,8 @@ final class NookMacUITests: XCTestCase {
             waitFor("count.\(id)", toBe: count)
         }
         waitFor("nav.matrix", toBe: "14")
-        XCTAssertTrue(app.descendants(matching: .any)["today-panel"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["today-card"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["capture-bar"].exists)
     }
 
     func testTickingDoTaskUpdatesCounts() {
@@ -63,37 +64,50 @@ final class NookMacUITests: XCTestCase {
         waitFor("nav.inbox", toBe: "8")
     }
 
-    func testCommandKCapturesToInbox() {
-        app.typeKey("k", modifierFlags: .command)
-        let field = app.textFields["palette.input"]
+    func testCaptureBarCapturesToInbox() {
+        let field = app.textFields["capture.input"]
         require(field)
+        field.click()
         field.typeText("Buy oat milk\r")
         waitFor("count.saved", toBe: "5")
         XCTAssertTrue(app.descendants(matching: .any)["saved.Buy oat milk"].waitForExistence(timeout: 5))
     }
 
-    func testCommandReturnAddsTaskInDo() {
-        app.typeKey("k", modifierFlags: .command)
-        let field = app.textFields["palette.input"]
+    func testCaptureBarDoAddsTaskInDo() {
+        app.typeKey("n", modifierFlags: .command)
+        let field = app.textFields["capture.input"]
         require(field)
-        field.typeText("Call the plumber")
-        field.typeKey(.return, modifierFlags: .command)
+        field.typeText("Call the plumber !do\r")
         waitFor("nav.matrix", toBe: "15")
         XCTAssertTrue(app.descendants(matching: .any)["task.Call the plumber"].waitForExistence(timeout: 5))
     }
 
-    func testCommandKAddsTaskToPlan() {
+    func testCommandKCreatesANote() {
         app.typeKey("k", modifierFlags: .command)
         let field = app.textFields["palette.input"]
         require(field)
-        field.typeText("Book flights")
-        // Inbox, Do, Plan.
-        field.typeKey(.downArrow, modifierFlags: [])
-        field.typeKey(.downArrow, modifierFlags: [])
-        field.typeText("\r")
-        waitFor("nav.matrix", toBe: "15")
-        app.buttons["nav.matrix"].firstMatch.click()
-        waitFor("matrix.count.plan", toBe: "6")
+        field.typeText("Groceries for the week")
+        require(app.descendants(matching: .any)["palette.row.Create note “Groceries for the week”"])
+        field.typeKey(.return, modifierFlags: .command)
+        require(app.descendants(matching: .any)["page"])
+        waitFor("note.title", toBe: "Groceries for the week")
+        waitFor("nav.notes", toBe: "7")
+    }
+
+    func testPeekStepsExpandsAndGoesBack() {
+        let row = app.descendants(matching: .any)["task.Renew itizarsa.dev domain"].firstMatch
+        require(row)
+        row.click()
+        require(app.descendants(matching: .any)["peek"])
+        waitFor("peek.position", toBe: "1 of 9")
+        app.buttons["peek.next"].firstMatch.click()
+        waitFor("peek.position", toBe: "2 of 9")
+        app.buttons["peek.expand"].firstMatch.click()
+        require(app.descendants(matching: .any)["page"])
+        XCTAssertFalse(app.descendants(matching: .any)["capture-bar"].exists)
+        app.typeKey("[", modifierFlags: .command)
+        require(app.descendants(matching: .any)["inbox"])
+        XCTAssertTrue(app.descendants(matching: .any)["page"].waitForNonExistence(timeout: 5))
     }
 
     func testMatrixTaskOpensAndRenames() {
@@ -174,7 +188,11 @@ final class NookMacUITests: XCTestCase {
 
     func testNotesRenderMarkdownAndBacklinks() {
         app.buttons["nav.notes"].firstMatch.click()
-        waitFor("count.notes", toBe: "4")
+        // Four notes and the two Library text entries, which read as notes now.
+        waitFor("nav.notes", toBe: "6")
+        let card = app.descendants(matching: .any)["note.Nook data model"].firstMatch
+        require(card)
+        card.click()
         require(app.descendants(matching: .any)["note.title"])
         // Headings and checklists render; no raw markdown reaches the screen.
         XCTAssertTrue(app.staticTexts["Storage & sync"].waitForExistence(timeout: 5))
@@ -191,28 +209,25 @@ final class NookMacUITests: XCTestCase {
         XCTAssertTrue((editor.value as? String ?? "").contains("some **bold** text"))
         app.buttons["scratchpad.move"].firstMatch.click()
         XCTAssertEqual(editor.value as? String, "")
-        app.buttons["nav.notes"].firstMatch.click()
-        waitFor("count.notes", toBe: "5")
+        waitFor("nav.notes", toBe: "7")
     }
 
     func testLibraryCardOpensItsDetail() {
         app.buttons["nav.library"].firstMatch.click()
-        // The grid is lazy: filter to Text so the card is on screen whatever the window size.
+        // No Text kind: the Library is links, images and videos.
+        XCTAssertFalse(app.buttons["library.kind.text"].exists)
+        // The grid is lazy: filter to Links so the card is on screen whatever the window size.
         // The kind bar sits in the title bar's band, which XCUITest reports as not hittable; click its point instead.
-        let text = app.buttons["library.kind.text"].firstMatch
-        require(text)
-        text.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
-        let card = app.descendants(matching: .any)["library.card.Ledger migration notes from Claude"].firstMatch
+        let links = app.buttons["library.kind.link"].firstMatch
+        require(links)
+        links.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        let card = app.descendants(matching: .any)["library.card.Rules of Durable Objects"].firstMatch
         require(card)
         card.click()
-        require(app.descendants(matching: .any)["detail-panel"])
-        waitFor("detail.title", toBe: "Ledger migration notes from Claude")
-        require(app.descendants(matching: .any)["detail.text"])
-        // The top bar's panel button closes a detail outside the Inbox; it sits in the title bar's band, so click its point.
-        let panel = app.buttons["toolbar.inspector"].firstMatch
-        require(panel)
-        panel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
-        XCTAssertTrue(app.descendants(matching: .any)["detail-panel"].waitForNonExistence(timeout: 5))
+        require(app.descendants(matching: .any)["peek"])
+        waitFor("detail.title", toBe: "Rules of Durable Objects")
+        app.buttons["peek.close"].firstMatch.click()
+        XCTAssertTrue(app.descendants(matching: .any)["peek"].waitForNonExistence(timeout: 5))
     }
 
     func testSavedItemMovesOutOfInbox() {
@@ -248,10 +263,9 @@ final class NookMacUITests: XCTestCase {
         require(field)
         // Only the Ledger note's body has this; other notes mention its title.
         field.typeText("HDFC CSV")
-        // Past the five capture rows to the match.
-        for _ in 0..<5 { field.typeKey(.downArrow, modifierFlags: []) }
+        // The match is the first row; Create note comes last.
         field.typeText("\r")
-        require(app.descendants(matching: .any)["notes"])
+        require(app.descendants(matching: .any)["page"])
         waitFor("note.title", toBe: "Ledger March import")
     }
 
@@ -273,6 +287,8 @@ final class NookMacUITests: XCTestCase {
 
     func testGoAndItemMenus() {
         app.typeKey("2", modifierFlags: .command)
+        require(app.descendants(matching: .any)["scratchpad.move"])
+        app.typeKey("3", modifierFlags: .command)
         require(app.descendants(matching: .any)["matrix"])
         let row = app.descendants(matching: .any)["matrix.task.Pay electricity bill"].firstMatch
         require(row)
@@ -281,20 +297,24 @@ final class NookMacUITests: XCTestCase {
         app.menuBars.menuBarItems["Item"].click()
         app.menuItems["Mark as Done"].firstMatch.click()
         waitFor("nav.matrix", toBe: "13")
-        app.typeKey("3", modifierFlags: .command)
+        app.typeKey("4", modifierFlags: .command)
         require(app.descendants(matching: .any)["notes"])
         app.typeKey("1", modifierFlags: .command)
         require(app.descendants(matching: .any)["inbox"])
     }
 
-    func testNotesSearchFiltersTheList() {
+    func testNotesGridOpensANotePageAndBack() {
         app.buttons["nav.notes"].firstMatch.click()
-        let search = app.textFields["notes.search"]
-        require(search)
-        search.click()
-        search.typeText("hdfc")
-        XCTAssertTrue(app.descendants(matching: .any)["note.Ledger March import"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.descendants(matching: .any)["note.Nook data model"].waitForNonExistence(timeout: 5))
         require(app.buttons["notes.new"])
+        let card = app.descendants(matching: .any)["note.Ledger March import"].firstMatch
+        require(card)
+        card.click()
+        require(app.descendants(matching: .any)["page"])
+        waitFor("note.title", toBe: "Ledger March import")
+        // The back button sits in the title bar's band, which XCUITest reports as not hittable; click its point.
+        let back = app.buttons["page.back"].firstMatch
+        require(back)
+        back.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        require(app.descendants(matching: .any)["notes"])
     }
 }

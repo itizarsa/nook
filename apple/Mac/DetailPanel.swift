@@ -3,53 +3,6 @@ import NookKit
 import QuickLook
 import SwiftUI
 
-/// The Inbox's inspector: week strip, today's blocks, day note.
-struct TodayPanel: View {
-    @Environment(NookModel.self) var model
-    @Environment(UIState.self) var ui
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(Calendar.current.isDateInToday(model.selectedDate) ? "Today" : model.selectedDate.formatted(.dateTime.weekday(.wide)))
-                        .font(.system(size: 14.5, weight: .semibold)).foregroundStyle(Theme.ink)
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer()
-                    Text("\(counted(model.blocksLeft, "block")) left").font(.mono(11.5)).foregroundStyle(Theme.ink3)
-                        .accessibilityIdentifier("today.left")
-                }
-                .padding(.bottom, 12)
-                WeekNav().padding(.bottom, 4)
-                WeekStrip().padding(.bottom, 10)
-                if !past {
-                    AddField(prompt: isToday ? "Add a task to today" : "Add a task to \(model.selectedDate.formatted(.dateTime.weekday(.wide)))",
-                             id: "today.add") { t in
-                        withAnimation(Motion.snappy) { model.addTaskToSelectedDay(t) }
-                        ui.toast(isToday ? "Added to Do and today's plan" : "Added to Plan")
-                    }
-                    .background(Theme.subtle, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .padding(.bottom, 12)
-                }
-                Timeline(hourHeight: 38, compact: true, canAdd: true) { open($0) }.padding(.bottom, 14)
-                    .help("Click an empty half hour to add a block")
-                Rectangle().fill(Theme.line).frame(height: 1).padding(.bottom, 12)
-                Text("DAY NOTE").font(.system(size: 10.5, weight: .semibold)).tracking(0.6).foregroundStyle(Theme.ink3).padding(.bottom, 7)
-                DayNoteBody(size: 12.5)
-            }
-            .padding(18)
-        }
-        .accessibilityIdentifier("today-panel")
-    }
-
-    func open(_ item: Item) {
-        withAnimation(Motion.snappy) { ui.selection = item.id }
-    }
-
-    var isToday: Bool { Calendar.current.isDateInToday(model.selectedDate) }
-    var past: Bool { !isToday && model.selectedDate < Clock.now }
-}
-
 /// The selected day's note, edited on click. Type @ in it to link an item.
 struct DayNoteBody: View {
     @Environment(NookModel.self) var model
@@ -91,10 +44,9 @@ struct WeekStrip: View {
     }
 }
 
-/// An Inbox item's detail, in place of the Today panel.
-/// The selected item, in the Inbox's inspector or beside the Library: a task with its block and quadrant, or a
-/// link (site, Open), image (Quick Look viewer), video (player) or text (in full). The title edits in place, the
-/// note or text on click.
+/// An item's detail, in the peek sheet or as a full page: a task with its block and quadrant, or a link (site,
+/// Open), image (Quick Look viewer) or video (player). The title edits in place, the note on click. The caller
+/// scrolls and pads it.
 struct DetailPanel: View {
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
@@ -108,19 +60,7 @@ struct DetailPanel: View {
     @State var preview: URL?
 
     var body: some View {
-        ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                // Back to Today in the Inbox's panel; elsewhere the top bar's panel button closes the detail.
-                if ui.screen == .inbox {
-                    Button { close() } label: {
-                        Label("Today", systemImage: "chevron.left")
-                            .font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink3)
-                            .padding(.vertical, 4).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("detail.back")
-                }
-
                 if item.kind == .image || item.kind == .video { media }
                 HStack(alignment: .top, spacing: 10) {
                     if item.kind == .task { TaskCheck(item: item, size: 18) { model.toggleDone(item) }.padding(.top, 2) }
@@ -164,20 +104,6 @@ struct DetailPanel: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("detail.file")
                 }
-                if let kind = item.moveKind {
-                    Button {
-                        model.move(item.id, to: kind)
-                        ui.toast(kind == .note ? "Moved to Notes" : "Moved to Library")
-                    } label: {
-                        Label(moveLabel(kind), systemImage: kind == .note ? "doc.text" : "books.vertical")
-                            .font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink2)
-                            .padding(.horizontal, 11).frame(height: 28)
-                            .background(Theme.subtle, in: Capsule())
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("detail.move")
-                }
                 let backlinks = model.backlinks(item.id)
                 if !backlinks.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
@@ -190,23 +116,17 @@ struct DetailPanel: View {
                     .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
                 }
             }
-            .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("detail-panel")
         .quickLookPreview($preview)
         .task(id: item.id) { await loadMedia() }
     }
 
-    func close() { withAnimation(Motion.snappy) { ui.selection = nil } }
-
-    /// No confirmation: the toast's Undo (or ⌘Z) brings it back.
+    /// No confirmation: the toast's Undo (or ⌘Z) brings it back. Closes the peek or page it was open in.
     func delete() {
         let id = item.id
-        close()
-        model.delete(id)
-        ui.toastDeleted("Deleted", model: model)
+        withAnimation(Motion.snappy) { ui.delete(id, model: model) }
     }
 
     func moveOut() {

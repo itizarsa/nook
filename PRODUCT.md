@@ -28,7 +28,7 @@ Everything the owner and their agents capture lands in ONE inbox. Notes, tasks, 
 
 ## Operating Context
 
-- Mac: global ⌘⇧Space capture panel, a menu bar item (capture with the destination pills, today's blocks, sync status), ⌘K "Search, or capture anything". Images, videos and links dropped or pasted onto the window or the capture panel take the Share Extension's path (kept as full copies, sent to the panel's destination).
+- Mac: a floating capture bar on list screens (⌘N, and the global ⌘⇧Space brings the window forward with it focused), ⌘K to find anything or create a note, a File menu capture panel with destination pills. No menu bar item. Images, videos and links dropped or pasted onto the window or the capture panel take the Share Extension's path (kept as full copies, sent to the panel's destination). On-device titles for untitled notes and tag suggestions on Inbox items come from Apple's Foundation Models where the Mac has them; nothing goes over the network.
 - iPhone: Share Extension (images, videos, links, text kept as full copies, with an optional note; sent to the Inbox, a Do, Plan or Today task, or a Note filed in Notes), Shortcuts ("Capture to Nook" with a
   destination, an App Intent in the app itself, so no second extension), dictation from the capture bar's mic. The extension works offline: it leaves each share in the App Group and the app files it into the Inbox and uploads the media.
 - Agents (local and on a remote EC2 devbox) connect over MCP to capture, search and read items.
@@ -38,9 +38,9 @@ Everything the owner and their agents capture lands in ONE inbox. Notes, tasks, 
 - Item kinds: note, task, link, image, video, text. Fields: title, body, meta JSON. Link table for mentions and backlinks. Typing `@` in any body editor picks an item to mention; the clients index a body's mentions on save (as the server does on push), so "Mentioned in" shows offline. A Day is a note for a date with time blocks pointing at items.
 - Tasks live in four Eisenhower quadrants: Do, Plan, Delegate, Drop.
 - Scratchpad: one always-there page for quick typing (a `note` with `meta.scratchpad`, out of the Inbox and Notes); markdown renders inline as you type, it saves itself, and Move to Notes files its text as a note and clears it.
-- Sidebar: Inbox, Matrix, Notes, Library, Scratchpad (no Today screen on the Mac: the day plan is the Inbox's side panel, and tasks get a date and time in their detail); group Library (Links, Images, Videos, Text). No Agents or Quadrants section: the Matrix shows quadrants.
+- Sidebar: Inbox, Scratchpad, Matrix, Notes, Library (no Today screen on the Mac: the day plan is the Today card at the top of the Inbox, and tasks get a date and time in their detail); group Library (Links, Images, Videos). No Agents or Quadrants section: the Matrix shows quadrants.
 - Inbox groups: To do, Saved. Done tasks leave To do and the Matrix quadrants for one Completed section (collapsed, with Clear).
-- A Library text entry and a note can swap kinds: Move to Notes / Move to Library keeps the title and body.
+- The Library holds links, images and videos only. A `text` item (an MCP or shared text capture) keeps its stored kind but reads as a note: it lists in Notes and opens as one. Move to Notes turns it into a `note`; nothing moves to the Library.
 - Tags: `#word` in a typed capture becomes a tag (`meta.tags`); items' tags edit in their detail.
 - Deletes are soft, so every delete and Clear can be undone from its toast (⌘Z on the Mac).
 - The day plan holds task blocks and title-only blocks, 15 minutes to 2 hours long; the week strip pages by week.

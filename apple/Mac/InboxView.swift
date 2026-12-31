@@ -12,11 +12,12 @@ struct InboxView: View {
         let show = { (f: UIState.Filter) in ui.filter == nil || ui.filter == f }
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                if ui.filter != .saved { TodayCard().padding(.bottom, 24) }
                 if show(.todo) {
                     SectionRule(title: "To do", count: inbox.todo.count, id: "todo").padding(.bottom, 8)
                     VStack(spacing: 2) {
                         ForEach(inbox.todo) { TaskRow(item: $0) }
-                        if inbox.todo.isEmpty { EmptyRow("No tasks. Capture one with ⌘K, or ⌘↵ to drop it straight into Do.") }
+                        if inbox.todo.isEmpty { EmptyRow("No tasks. Capture one below; add !do to drop it straight into Do.") }
                     }
                     .padding(.bottom, 22)
                     CompletedSection(tasks: inbox.completed, inboxOnly: true).padding(.bottom, 22)
@@ -31,19 +32,12 @@ struct InboxView: View {
             }
             .animation(Motion.pick(Motion.move, reduce: reduceMotion), value: inbox)
             .animation(Motion.pick(Motion.snappy, reduce: reduceMotion), value: ui.filter)
-            .frame(maxWidth: 900, alignment: .leading)
-            .padding(.horizontal, 26).padding(.top, 14).padding(.bottom, 40)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: 920, alignment: .leading)
+            .padding(.horizontal, 32).padding(.top, 22).padding(.bottom, 96)
+            .frame(maxWidth: .infinity)
         }
         .rowKeys((show(.todo) ? inbox.todo.map(\.id) : []) + (show(.saved) ? inbox.saved.map(\.id) : []), ui: ui)
         .accessibilityIdentifier("inbox")
-        .sidePanel(ui.inspectorShown) {
-            if let id = ui.selection, let item = model.item(id) {
-                DetailPanel(item: item)
-            } else {
-                TodayPanel()
-            }
-        }
     }
 }
 
@@ -129,9 +123,8 @@ struct RowShell<Content: View>: View {
             .onTapGesture {
                 guard let id else { return }
                 withAnimation(Motion.snappy) {
-                    ui.highlight = nil
+                    ui.highlight = id
                     ui.selection = ui.selection == id ? nil : id
-                    if ui.selection != nil { ui.inspectorShown = true }
                 }
             }
     }

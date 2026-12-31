@@ -46,8 +46,11 @@ final class ScratchpadDraft {
     /// Files the text as a note in Notes and clears the pad. False when there was nothing to move.
     func moveToNotes(_ model: NookModel) -> Bool {
         flush(model)
-        guard model.moveScratchpadToNotes() != nil else { return false }
+        let body = text
+        guard let id = model.moveScratchpadToNotes() else { return false }
         text = ""
+        // Saved with its first line as the title; the on-device model, where there is one, names it instead.
+        if let saved = model.item(id) { AutoTitle.retitle(id, body: body, fallback: saved.title, model: model) }
         return true
     }
 }

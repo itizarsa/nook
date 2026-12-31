@@ -88,12 +88,11 @@ extension View {
                          open: { id in
                              ui.highlight = id
                              ui.selection = id
-                             ui.inspectorShown = true
                          }))
     }
 }
 
-/// The Go menu: ⌘1–5 switch screens.
+/// The Go menu: ⌘1–5 switch screens, ⌘[ goes back from a full page.
 struct GoCommands: Commands {
     let ui: UIState
 
@@ -103,6 +102,9 @@ struct GoCommands: Commands {
                 Button(screen.title) { withAnimation(Motion.snappy) { ui.screen = screen } }
                     .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
             }
+            Divider()
+            Button("Back") { ui.back() }
+                .keyboardShortcut("[", modifiers: .command)
         }
     }
 }
@@ -152,11 +154,6 @@ struct ItemCommandsMenu: View {
                 .disabled(task.map { model.snapshot.scheduled[$0.id] == nil } ?? true)
         }
         .disabled(task == nil)
-        Divider()
-        Button("Move to Notes") { if let item { ui.move(item.id, to: .note, model: model) } }
-            .disabled(item?.moveKind != .note)
-        Button("Move to Library") { if let item { ui.move(item.id, to: .text, model: model) } }
-            .disabled(item?.moveKind != .text)
         Divider()
         // No ⌘⌫: in a text field it deletes to the line start, and the menu would take it first. ⌫ on a row deletes.
         Button("Delete") { if let item { ui.delete(item.id, model: model) } }

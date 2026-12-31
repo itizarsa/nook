@@ -2,11 +2,12 @@ import AuthenticationServices
 import NookKit
 import SwiftUI
 
-/// macOS 15 shell: a sidebar (or, collapsed, an icon rail) beside the screen, a unified toolbar with ⌘K,
-/// and the Today inspector on the Inbox.
+/// The shell: a sidebar (or, collapsed, an icon rail) beside the screen, a unified toolbar with ⌘K. Items open in a
+/// peek sheet over the list, or as a full page in its place; list screens float a capture bar at the foot.
 struct RootView: View {
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
+    @Environment(\.openWindow) var openWindow
 
     var body: some View {
         // A plain HStack rather than a NavigationSplitView: its collapsed state hides the column outright, with no
@@ -19,6 +20,15 @@ struct RootView: View {
             Rectangle().fill(Theme.line).frame(width: 1).ignoresSafeArea(edges: ui.sidebarShown ? .all : .bottom)
             mainView
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .overlay(alignment: .bottom) {
+                    if ui.showsCaptureBar { CaptureBar().transition(.opacity) }
+                }
+                .overlay {
+                    if ui.page == nil, let id = ui.selection, let item = model.item(id), item.deletedAt == nil {
+                        PeekSheet(item: item, ids: ui.listIDs(model))
+                    }
+                }
+                .animation(Motion.snappy, value: ui.selection)
                 .background(Theme.surface.ignoresSafeArea())
                 // The bar sits in the title bar's band, drawn by SwiftUI rather than as toolbar items: AppKit sent an
                 // item that didn't fit to the » menu and left it there, so the controls were one fixed-width item at
@@ -33,22 +43,13 @@ struct RootView: View {
         }
         .background(Theme.surface.ignoresSafeArea())
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
-        // An empty item keeps the unified toolbar at full height; without any item the band shrinks and clips the
-        // top bar drawn into it.
-        .toolbar { BandHolder() }
+        // The sidebar toggle is the toolbar's one item, so AppKit places it beside the traffic lights and gives it a
+        // real hit area. Drawn in the band as an overlay, its clicks often fell to the title bar and took several
+        // tries. The item also keeps the unified toolbar at full height for the top bar drawn into it.
+        .toolbar { SidebarToggleItem() }
         .navigationTitle(ui.screenTitle)
         .toolbar(removing: .title)
-        .overlay(alignment: .topLeading) {
-            // Beside the traffic lights whether the sidebar is expanded or a rail, so it never moves on click: centred on
-            // them and one button-gap after the zoom button, measured from the window so it follows the OS's metrics.
-            let l = lights ?? TrafficLights(zoomMaxX: trafficLightsWidth - 8, midY: topBarHeight / 2, gap: 8)
-            SidebarToggle()
-                .frame(height: topBarHeight)
-                // The symbol carries about 2pt of margin of its own.
-                .padding(.leading, l.zoomMaxX + l.gap - SidebarToggle.inset - 2)
-                .offset(y: l.midY - topBarHeight / 2 - topBarHeight)
-        }
-        .background(TrafficLightsReader { lights = $0 })
+        .onAppear { ui.openMainWindow = { [openWindow] in openWindow(id: "main") } }
         .environment(\.openURL, OpenURLAction { ui.open($0, model: model) })
         .environment(\.openTag) { ui.openTag($0) }
         .overlay { if ui.paletteOpen { Palette() } }
@@ -61,9 +62,16 @@ struct RootView: View {
     }
 
     @State var dropTargeted = false
-    @State var lights: TrafficLights?
 
     @ViewBuilder var mainView: some View {
+        if let id = ui.page, let item = model.item(id), item.deletedAt == nil {
+            FullPage(item: item)
+        } else {
+            screenView
+        }
+    }
+
+    @ViewBuilder var screenView: some View {
         switch ui.screen {
         case .inbox: InboxView()
         case .matrix: MatrixView()
@@ -83,8 +91,8 @@ let sidebarWidth: CGFloat = 224
 /// The collapsed sidebar: icons only.
 let railWidth: CGFloat = 56
 
-/// An invisible toolbar item: the band keeps its height only while the toolbar has an item.
-struct BandHolder: ToolbarContent {
+/// The sidebar toggle as the toolbar's leading item, without the shared glass plate.
+struct SidebarToggleItem: ToolbarContent {
     var body: some ToolbarContent {
         #if compiler(>=6.2)
         if #available(macOS 26, *) {
@@ -98,21 +106,24 @@ struct BandHolder: ToolbarContent {
     }
 
     var item: some ToolbarContent {
-        ToolbarItem(placement: .navigation) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
+        ToolbarItem(placement: .navigation) { SidebarToggle() }
     }
 }
 
 struct SidebarToggle: View {
     @Environment(UIState.self) var ui
-    /// Clear space between the button's edge and the glyph.
-    static let inset: CGFloat = 6
+    @State var hover = false
 
     var body: some View {
         Button { withAnimation(Motion.snappy) { ui.sidebarShown.toggle() } } label: {
-            Image(systemName: "sidebar.leading").font(.system(size: 13.5, weight: .medium)).foregroundStyle(Theme.ink3)
-                .padding(.horizontal, Self.inset).frame(height: 28).contentShape(Rectangle())
+            Image(systemName: "sidebar.leading").font(.system(size: 13.5, weight: .medium))
+                .foregroundStyle(hover ? Theme.ink : Theme.ink3)
+                .frame(width: 28, height: 28)
+                .background(hover ? Theme.subtle : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { hover = $0 }
         .keyboardShortcut("s", modifiers: [.command, .control])
         .help(ui.sidebarShown ? "Collapse sidebar" : "Expand sidebar")
         .accessibilityLabel("Sidebar")
@@ -120,24 +131,32 @@ struct SidebarToggle: View {
     }
 }
 
-/// The title bar's band: the title, the screen's own controls (Inbox scope, Library kinds), then the ⌘K field and the
-/// Today toggle at the trailing edge, so no screen spends a row of its own on controls under an empty bar.
+/// The title bar's band: the title, the screen's own controls (Inbox scope, Library kinds, Notes grouping), then the
+/// quadrant readout and the ⌘K field at the trailing edge. On a full page: back to the list, and when it was edited.
 struct TopBar: View {
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
     @State var width: CGFloat = 0
+    @State var backHover = false
 
     var body: some View {
         HStack(spacing: 16) {
-            title.layoutPriority(-1)
-            accessory
-            Spacer(minLength: 0)
-            // ⌘K both searches and captures; the quick-capture panel stays on ⌘⇧Space and in the File menu.
-            SearchField().frame(minWidth: 170, maxWidth: 260)
-            inspectorButton
+            if let id = ui.page, let item = model.item(id) {
+                backButton
+                Spacer(minLength: 0)
+                Text("Edited \(model.editedText(item))").font(.mono(11.5)).foregroundStyle(Theme.ink3).lineLimit(1)
+                    .accessibilityIdentifier("page.edited")
+            } else {
+                title.layoutPriority(-1)
+                accessory
+                Spacer(minLength: 0)
+                trailing
+            }
+            // ⌘K searches and jumps; capture is the bar at the foot (⌘N), and the panel on ⌘⇧Space.
+            SearchField().frame(minWidth: 170, maxWidth: 280)
         }
-        // Collapsed, the bar starts after the narrow rail: clear the traffic lights and the sidebar toggle.
-        .padding(.leading, ui.sidebarShown ? 20 : trafficLightsWidth + 28 + 14 - railWidth - 1).padding(.trailing, 14)
+        // Collapsed, the bar starts after the narrow rail: clear the traffic lights and the toolbar's sidebar toggle.
+        .padding(.leading, ui.sidebarShown ? 20 : trafficLightsWidth + 28 + 36 - railWidth - 1).padding(.trailing, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .contentShape(Rectangle())
@@ -148,35 +167,39 @@ struct TopBar: View {
 
     @ViewBuilder var accessory: some View {
         switch ui.screen {
-        case .inbox:
-            ScopeBar(inbox: model.snapshot.inbox)
-            // The quadrant readout only where it fits beside the scope and the ⌘K field.
-            if width > 900 { LoadReadout(inbox: model.snapshot.inbox) }
+        case .inbox: ScopeBar(inbox: model.snapshot.inbox)
         case .library: LibraryKindBar()
+        case .notes: NotesGroupBar()
+        default: EmptyView()
+        }
+    }
+
+    @ViewBuilder var trailing: some View {
+        switch ui.screen {
+        // The quadrant readout only where it fits beside the scope and the ⌘K field.
+        case .inbox where width > 820: LoadReadout(inbox: model.snapshot.inbox)
+        case .notes: NewNoteButton()
         case .scratchpad: ScratchpadMoveButton()
         default: EmptyView()
         }
     }
 
-    var inspectorButton: some View {
-        let detail = ui.screen != .inbox && ui.selection != nil
-        let on = (ui.screen == .inbox && ui.inspectorShown) || detail
-        return Button {
-            withAnimation(Motion.snappy) {
-                if ui.screen == .inbox { ui.inspectorShown.toggle() } else { ui.selection = nil }
+    var backButton: some View {
+        Button { ui.back() } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "chevron.left").font(.system(size: 11.5, weight: .semibold))
+                Text(ui.screenTitle).font(.system(size: 13, weight: .medium))
             }
-        } label: {
-            Image(systemName: "sidebar.trailing").font(.system(size: 13.5, weight: .medium))
-                .foregroundStyle(on ? Theme.cobalt : Theme.ink3)
-                .frame(width: 28, height: 28)
-                .background(on ? Theme.cobaltTint : .clear, in: RoundedRectangle(cornerRadius: 6))
-                .contentShape(Rectangle())
+            .foregroundStyle(Theme.ink2)
+            .padding(.leading, 6).padding(.trailing, 10).frame(height: 28)
+            .background(backHover ? Theme.subtle : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(ui.screen != .inbox && !detail)
-        .help(ui.screen == .inbox ? (ui.inspectorShown ? "Hide the side panel" : "Show the Today panel") : "Close the detail")
-        .accessibilityLabel("Side panel")
-        .accessibilityIdentifier("toolbar.inspector")
+        .onHover { backHover = $0 }
+        .help("Back (⌘[)")
+        .accessibilityLabel("Back to \(ui.screenTitle)")
+        .accessibilityIdentifier("page.back")
     }
 
     var title: some View {
@@ -207,31 +230,24 @@ struct TopBar: View {
 extension UIState {
     /// The top bar's title: the screen's name, or `#tag` on the tag screen.
     var screenTitle: String { screen == .tag ? "#\(tag ?? "")" : screen.title }
-}
 
-let sidePanelWidth: CGFloat = 332
-
-extension View {
-    /// A panel at the trailing edge of the content, laid out by SwiftUI in an `HStack` rather than as an `.inspector`.
-    /// An inspector opened at run time keeps the content's width and takes its own from the window; in a window too
-    /// narrow for that (~1000pt) it pushed the sidebar under its minimum and the panel off the window's edge, and on
-    /// the macOS 15 runner the app died opening a Library card. Here the content just narrows.
-    func sidePanel<Panel: View>(_ shown: Bool, @ViewBuilder panel: () -> Panel) -> some View {
-        HStack(spacing: 0) {
-            self.frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
-            if shown {
-                Rectangle().fill(Theme.line).frame(width: 1).ignoresSafeArea()
-                panel()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .frame(width: sidePanelWidth)
-                    .background(Theme.inspector.ignoresSafeArea())
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
-            }
+    /// The current list's items in screen order: what the peek steps through.
+    func listIDs(_ model: NookModel) -> [String] {
+        let s = model.snapshot
+        switch screen {
+        case .inbox:
+            return (filter != .saved ? s.inbox.todo.map(\.id) : []) + (filter != .todo ? s.inbox.saved.map(\.id) : [])
+        case .matrix: return Quadrant.allCases.flatMap { s.matrix[$0] ?? [] }.filter { !$0.isDone }.map(\.id)
+        case .library: return s.library.filter { libraryKind == nil || $0.kind == libraryKind }.map(\.id)
+        case .tag: return model.tagged(tag ?? "").map(\.id)
+        case .notes: return s.notes.map(\.id)
+        case .scratchpad: return []
         }
     }
 }
 
-/// "Search, or capture anything ⌘K" in the toolbar; opens the palette.
+
+/// "Search ⌘K" in the toolbar; opens the palette.
 struct SearchField: View {
     @Environment(UIState.self) var ui
     @State var hover = false
@@ -240,7 +256,7 @@ struct SearchField: View {
         Button { ui.paletteOpen = true } label: {
             HStack(spacing: 7) {
                 Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium))
-                Text("Search, or capture anything").font(.system(size: 12.5)).lineLimit(1)
+                Text("Search").font(.system(size: 12.5)).lineLimit(1)
                 Spacer(minLength: 8)
                 Keycap(text: "⌘K")
             }
@@ -254,40 +270,46 @@ struct SearchField: View {
         .buttonStyle(.plain)
         .onHover { h in withAnimation(Motion.snappy) { hover = h } }
         .accessibilityIdentifier("cmdk")
-        .accessibilityLabel("Search, or capture anything")
+        .accessibilityLabel("Search")
     }
 }
 
 struct Sidebar: View {
     var rail = false
-    let libraryKinds: [(Kind, String)] = [(.link, "Links"), (.image, "Images"), (.video, "Videos"), (.text, "Text")]
+    let libraryKinds: [(Kind, String)] = [(.link, "Links"), (.image, "Images"), (.video, "Videos")]
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
+    @State var tagsScrolled = false
 
     var body: some View {
         let s = model.snapshot
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
-                    NavRow(icon: "tray", title: "Inbox", count: s.inbox.openCount, active: ui.screen == .inbox, id: "nav.inbox") { go(.inbox) }
-                    NavRow(icon: "square.grid.2x2", title: "Matrix", count: model.openTasks, active: ui.screen == .matrix, id: "nav.matrix") { go(.matrix) }
-                    NavRow(icon: "doc.text", title: "Notes", count: s.notes.count, active: ui.screen == .notes, id: "nav.notes") { go(.notes) }
-                    NavRow(icon: "books.vertical", title: "Library", count: s.library.count, active: ui.screen == .library && ui.libraryKind == nil, id: "nav.library") {
-                        go(.library); ui.libraryKind = nil
-                    }
-                    NavRow(icon: "square.and.pencil", title: "Scratchpad", active: ui.screen == .scratchpad, id: "nav.scratchpad") { go(.scratchpad) }
+        VStack(alignment: .leading, spacing: 0) {
+            // Fixed: the screens and the Library's kinds. Only the tags below scroll.
+            VStack(alignment: .leading, spacing: 2) {
+                NavRow(icon: "tray", title: "Inbox", count: s.inbox.openCount, active: ui.screen == .inbox, id: "nav.inbox") { go(.inbox) }
+                NavRow(icon: "square.and.pencil", title: "Scratchpad", active: ui.screen == .scratchpad, id: "nav.scratchpad") { go(.scratchpad) }
+                NavRow(icon: "square.grid.2x2", title: "Matrix", count: model.openTasks, active: ui.screen == .matrix, id: "nav.matrix") { go(.matrix) }
+                NavRow(icon: "doc.text", title: "Notes", count: s.notes.count, active: ui.screen == .notes, id: "nav.notes") { go(.notes) }
+                NavRow(icon: "books.vertical", title: "Library", count: s.library.count, active: ui.screen == .library && ui.libraryKind == nil, id: "nav.library") {
+                    go(.library); ui.libraryKind = nil
+                }
 
-                    if rail { Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 10).padding(.horizontal, 6) } else { GroupHeading("Library") }
-                    ForEach(libraryKinds, id: \.0) { kind, name in
-                        NavRow(icon: Theme.symbol(kind), title: name, count: s.libraryCount(kind), small: true,
-                               active: ui.screen == .library && ui.libraryKind == kind, id: "nav.library.\(kind.rawValue)") {
-                            go(.library); ui.libraryKind = kind
-                        }
+                if rail { Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 10).padding(.horizontal, 6) } else { GroupHeading("Library", count: s.library.count) }
+                ForEach(libraryKinds, id: \.0) { kind, name in
+                    NavRow(icon: Theme.symbol(kind), title: name, count: s.libraryCount(kind), small: true,
+                           active: ui.screen == .library && ui.libraryKind == kind, id: "nav.library.\(kind.rawValue)") {
+                        go(.library); ui.libraryKind = kind
                     }
+                }
+            }
+            .padding(.horizontal, rail ? 8 : 10)
+            .padding(.top, 4)
 
-                    // Tags take the place of folders. The rail has no room for their names.
-                    if !rail, !s.tags.isEmpty {
-                        GroupHeading("Tags")
+            // Tags take the place of folders. The rail has no room for their names.
+            if !rail, !s.tags.isEmpty {
+                GroupHeading("Tags", count: s.tags.count).padding(.horizontal, 10)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 2) {
                         ForEach(s.tags, id: \.name) { tag in
                             NavRow(icon: "number", title: tag.name, count: tag.count, small: true,
                                    active: ui.screen == .tag && ui.tag == tag.name, id: "nav.tag.\(tag.name)") {
@@ -295,19 +317,25 @@ struct Sidebar: View {
                             }
                         }
                     }
+                    .padding(.horizontal, 10).padding(.bottom, 10)
                 }
-                .padding(.horizontal, rail ? 8 : 10)
-                .padding(.top, 4)
-                .environment(\.sidebarRail, rail)
+                .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 1 } action: { _, v in tagsScrolled = v }
+                .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1).opacity(tagsScrolled ? 1 : 0) }
+                .scrollIndicators(.automatic)
+                .accessibilityIdentifier("sidebar.tags")
+            } else {
+                Spacer(minLength: 0)
             }
-            .scrollIndicators(.never)
             StatusFooter(rail: rail)
         }
+        .environment(\.sidebarRail, rail)
     }
 
     func go(_ screen: UIState.Screen) {
-        guard ui.screen != screen else { return }
-        withAnimation(Motion.snappy) { ui.screen = screen }
+        guard ui.screen != screen || ui.page != nil else { return }
+        withAnimation(Motion.snappy) {
+            if ui.screen == screen { ui.page = nil } else { ui.screen = screen }
+        }
     }
 }
 
@@ -393,13 +421,21 @@ struct StatusFooter: View {
 
 struct GroupHeading: View {
     let text: String
-    init(_ text: String) { self.text = text }
+    var count: Int?
+    init(_ text: String, count: Int? = nil) { self.text = text; self.count = count }
     var body: some View {
-        Text(text.uppercased())
-            .font(.system(size: 10.5, weight: .semibold)).tracking(0.6)
-            .foregroundStyle(Theme.ink3)
-            .padding(.horizontal, 10).padding(.top, 20).padding(.bottom, 6)
-            .accessibilityAddTraits(.isHeader)
+        HStack {
+            Text(text.uppercased())
+                .font(.system(size: 10.5, weight: .semibold)).tracking(0.6)
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            if let count {
+                Text("\(count)").font(.mono(11)).contentTransition(.numericText())
+                    .accessibilityIdentifier("heading.\(text.lowercased()).count")
+            }
+        }
+        .foregroundStyle(Theme.ink3)
+        .padding(.horizontal, 10).padding(.top, 18).padding(.bottom, 6)
     }
 }
 
@@ -483,45 +519,6 @@ struct Toast: View {
             .shadow(color: .black.opacity(0.25), radius: 14, y: 8)
             .padding(.bottom, 24)
             .transition(.move(edge: .bottom).combined(with: .opacity))
-        }
-    }
-}
-
-/// Where the window's traffic lights sit, in points from the window's top-left.
-struct TrafficLights: Equatable {
-    var zoomMaxX: CGFloat
-    var midY: CGFloat
-    /// The space between two of the buttons.
-    var gap: CGFloat
-}
-
-/// Reads the traffic lights' frames once the view is in a window.
-struct TrafficLightsReader: NSViewRepresentable {
-    let found: (TrafficLights) -> Void
-
-    func makeNSView(context: Context) -> Probe { Probe(found: found) }
-    func updateNSView(_ view: Probe, context: Context) {}
-
-    final class Probe: NSView {
-        let found: (TrafficLights) -> Void
-        init(found: @escaping (TrafficLights) -> Void) { self.found = found; super.init(frame: .zero) }
-        required init?(coder: NSCoder) { fatalError() }
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            DispatchQueue.main.async { [weak self] in self?.measure() }
-        }
-
-        func measure() {
-            guard let window, let content = window.contentView,
-                  let close = window.standardWindowButton(.closeButton),
-                  let mini = window.standardWindowButton(.miniaturizeButton),
-                  let zoom = window.standardWindowButton(.zoomButton) else { return }
-            func rect(_ b: NSButton) -> CGRect { content.convert(b.convert(b.bounds, to: nil), from: nil) }
-            let c = rect(close), m = rect(mini), z = rect(zoom)
-            // The content view is flipped or not; measure from its top either way.
-            let midY = content.isFlipped ? z.midY : content.bounds.height - z.midY
-            found(TrafficLights(zoomMaxX: z.maxX, midY: midY, gap: m.minX - c.maxX))
         }
     }
 }

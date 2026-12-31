@@ -39,25 +39,16 @@ struct NookMacApp: App {
         .defaultSize(width: 1240, height: 780)
         .commands {
             CommandGroup(after: .newItem) {
-                Button("Search or Capture…") { delegate.ui.paletteOpen.toggle() }
+                Button("Capture") { delegate.ui.focusCapture() }
+                    .keyboardShortcut("n", modifiers: .command)
+                Button("Search…") { delegate.ui.paletteOpen.toggle() }
                     .keyboardShortcut("k", modifiers: .command)
+                // ⌘⇧Space is the global hotkey, which opens the window's capture bar.
                 Button("Quick Capture Panel") { delegate.showCapturePanel() }
-                    .keyboardShortcut(.space, modifiers: [.command, .shift])
             }
             GoCommands(ui: delegate.ui)
             ItemCommands(model: delegate.model, ui: delegate.ui)
         }
-
-        MenuBarExtra {
-            MenuBarPanel()
-                .environment(delegate.model)
-                .environment(delegate.ui)
-                .tint(Theme.cobalt)
-        } label: {
-            Image(systemName: "tray.full")
-                .accessibilityLabel("Nook")
-        }
-        .menuBarExtraStyle(.window)
 
         Settings {
             SettingsView().environment(delegate.model)
@@ -91,9 +82,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         ui.showCapturePanel = { [weak self] in self?.showCapturePanel() }
-        hotKey = HotKey { [weak self] in self?.showCapturePanel() }
+        hotKey = HotKey { [weak self] in self?.captureFromAnywhere() }
         Relaunch.shared.start()
-        // Screenshots without input: `-nookScreen matrix`, `-nookPalette YES`, `-nookCapture "text"`, `-nookSelect <title>`, `-nookSidebar hidden`, `-nookTag <tag>`, `-nookNote <title>`,
+        // Untitled notes (a blank New note, an agent's capture without a title) get a title from the on-device model.
+        Task { [model] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(20))
+                await AutoTitle.fillUntitled(model)
+            }
+        }
+        // Screenshots without input: `-nookScreen matrix`, `-nookPalette YES`, `-nookCapture "text"`, `-nookSelect <title>`, `-nookSidebar hidden`, `-nookTag <tag>`, `-nookNote <title>`, `-nookOpen <title>`, `-nookToday YES`,
         // `-nookScratchpad "text"`, `-nookAppearance dark`, `-nookWindowSize 1240x780`. In every build, so screenshots come from the Release app.
         let d = UserDefaults.standard
         if let mode = d.string(forKey: "nookAppearance") { NSApp.appearance = NSAppearance(named: mode == "dark" ? .darkAqua : .aqua) }
@@ -113,6 +111,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let text = d.string(forKey: "nookScratchpad") { model.setScratchpad(text.replacingOccurrences(of: "\\n", with: "\n")) }
         if d.bool(forKey: "nookPalette") { ui.paletteOpen = true }
         if d.string(forKey: "nookSidebar") == "hidden" { ui.sidebarShown = false }
+        if let title = d.string(forKey: "nookOpen") {
+            let s = model.snapshot
+            ui.selection = (s.inbox.todo + s.inbox.saved + s.library).first { $0.title == title }?.id
+        }
+        if d.bool(forKey: "nookToday") { ui.todayExpanded = true }
         if let title = d.string(forKey: "nookSelect") {
             ui.highlight = model.snapshot.inbox.todo.first { $0.title == title }?.id
         }
@@ -128,6 +131,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // A pending Scratchpad save would otherwise wait out its pause and be lost.
         ui.scratchpad.flush(model)
         Relaunch.shared.willTerminate()
+    }
+
+    /// ⌘⇧Space from any app: Nook comes forward with its window's capture bar ready for typing.
+    func captureFromAnywhere() {
+        NSApp.activate()
+        if let window = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true && !($0 is NSPanel) }) {
+            window.makeKeyAndOrderFront(nil)
+        } else {
+            ui.openMainWindow()
+        }
+        DispatchQueue.main.async { [ui] in ui.focusCapture() }
     }
 
     func showCapturePanel() {
@@ -147,19 +161,25 @@ final class UIState {
         case tag
         var title: String { rawValue.capitalized }
         /// The screens the Go menu and ⌘1–5 switch between.
-        static let main: [Screen] = [.inbox, .matrix, .notes, .library, .scratchpad]
+        static let main: [Screen] = [.inbox, .scratchpad, .matrix, .notes, .library]
     }
     enum Filter: String { case todo, saved }
 
-    var screen: Screen = .inbox { didSet { selection = nil; filter = nil; highlight = nil } }
+    var screen: Screen = .inbox { didSet { selection = nil; page = nil; filter = nil; highlight = nil } }
     var filter: Filter?
+    /// The item open in the peek sheet over the current list.
     var selection: String?
-    /// The note open on the Notes screen. Kept apart from `selection`, which closes on every screen change.
-    var noteSelection: String?
+    /// The item open as a full page in place of the list: a note from Notes, or a peek's expand (⌘↵).
+    var page: String?
     /// A row shown as focused without opening its detail (keyboard focus, debug screenshots).
     var highlight: String?
-    var inspectorShown = true
     var sidebarShown = true
+    /// Notes grouped by tag rather than by when they were edited.
+    var notesByTag = false
+    /// The Inbox's Today card open into the day's timeline.
+    var todayExpanded = false
+    /// Bumped by ⌘N to focus the floating capture bar.
+    var captureFocus = 0
     var libraryKind: Kind?
     /// The tag the tag screen shows.
     var tag: String?
@@ -171,6 +191,8 @@ final class UIState {
     var toastUndo: (() -> Void)?
     /// Set by the app delegate. `NSApp.delegate` is SwiftUI's adaptor, not ours, so views can't reach it.
     @ObservationIgnored var showCapturePanel: () -> Void = {}
+    /// Reopens the main window after it was closed; set from the window's `openWindow` while it is up.
+    @ObservationIgnored var openMainWindow: () -> Void = {}
     @ObservationIgnored var toastTask: Task<Void, Never>?
 
     func toast(_ message: String, undo: (() -> Void)? = nil) {
@@ -213,19 +235,43 @@ final class UIState {
         return .handled
     }
 
-    /// Opens an item where it lives: a note from the Notes list on the Notes screen; anything else in the current
-    /// screen's detail (the Inbox's side panel from Notes, which has none).
+    /// Opens an item where it lives: a note as a full page on Notes; anything else in a peek sheet over the current
+    /// list (over the Inbox from screens without one).
     func show(_ id: String, model: NookModel) {
         if model.snapshot.notes.contains(where: { $0.id == id }) {
             screen = .notes
-            noteSelection = id
+            page = id
             return
         }
-        if screen == .notes { screen = .inbox }
+        if screen == .notes || screen == .scratchpad { screen = .inbox }
+        page = nil
         highlight = nil
         selection = id
-        inspectorShown = true
     }
+
+    /// The peek's expand button (⌘↵): the item as a full page.
+    func expand() {
+        guard let id = selection else { return }
+        withAnimation(Motion.snappy) { page = id; selection = nil; highlight = id }
+    }
+
+    /// Back from a full page (⌘[) to the list it came from.
+    func back() {
+        withAnimation(Motion.snappy) { page = nil }
+    }
+
+    /// ⌘N: the capture bar takes the keys, leaving a full page or the Scratchpad for the list under it.
+    func focusCapture() {
+        withAnimation(Motion.snappy) {
+            if screen == .scratchpad { screen = .inbox }
+            page = nil
+            selection = nil
+        }
+        captureFocus += 1
+    }
+
+    /// The floating capture bar shows on list screens, not on full pages or the Scratchpad.
+    var showsCaptureBar: Bool { page == nil && screen != .scratchpad }
 
     /// Shows everything tagged `tag`.
     func openTag(_ tag: String) {
@@ -235,9 +281,9 @@ final class UIState {
         }
     }
 
-    /// The item the Item menu and row keys act on: the open detail, else the highlighted row, else the open note.
+    /// The item the Item menu and row keys act on: the open page, else the peek, else the highlighted row.
     func target(_ model: NookModel) -> Item? {
-        let id = screen == .notes ? noteSelection ?? model.snapshot.notes.first?.id : selection ?? highlight
+        let id = page ?? selection ?? highlight
         return id.flatMap(model.item).flatMap { $0.deletedAt == nil ? $0 : nil }
     }
 
@@ -245,7 +291,7 @@ final class UIState {
     func delete(_ id: String, model: NookModel) {
         if selection == id { selection = nil }
         if highlight == id { highlight = nil }
-        if noteSelection == id { noteSelection = nil }
+        if page == id { page = nil }
         model.delete(id)
         toastDeleted("Deleted", model: model)
     }

@@ -8,6 +8,8 @@ enum Theme {
     static let surface = Color(light: 0xFFFFFF, dark: 0x1C222C)
     static let sidebar = Color(light: 0xE9EEF5, dark: 0x11151C)
     static let inspector = Color(light: 0xF8FAFC, dark: 0x171C25)
+    /// Sheets and the floating capture bar, a step above the surface.
+    static let raised = Color(light: 0xFFFFFF, dark: 0x232A36)
     static let subtle = Color(light: 0xEDF1F7, dark: 0x242B37)
     static let line = Color(light: 0xDDE3EC, dark: 0xFFFFFF, darkAlpha: 0.085)
     static let strongLine = Color(light: 0xCBD4E1, dark: 0xFFFFFF, darkAlpha: 0.14)

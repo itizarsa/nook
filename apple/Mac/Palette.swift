@@ -1,8 +1,9 @@
 import NookKit
 import SwiftUI
 
-/// ⌘K: "Search, or capture anything". ↵ runs the selected row: capture to the Inbox, add a task to Do, Plan or
-/// Today, save a note to Notes, or open a match. ⌘↵ adds a task in Do.
+/// ⌘K finds or creates: screens, tags and items (title matches first, then body). ↑↓ choose, ↵ opens. When no item
+/// is titled exactly as typed, the last row creates a note with that title; ⌘↵ creates it whatever is selected.
+/// Quick captures to the Inbox go through the capture bar instead.
 struct Palette: View {
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
@@ -11,20 +12,32 @@ struct Palette: View {
     @FocusState var focused: Bool
 
     enum Option: Hashable {
-        case capture(CaptureDestination)
+        case screen(UIState.Screen)
+        case tag(TagCount)
         case item(Item)
+        case create(String)
     }
 
-    static let destinations: [Option] = CaptureDestination.allCases.map(Option.capture)
+    var query: String { text.trimmingCharacters(in: .whitespaces) }
 
     var options: [Option] {
-        let q = text.trimmingCharacters(in: .whitespaces)
-        let hits = model.search(q).map(Option.item)
-        return q.isEmpty ? hits : Self.destinations + hits
+        let q = query
+        guard !q.isEmpty else { return model.search("", limit: 8).map(Option.item) }
+        let screens = UIState.Screen.main.filter { $0.title.localizedStandardContains(q) }.map(Option.screen)
+        let bare = q.hasPrefix("#") ? String(q.dropFirst()) : q
+        let tags = bare.isEmpty ? [] : model.snapshot.tags.filter { $0.name.localizedStandardContains(bare) }.prefix(4).map(Option.tag)
+        let found = model.search(q, limit: 40)
+        let items = Self.rank(found, q).prefix(8).map(Option.item)
+        let exact = found.contains { $0.title.compare(q, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
+        return screens + tags + items + (exact ? [] : [.create(q)])
+    }
+
+    /// Title matches before body-only matches; each keeps its newest-first order.
+    static func rank(_ items: [Item], _ q: String) -> [Item] {
+        items.filter { $0.title.localizedStandardContains(q) } + items.filter { !$0.title.localizedStandardContains(q) }
     }
 
     var body: some View {
-        let q = text.trimmingCharacters(in: .whitespaces)
         let opts = options
         ZStack(alignment: .top) {
             Color.black.opacity(0.18).ignoresSafeArea()
@@ -33,7 +46,7 @@ struct Palette: View {
             VStack(spacing: 0) {
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink3)
-                    TextField("Search, or capture anything", text: $text)
+                    TextField("Search, or create a note", text: $text)
                         .textFieldStyle(.plain).font(.system(size: 18)).foregroundStyle(Theme.ink)
                         .focused($focused)
                         .onSubmit { run(opts.indices.contains(index) ? opts[index] : nil) }
@@ -47,18 +60,13 @@ struct Palette: View {
                 .padding(.horizontal, 18).frame(height: 58)
                 Rectangle().fill(Theme.line).frame(height: 1)
                 VStack(alignment: .leading, spacing: 0) {
-                    if !q.isEmpty { heading("Capture") }
                     ForEach(Array(opts.enumerated()), id: \.offset) { i, opt in
-                        if case .item = opt, i == (q.isEmpty ? 0 : Self.destinations.count) { heading(q.isEmpty ? "Recent" : "Matches") }
+                        if let h = heading(at: i, in: opts) { heading(h) }
                         row(opt, selected: i == index).onTapGesture { run(opt) }
                     }
                     if opts.isEmpty {
-                        Text("Nothing captured yet. Type to capture.").font(.system(size: 13)).foregroundStyle(Theme.ink3)
+                        Text("Nothing yet. Type to search, or to name a new note.").font(.system(size: 13)).foregroundStyle(Theme.ink3)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 10).padding(.vertical, 8)
-                    }
-                    if opts.count <= Self.destinations.count && !q.isEmpty {
-                        Text("Nothing matches. Press ↵ to capture it.").font(.system(size: 13)).foregroundStyle(Theme.ink3)
                             .padding(.horizontal, 10).padding(.vertical, 8)
                     }
                 }
@@ -66,8 +74,8 @@ struct Palette: View {
                 Rectangle().fill(Theme.line).frame(height: 1)
                 HStack(spacing: 16) {
                     hint("↑↓", "choose")
-                    hint("↵", "run")
-                    hint("⌘↵", "task in Do")
+                    hint("↵", "open")
+                    hint("⌘↵", "create note")
                     Spacer()
                 }
                 .padding(.horizontal, 18).frame(height: 40)
@@ -82,13 +90,26 @@ struct Palette: View {
             .transition(.scale(scale: 0.97, anchor: .top).combined(with: .opacity))
 
             // ⌘↵ is a key equivalent, which the window sees before the text field does.
-            Button("Capture as task") { run(.capture(.do)) }
+            Button("Create note") { run(query.isEmpty ? nil : .create(query)) }
                 .keyboardShortcut(.return, modifiers: .command)
                 .opacity(0).frame(width: 0, height: 0)
                 .accessibilityHidden(true)
         }
         // After this frame, so the list under it has let go of the keys.
         .onAppear { DispatchQueue.main.async { focused = true } }
+    }
+
+    /// A group's heading before its first row.
+    func heading(at i: Int, in opts: [Option]) -> String? {
+        func group(_ o: Option) -> String {
+            switch o {
+            case .screen: "Go to"
+            case .tag: "Tags"
+            case .item: query.isEmpty ? "Recent" : "Matches"
+            case .create: "Create"
+            }
+        }
+        return i == 0 || group(opts[i - 1]) != group(opts[i]) ? group(opts[i]) : nil
     }
 
     func heading(_ s: String) -> some View {
@@ -105,19 +126,15 @@ struct Palette: View {
     }
 
     @ViewBuilder func row(_ opt: Option, selected: Bool) -> some View {
-        let q = text.trimmingCharacters(in: .whitespaces)
         let (icon, label, kind): (String, String, String) = switch opt {
-        case .capture(.inbox): ("tray", "Capture “\(q)”", "Inbox")
-        case .capture(.today): ("sun.horizon", "Add “\(q)” to today", "Do, next free half hour")
-        case .capture(.note): ("doc.text", "Save “\(q)” as a note", "Notes")
-        case .capture(let d): ("checkmark.circle", "Add “\(q)” as a task", d.label)
-        case .item(let item): (Theme.symbol(item.kind), item.title, item.quadrant?.name ?? item.kind.rawValue.capitalized)
+        case .screen(let s): (s.symbol, s.title, "Screen")
+        case .tag(let t): ("number", t.name, counted(t.count, "item"))
+        case .item(let item): (Theme.symbol(item.kind), item.title, item.quadrant?.name ?? (item.isNoteLike ? "Note" : item.kind.rawValue.capitalized))
+        case .create(let q): ("square.and.pencil", "Create note “\(q)”", "Notes")
         }
         HStack(spacing: 10) {
             if case .item(let item) = opt, let quad = item.quadrant {
                 QuadrantGlyph(quadrant: quad, done: item.isDone, size: 15).frame(width: 18)
-            } else if case .capture(let d) = opt, d != .inbox, d != .today, let quad = d.quadrant {
-                QuadrantGlyph(quadrant: quad, size: 15).frame(width: 18)
             } else {
                 Image(systemName: icon).frame(width: 18).foregroundStyle(selected ? Theme.cobalt : Theme.ink2)
             }
@@ -129,23 +146,47 @@ struct Palette: View {
         .padding(.horizontal, 10).frame(height: 36)
         .background(selected ? Theme.cobaltTint : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("palette.row.\(label)")
     }
 
     func run(_ opt: Option?) {
-        let q = text.trimmingCharacters(in: .whitespaces)
         switch opt {
         case .item(let item)?:
             close()
-            ui.show(item.id, model: model)
-        case .capture(let d)?:
-            guard !q.isEmpty else { return }
-            model.capture(q, to: d)
+            withAnimation(Motion.snappy) { ui.show(item.id, model: model) }
+        case .screen(let s)?:
             close()
-            ui.toast(d.toast)
+            withAnimation(Motion.snappy) { ui.screen = s }
+        case .tag(let t)?:
+            close()
+            ui.openTag(t.name)
+        case .create(let q)?:
+            guard !q.isEmpty, let id = model.newNote() else { return }
+            model.edit(id, title: q, body: "")
+            close()
+            withAnimation(Motion.snappy) {
+                ui.screen = .notes
+                ui.page = id
+            }
+            ui.toast("Note created")
         case nil:
             return
         }
     }
 
     func close() { ui.paletteOpen = false }
+}
+
+extension UIState.Screen {
+    var symbol: String {
+        switch self {
+        case .inbox: "tray"
+        case .scratchpad: "square.and.pencil"
+        case .matrix: "square.grid.2x2"
+        case .notes: "doc.text"
+        case .library: "books.vertical"
+        case .tag: "number"
+        }
+    }
 }

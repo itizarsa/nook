@@ -24,9 +24,10 @@ struct MatrixView: View {
             .accessibilityHidden(true)
 
             VStack(spacing: 0) {
-                row(.do, .plan, s)
+                // Each row takes half the height whatever its tasks: a long quadrant scrolls inside.
+                row(.do, .plan, s).frame(maxHeight: .infinity)
                 Rectangle().fill(Theme.strongLine).frame(height: 1)
-                row(.delegate, .drop, s)
+                row(.delegate, .drop, s).frame(maxHeight: .infinity)
             }
             .coordinateSpace(.named("matrix"))
             .background(Theme.surface)
@@ -35,14 +36,11 @@ struct MatrixView: View {
 
             CompletedSection(tasks: s.completed, maxHeight: 240).padding(.top, 14)
         }
-        .padding(.horizontal, 26).padding(.vertical, 18)
+        .padding(.horizontal, 26).padding(.top, 18).padding(.bottom, 80)
         .sensoryFeedback(.alignment, trigger: hovered)
         .rowKeys(Quadrant.allCases.flatMap { s.matrix[$0] ?? [] }.filter { !$0.isDone }.map(\.id), ui: ui)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("matrix")
-        .sidePanel(ui.selection != nil) {
-            if let id = ui.selection, let item = model.item(id), item.deletedAt == nil { DetailPanel(item: item) }
-        }
     }
 
     func row(_ a: Quadrant, _ b: Quadrant, _ s: Snapshot) -> some View {
@@ -56,7 +54,7 @@ struct MatrixView: View {
 
     func cell(_ q: Quadrant, _ s: Snapshot) -> some View {
         QuadrantCell(quadrant: q, tasks: s.matrix[q] ?? [], open: s.openCount(q),
-                     targeted: hovered == q && lifted != nil && lifted != q, target: hovered, drag: drag)
+                     targeted: hovered == q && lifted != nil && lifted != q, target: hovered, dragging: lifted != nil, drag: drag)
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("matrix")) } action: { frames[q] = $0 }
             .zIndex(lifted == q ? 1 : 0)
     }
@@ -99,13 +97,16 @@ struct QuadrantCell: View {
     let open: Int
     let targeted: Bool
     let target: Quadrant?
+    /// A task is being dragged: the list stops clipping so the lifted row can leave its quadrant.
+    let dragging: Bool
     let drag: MatrixDrag
 
     var body: some View {
         let c = Theme.q(quadrant)
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
-                QuadrantGlyph(quadrant: quadrant, size: 15)
+            // A fixed-height heading so the four line up whatever their glyphs and counts.
+            HStack(alignment: .center, spacing: 8) {
+                QuadrantGlyph(quadrant: quadrant, size: 15).frame(width: 16, height: 16)
                 Text(quadrant.name).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
                 Text("\(open)").font(.mono(12, .medium)).foregroundStyle(c)
                     .padding(.horizontal, 6).padding(.vertical, 1.5)
@@ -115,12 +116,21 @@ struct QuadrantCell: View {
                 Spacer()
                 Text(Theme.job(quadrant)).font(.system(size: 11.5)).foregroundStyle(Theme.ink3).lineLimit(1)
             }
-            .padding(.bottom, 12)
+            .frame(height: 22)
+            .padding(.bottom, 10)
+
+            ScrollView {
+                VStack(spacing: 6) {
+                    ForEach(tasks) { task in
+                        MatrixTaskRow(task: task, quadrant: quadrant, target: target, drag: drag)
+                    }
+                }
+            }
+            .scrollClipDisabled(dragging)
+            .scrollIndicators(.automatic)
+            .frame(maxHeight: .infinity)
 
             VStack(spacing: 6) {
-                ForEach(tasks) { task in
-                    MatrixTaskRow(task: task, quadrant: quadrant, target: target, drag: drag)
-                }
                 if !targeted {
                     AddField(prompt: "Add a task", id: "matrix.add.\(quadrant.rawValue)") { t in
                         withAnimation(Motion.snappy) { model.captureTask(t, quadrant: quadrant) }
@@ -139,7 +149,7 @@ struct QuadrantCell: View {
                     .transition(.opacity.combined(with: .scale(scale: 0.98)))
                 }
             }
-            Spacer(minLength: 0)
+            .padding(.top, 4)
         }
         .padding(18)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -211,7 +221,7 @@ struct MatrixTaskRow: View {
         .zIndex(dragging ? 1 : 0)
         .animation(Motion.pick(Motion.snappy, reduce: reduceMotion), value: moving)
         .contentShape(Rectangle())
-        .onTapGesture { withAnimation(Motion.snappy) { ui.highlight = nil; ui.selection = ui.selection == task.id ? nil : task.id } }
+        .onTapGesture { withAnimation(Motion.snappy) { ui.highlight = task.id; ui.selection = ui.selection == task.id ? nil : task.id } }
         .contextMenu { ItemMenu(item: task) }
         .gesture(
             DragGesture(minimumDistance: 4, coordinateSpace: .named("matrix"))
@@ -254,157 +264,173 @@ struct MatrixTaskRow: View {
 
 // MARK: Notes
 
-/// A flat note list beside a calm writing view. No folders: notes connect through @mentions.
+/// Notes as a grid of cards, Recent (by when they were edited) or By tag. A card opens the note as a full page.
 struct NotesView: View {
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
-    @State var query = ""
-
-    /// The notes the search keeps: title or body containing every word typed.
-    var notes: [Item] {
-        let words = query.split(whereSeparator: \.isWhitespace)
-        let all = model.snapshot.notes
-        guard !words.isEmpty else { return all }
-        return all.filter { note in words.allSatisfy { note.title.localizedStandardContains($0) || note.body.localizedStandardContains($0) } }
-    }
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     var body: some View {
-        let notes = notes
-        let current = notes.first { $0.id == ui.noteSelection } ?? notes.first
-        HStack(spacing: 0) {
+        let notes = model.snapshot.notes
+        let groups = ui.notesByTag ? Self.byTag(notes) : Self.recent(notes, now: Clock.now)
+        ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 6) {
-                    Text("ALL NOTES").font(.system(size: 10.5, weight: .semibold)).tracking(0.6).foregroundStyle(Theme.ink3)
-                    Text("\(notes.count)").font(.mono(11, .medium)).foregroundStyle(Theme.ink3).accessibilityIdentifier("count.notes")
-                    Spacer()
-                    if !notes.isEmpty { Text("Edited").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.ink3) }
-                    Button { newNote() } label: {
-                        Image(systemName: "square.and.pencil").font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.cobalt)
-                            .frame(width: 24, height: 24).background(Theme.cobaltTint, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                    .help("New note")
-                    .accessibilityLabel("New note")
-                    .accessibilityIdentifier("notes.new")
-                }
-                .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 8)
-                searchField.padding(.horizontal, 12).padding(.bottom, 8)
-                ScrollView {
-                    VStack(spacing: 3) {
-                        ForEach(Array(notes.enumerated()), id: \.element.id) { i, note in
-                            noteRow(note, on: note.id == current?.id, last: i == notes.count - 1)
-                        }
-                        if notes.isEmpty { EmptyRow(query.isEmpty ? "No notes yet" : "No notes match “\(query)”") }
-                    }
-                    .padding(.horizontal, 10)
-                }
-                HStack(spacing: 6) {
-                    Image(systemName: "at").font(.system(size: 11, weight: .semibold))
-                    Text("Flat list · connect notes with @mentions").font(.system(size: 11))
-                }
-                .foregroundStyle(Theme.ink3)
-                .padding(.horizontal, 16).padding(.vertical, 12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
-            }
-            .frame(width: 284)
-            // Stops at the toolbar, as every screen's content does.
-            .background(Theme.inspector, ignoresSafeAreaEdges: [])
-            Rectangle().fill(Theme.line).frame(width: 1)
-            ScrollView {
-                if let current {
-                    NoteDetail(note: current)
-                        .frame(maxWidth: 600, alignment: .leading)
-                        .padding(.horizontal, 44).padding(.top, 26).padding(.bottom, 24)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .id(current.id)
-                        .transition(.opacity)
-                } else if !model.snapshot.notes.isEmpty {
-                    EmptyState(icon: "magnifyingglass", title: "No matches", message: "Try other words, or clear the search.")
-                        .padding(.top, 120)
-                } else {
+                if notes.isEmpty {
                     VStack(spacing: 14) {
                         EmptyState(icon: "doc.text", title: "No notes yet",
-                                   message: "Capture a note with ⌘K, or share one in. Link notes to anything with @mentions.")
-                        Button("New Note") { newNote() }.controlSize(.large)
+                                   message: "Start one with New note, or share one in. Link notes to anything with @mentions.")
+                        Button("New Note") { NewNoteButton.create(model: model, ui: ui) }.controlSize(.large)
                     }
-                    .padding(.top, 120)
+                    .padding(.top, 100)
+                }
+                ForEach(groups, id: \.title) { group in
+                    SectionRule(title: group.title, count: group.notes.count, id: "notes.\(group.title)")
+                        .padding(.top, group.title == groups.first?.title ? 0 : 28).padding(.bottom, 12)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 230, maximum: 340), spacing: 14, alignment: .top)], alignment: .leading, spacing: 14) {
+                        ForEach(group.notes) { NoteCard(note: $0) }
+                    }
                 }
             }
+            .animation(Motion.pick(Motion.move, reduce: reduceMotion), value: ui.notesByTag)
+            .padding(.horizontal, 32).padding(.top, 22).padding(.bottom, 96)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .modifier(RowKeys(ids: notes.map(\.id), current: current?.id,
-                          highlight: { ui.noteSelection = $0 }, open: { ui.noteSelection = $0 }))
+        .modifier(RowKeys(ids: notes.map(\.id), current: ui.highlight,
+                          highlight: { ui.highlight = $0 }, open: { id in withAnimation(Motion.snappy) { ui.page = id } }))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("notes")
     }
 
-    var searchField: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass").font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.ink3)
-            TextField("Search notes", text: $query)
-                .textFieldStyle(.plain).font(.system(size: 12.5))
-                .onExitCommand { query = "" }
-                .accessibilityIdentifier("notes.search")
-            if !query.isEmpty {
-                Button { query = "" } label: {
-                    Image(systemName: "xmark.circle.fill").font(.system(size: 11.5)).foregroundStyle(Theme.ink3)
-                }
-                .buttonStyle(.plain)
-                .help("Clear search")
-                .accessibilityIdentifier("notes.search.clear")
+    struct Group { let title: String; let notes: [Item] }
+
+    /// This week, then the rest of this month, then one group per earlier month.
+    static func recent(_ notes: [Item], now: Date, calendar: Calendar = .current) -> [Group] {
+        var out: [(String, [Item])] = []
+        let weekAgo = calendar.date(byAdding: .day, value: -7, to: now) ?? now
+        for note in notes {
+            let date = Date(timeIntervalSince1970: Double(note.updatedAt) / 1000)
+            let title: String
+            if date >= weekAgo {
+                title = "This week"
+            } else if calendar.isDate(date, equalTo: now, toGranularity: .month) {
+                title = "Earlier in \(date.formatted(.dateTime.month(.wide)))"
+            } else if calendar.isDate(date, equalTo: now, toGranularity: .year) {
+                title = date.formatted(.dateTime.month(.wide))
+            } else {
+                title = date.formatted(.dateTime.month(.wide).year())
             }
+            if let i = out.firstIndex(where: { $0.0 == title }) { out[i].1.append(note) } else { out.append((title, [note])) }
         }
-        .padding(.horizontal, 9).frame(height: 28)
-        .background(Theme.subtle, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Theme.line, lineWidth: 0.75))
+        return out.map { Group(title: $0.0, notes: $0.1) }
     }
 
-    func newNote() {
-        guard let id = model.newNote() else { return }
-        query = ""
-        withAnimation(Motion.snappy) { ui.noteSelection = id }
+    /// One group per tag, by name, then the untagged. A note with two tags shows in both.
+    static func byTag(_ notes: [Item]) -> [Group] {
+        let tags = Set(notes.flatMap(\.tags)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        var out = tags.map { tag in Group(title: "#\(tag)", notes: notes.filter { $0.tags.contains(tag) }) }
+        let untagged = notes.filter(\.tags.isEmpty)
+        if !untagged.isEmpty { out.append(Group(title: "Untagged", notes: untagged)) }
+        return out
     }
+}
 
-    func noteRow(_ note: Item, on: Bool, last: Bool) -> some View {
+/// A note in the grid: title, a few lines of its text, its tags, backlinks and when it was edited.
+struct NoteCard: View {
+    @Environment(NookModel.self) var model
+    @Environment(UIState.self) var ui
+    let note: Item
+    @State var hover = false
+
+    var body: some View {
         let backlinks = model.backlinks(note.id).count
-        return VStack(alignment: .leading, spacing: 0) {
-            Button { withAnimation(Motion.snappy) { ui.noteSelection = note.id } } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(note.title).font(.system(size: 13.5, weight: on ? .semibold : .medium)).foregroundStyle(Theme.ink).lineLimit(1)
-                        Spacer(minLength: 4)
-                        Text(listDate(note)).font(.mono(11, on ? .medium : .regular)).foregroundStyle(on ? Theme.cobalt : Theme.ink3)
-                    }
-                    Text(model.snippet(note)).font(.system(size: 12)).foregroundStyle(on ? Theme.ink2 : Theme.ink3).lineSpacing(2).lineLimit(2)
+        let snippet = model.snippet(note)
+        let selected = ui.highlight == note.id
+        Button { withAnimation(Motion.snappy) { ui.highlight = note.id; ui.page = note.id } } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(note.title.isEmpty ? "Untitled" : note.title).font(.system(size: 14.5, weight: .semibold)).foregroundStyle(Theme.ink)
+                    .lineLimit(2).multilineTextAlignment(.leading)
+                Text(snippet.isEmpty ? "No text yet" : snippet).font(.system(size: 13)).foregroundStyle(Theme.ink2)
+                    .lineSpacing(3).lineLimit(4).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                HStack(spacing: 6) {
+                    ForEach(note.tags.prefix(2), id: \.self) { TagChip(text: "#\($0)") }
                     if backlinks > 0 {
-                        HStack(spacing: 4) {
-                            Image(systemName: "link").font(.system(size: 9.5, weight: .semibold))
-                            Text(backlinks == 1 ? "1 backlink" : "\(backlinks) backlinks").font(.system(size: 10.5, weight: .medium))
+                        HStack(spacing: 3) {
+                            Image(systemName: "at").font(.system(size: 10, weight: .semibold))
+                            Text("\(backlinks)").font(.mono(11))
                         }
-                        .foregroundStyle(on ? Theme.cobalt : Theme.ink3)
-                        .padding(.top, 2)
+                        .foregroundStyle(Theme.ink3)
+                        .help(counted(backlinks, "backlink"))
                     }
+                    Spacer(minLength: 0)
+                    Text(Date(timeIntervalSince1970: Double(note.updatedAt) / 1000).formatted(.dateTime.day().month(.abbreviated)))
+                        .font(.mono(11)).foregroundStyle(Theme.ink3)
                 }
-                .padding(.horizontal, 12).padding(.vertical, 10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(on ? Theme.cobaltTint : .clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(on ? Theme.cobalt.opacity(0.28) : .clear, lineWidth: 1))
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .contextMenu { ItemMenu(item: note, showOpen: false) }
-            .accessibilityAddTraits(on ? .isSelected : [])
-            .accessibilityIdentifier("note.\(note.title)")
-            if !on && !last {
-                Rectangle().fill(Theme.line).frame(height: 0.75).padding(.horizontal, 12).padding(.top, 3)
-            }
+            .padding(.horizontal, 16).padding(.vertical, 14)
+            .frame(maxWidth: .infinity, minHeight: 168, maxHeight: 168, alignment: .topLeading)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(selected ? Theme.cobalt.opacity(0.6) : (hover ? Theme.strongLine : Theme.line), lineWidth: selected ? 1.5 : 1))
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
+        .buttonStyle(.plain)
+        .onHover { h in withAnimation(Motion.snappy) { hover = h } }
+        .contextMenu { ItemMenu(item: note) }
+        .accessibilityLabel(note.title)
+        .accessibilityIdentifier("note.\(note.title)")
+    }
+}
+
+/// Recent / By tag in the top bar on Notes.
+struct NotesGroupBar: View {
+    @Environment(UIState.self) var ui
+
+    var body: some View {
+        HStack(spacing: 2) {
+            segment(false, "Recent")
+            segment(true, "By tag")
+        }
+        .padding(3)
+        .background(Theme.subtle, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .fixedSize()
     }
 
-    func listDate(_ note: Item) -> String {
-        let date = Date(timeIntervalSince1970: Double(note.updatedAt) / 1000)
-        if Calendar.current.isDateInToday(date) { return hourText(Calendar.current.component(.hour, from: date) * 60 + Calendar.current.component(.minute, from: date)) }
-        return date.formatted(.dateTime.day().month(.abbreviated))
+    func segment(_ byTag: Bool, _ label: String) -> some View {
+        let on = ui.notesByTag == byTag
+        return Button { withAnimation(Motion.snappy) { ui.notesByTag = byTag } } label: {
+            Text(label).font(.system(size: 12.5, weight: on ? .semibold : .medium)).foregroundStyle(on ? Theme.ink : Theme.ink2)
+                .padding(.horizontal, 10).frame(height: 24)
+                .background(on ? Theme.surface : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .shadow(color: .black.opacity(on ? 0.06 : 0), radius: 1.5, y: 1)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier("notes.group.\(byTag ? "tag" : "recent")")
+    }
+}
+
+/// "New note" in the top bar on Notes: a blank note, open as a page.
+struct NewNoteButton: View {
+    @Environment(NookModel.self) var model
+    @Environment(UIState.self) var ui
+
+    var body: some View {
+        Button { Self.create(model: model, ui: ui) } label: {
+            Label("New note", systemImage: "plus").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.white)
+                .padding(.horizontal, 11).frame(height: 28)
+                .background(Theme.cobalt, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("New note")
+        .accessibilityIdentifier("notes.new")
+    }
+
+    static func create(model: NookModel, ui: UIState) {
+        guard let id = model.newNote() else { return }
+        withAnimation(Motion.snappy) { ui.page = id }
     }
 }
 
@@ -412,33 +438,19 @@ struct NoteDetail: View {
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
     let note: Item
+    /// On a full page the title is larger and the meta line moves to the top bar.
+    var page = false
 
     var body: some View {
         let mentions = model.mentions(in: note.body)
         let backlinks = model.backlinks(note.id)
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
+            if !page {
                 Text("EDITED \(model.editedText(note).uppercased()) · \(counted(mentions.count, "MENTION", "MENTIONS")) · \(counted(backlinks.count, "BACKLINK", "BACKLINKS"))")
                     .font(.mono(11, .medium)).foregroundStyle(Theme.ink3).lineLimit(1)
-                Spacer()
-                if let kind = note.moveKind {
-                    Button {
-                        model.move(note.id, to: kind)
-                        ui.toast("Moved to Library")
-                    } label: {
-                        Label(moveLabel(kind), systemImage: "books.vertical")
-                            .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink2)
-                            .padding(.horizontal, 10).frame(height: 24)
-                            .background(Theme.subtle, in: Capsule())
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .help("Move this note to the Library as a text entry")
-                    .accessibilityIdentifier("note.move")
-                }
+                    .padding(.bottom, 10)
             }
-            .padding(.bottom, 10)
-            EditableTitle(item: note, size: 26).padding(.bottom, 10)
+            EditableTitle(item: note, size: page ? 30 : 24).padding(.bottom, 10)
                 .accessibilityIdentifier("note.title")
             TagEditor(item: note).id(note.id).padding(.bottom, 14)
             ClickToEdit(text: note.body, placeholder: "Start writing. Type @ to mention an item.", size: 14.5, minHeight: 320, itemID: note.id,
@@ -479,35 +491,31 @@ struct LibraryView: View {
                 if items.isEmpty {
                     EmptyState(icon: ui.libraryKind.map(Theme.symbol) ?? "books.vertical",
                                title: ui.libraryKind == nil ? "Library is empty" : "No \(kindName.lowercased()) yet",
-                               message: "Share links, images, videos and text in from the share menu, or capture with ⌘K. Nook keeps a full copy.")
+                               message: "Share links, images and videos in from the share menu, or capture a link below. Nook keeps a full copy.")
                         .padding(.top, 80)
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 14)], spacing: 14) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 14)], spacing: 14) {
                     ForEach(items) { LibraryCard(item: $0) }
                 }
                 .animation(Motion.pick(Motion.move, reduce: reduceMotion), value: items)
             }
-            .padding(.horizontal, 26).padding(.top, 14).padding(.bottom, 40)
+            .padding(.horizontal, 32).padding(.top, 22).padding(.bottom, 96)
         }
         .rowKeys(items.map(\.id), ui: ui)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("library")
-        .sidePanel(ui.selection != nil) {
-            if let id = ui.selection, let item = model.item(id), item.deletedAt == nil { DetailPanel(item: item) }
-        }
     }
 
     var kindName: String {
         switch ui.libraryKind {
-        case .link: "Links"
         case .image: "Images"
         case .video: "Videos"
-        default: "Text"
+        default: "Links"
         }
     }
 }
 
-/// All / Links / Images / Videos / Text with counts, in the top bar on the Library.
+/// All / Links / Images / Videos with counts, in the top bar on the Library.
 struct LibraryKindBar: View {
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
@@ -518,7 +526,6 @@ struct LibraryKindBar: View {
             kindSegment(.link, "Links")
             kindSegment(.image, "Images")
             kindSegment(.video, "Videos")
-            kindSegment(.text, "Text")
         }
         .padding(3)
         .background(Theme.subtle, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -551,8 +558,8 @@ struct LibraryCard: View {
 
     var body: some View {
         Button {
-            // Only the detail panel, as on iPhone: its Open in Browser button opens a link.
-            withAnimation(Motion.snappy) { ui.highlight = nil; ui.selection = item.id }
+            // The peek, as on iPhone the detail: its Open in Browser button opens a link.
+            withAnimation(Motion.snappy) { ui.highlight = item.id; ui.selection = item.id }
         } label: { card }
         .buttonStyle(.plain)
         .onHover { h in withAnimation(Motion.snappy) { hover = h } }
@@ -610,8 +617,7 @@ struct LibraryCard: View {
 
 // MARK: Tags
 
-/// Everything carrying one tag (`ui.tag`), newest edit first; a row opens its detail beside the list, a note as on
-/// the Notes screen.
+/// Everything carrying one tag (`ui.tag`), newest edit first; a row opens in the peek.
 struct TagView: View {
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
@@ -631,21 +637,12 @@ struct TagView: View {
                 }
                 .animation(Motion.pick(Motion.move, reduce: reduceMotion), value: items)
             }
-            .frame(maxWidth: 900, alignment: .leading)
-            .padding(.horizontal, 26).padding(.top, 14).padding(.bottom, 40)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: 920, alignment: .leading)
+            .padding(.horizontal, 32).padding(.top, 22).padding(.bottom, 96)
+            .frame(maxWidth: .infinity)
         }
         .rowKeys(items.map(\.id), ui: ui)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tag")
-        .sidePanel(ui.selection != nil) {
-            if let id = ui.selection, let item = model.item(id), item.deletedAt == nil {
-                if item.kind == .note, item.day == nil {
-                    ScrollView { NoteDetail(note: item).padding(20) }.accessibilityIdentifier("detail-panel")
-                } else {
-                    DetailPanel(item: item)
-                }
-            }
-        }
     }
 }

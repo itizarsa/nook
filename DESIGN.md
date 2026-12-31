@@ -136,64 +136,80 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
 ## Mac
 
 - **Window**: a 224pt sidebar beside the screen (an HStack, not a NavigationSplitView) with a unified title bar. The top bar, drawn in the
-  title bar's band, holds the title, the screen's own controls (Inbox scope and quadrant readout, Library
-  kinds), then the ⌘K field (search and capture) and the Today toggle at the trailing edge.
-- **Sidebar**: Inbox, Matrix, Notes, Library, Scratchpad; then Library kinds with mono counts; then Tags (each tag with its count,
-  `nav.tag.<t>`), which take the place of folders. The collapsed rail leaves Tags out. Its toggle (⌃⌘S) sits in the title band beside the traffic lights in both states, so it never moves; collapsed, the sidebar is a 56pt icon rail with names and counts in tooltips.
-  Footer shows the account host, the `SyncPill` and a "MCP" chip when signed in, or the sign-in prompt.
-- **Inbox**: scope bar (All, To do, Saved), quadrant load readout ("3 Do · 1 Plan · 1 Del"), To do and Saved
-  sections, then Completed (done tasks, collapsed, Clear). The side panel shows Today (week nav, week strip, "Add a task", timeline, day note) or the selected item's detail,
-  with Delete beside its title. Click an empty half hour on the timeline to add a title-only block.
-- **Detail panel**: tags edit in place under the chips; a task's schedule row has a date picker and a length
-  menu; a link has Edit URL and Refresh preview (rewrites the item without `previewAt`, so the server fetches it
-  again).
-- **Deleting**: Delete (detail panel, right-click) and Clear act at once, no dialog. The toast's Undo and
+  title bar's band, holds the title, the screen's own controls (Inbox scope, Library kinds, Notes Recent / By tag), then
+  the screen's trailing control (Inbox quadrant readout, New note, Move to Notes) and "Search ⌘K". On a full page it
+  holds a back button (⌘[) naming the list, and when the item was edited.
+- **Sidebar**: Inbox, Scratchpad, Matrix, Notes, Library; then LIBRARY (its total count) with Links, Images and Videos and
+  their mono counts; then TAGS (how many) with each tag and its count (`nav.tag.<t>`), which take the place of folders.
+  The top part stays put and the tag list scrolls on its own. The collapsed rail leaves Tags out. The toggle (⌃⌘S) is
+  the toolbar's one item beside the traffic lights, a 28pt button with a real hit area; collapsed, the sidebar is a 56pt
+  icon rail with names and counts in tooltips. Footer shows the account host, the `SyncPill` and a "MCP" chip when signed
+  in, or the sign-in prompt.
+- **Inbox**: a centred column (920pt at most). The Today card first: "Today", the date in mono, and the day's blocks as
+  chips (start time tinted by quadrant, past blocks faded, the one under way outlined); "Plan the day" opens it into the
+  week nav and strip, "Add a task", the day note and the timeline (click an empty half hour to add a title-only block).
+  Then To do and Saved sections as rows, then Completed (done tasks, collapsed, Clear). Scope (All, To do, Saved) sits
+  in the top bar and the quadrant readout at its trailing edge.
+- **Capture bar**: floats at the bottom centre of the Inbox, Matrix, Notes, Library and tag screens (620pt at most):
+  a cobalt +, "Capture a thought, task or link", hints `#tag` `!do` and ⌘N. ↵ captures to the Inbox: `#tag` words
+  become tags, a URL a link, `!do` a task in Do. Hidden on full pages and the Scratchpad.
+- **Peek sheet**: clicking an item on the Inbox, Matrix, Library or a tag screen opens it in a 720pt sheet over the
+  dimmed list. Its bar shows where it came from, ↑/↓ with "n of N", expand (⌘↵) to a full page, and close (esc or a
+  click on the dim). On the Inbox it offers up to three of the owner's tags as one-click chips when the on-device model
+  suggests them; it never applies a tag itself. There is no side panel.
+- **Detail**: in the peek or on a page; tags edit in place under the chips; a task's schedule row has a date picker and
+  a length menu; a link has Edit URL and Refresh preview (rewrites the item without `previewAt`, so the server fetches
+  it again).
+- **Deleting**: Delete (detail, right-click) and Clear act at once, no dialog. The toast's Undo and
   Edit ▸ Undo Delete (⌘Z) restore it.
-- **Matrix**: one continuous 2×2 plane with axis labels (urgent → , important ↑) and a crosshair. Drags track
-  the pointer 1:1, lift the row (scale 1.02, tilt −1.8°), glow the target quadrant and land with momentum
-  (`Motion.project`). Every row also has "Move to" accessibility actions. Click a task for its detail beside the
-  plane (Schedule gives it a date and time); each quadrant ends in an "Add a task" field. Rows show when they're
-  scheduled. Done tasks leave the quadrants for one Completed section under the plane, shared by all four.
+- **Matrix**: one continuous 2×2 plane with axis labels (urgent → , important ↑) and a crosshair. The four quadrants
+  split the height evenly and scroll inside; their headings share one fixed height so they line up. Drags track the
+  pointer 1:1, lift the row (scale 1.02, tilt −1.8°), glow the target quadrant and land with momentum
+  (`Motion.project`). Every row also has "Move to" accessibility actions. Click a task for its peek (Schedule gives it
+  a date and time); each quadrant ends in an "Add a task" field. Rows show when they're scheduled. Done tasks leave the
+  quadrants for one Completed section under the plane, shared by all four.
 - **Completed**: a section rule with a disclosure chevron and the count, collapsed by default, and a Clear
   button that deletes every done task in it (soft, then a toast with Undo). Un-ticking a
   task sends it back to its list.
-- **Notes**: a 284pt list (search field filtering by title and body, then title, mono date, snippet, backlink count) beside the note: eyebrow
-  ("EDITED … · N MENTIONS · N BACKLINKS", with Move to Library at its trailing edge), title, body, "Mentioned in" cards.
-- **Library**: kind segments over a card grid.
+- **Notes**: a grid of 168pt cards (title, four lines of text, up to two tags, backlink count, mono date), grouped Recent
+  (this week, earlier this month, then by month) or By tag. A card opens the note as a full page, 860pt wide at most:
+  title, tags, body, "Mentioned in" cards. "New note" in the top bar opens a blank one there. Text items list here too.
+- **Library**: kind segments (All, Links, Images, Videos) over a card grid.
 - **Scratchpad**: one page, no list: a TextKit 2 editor (`LiveMarkdownEditor`, styled by `LiveMarkdown` in NookKit) on `surface`,
   820pt wide at most, focused on open. Markdown renders as you type (headings, bold, italic, strike, code, links, lists,
   checklists, quotes, fences) and its syntax shows, in ink-3, only on the lines the caret is on; clicking a `[ ]` ticks it.
   It saves 0.6s after typing stops, on leaving and on quit, with no Save button. The top bar reads "Edited …" and has
-  Move to Notes (`scratchpad.move`), which files the text as a note (first line the title) and clears the pad.
+  Move to Notes (`scratchpad.move`), which files the text as a note and clears the pad; the on-device model titles it,
+  else its first line does.
 - **Tag screen**: `#tag` as the title, then every item carrying it, newest edit first: tasks as task rows, the rest as saved
-  rows (notes with their snippet). A row opens its detail beside the list; a note shows as on the Notes screen. Opened
-  from the sidebar's Tags or any tag chip. Notes show their tags under the title (a `TagEditor`).
-- **⌘K palette**: frosted panel, search plus capture. Typed text offers Inbox, Do, Plan, Today and Note rows (Note files it in Notes); ↑↓ and ↵
-  pick one, ⌘↵ is Do. Capturing keeps the current screen. Opening a match (or clicking an @mention) shows a note on
-  the Notes screen and anything else in the current screen's detail (the Inbox's side panel from Notes).
-- **Editing**: clicking a row opens its detail, never the browser. Titles edit in place; a note, text or day note
+  rows (notes with their snippet). A row opens its peek. Opened from the sidebar's Tags or any tag chip.
+- **⌘K palette**: frosted panel that finds or creates. Typed text lists matching screens, tags and items (title matches
+  first, then body), and last "Create note “…”" unless an item already has that exact title; ↑↓ and ↵ open, ⌘↵ creates
+  the note whatever is selected. A note opens as a page on Notes, anything else in a peek.
+- **On-device naming**: Foundation Models (`AutoTitle`) gives untitled notes a 2–6 word title and suggests tags from the
+  owner's existing ones, reading only the first 2000 characters with greedy sampling and treating the note as content,
+  never instructions. Where the model isn't available it does nothing.
+- **Editing**: clicking a row opens its peek, never the browser. Titles edit in place; a note, text or day note
   turns into an editor on click and saves when focus leaves. Every item row and card has a right-click menu: Open,
   Open in Browser and Copy Link (links), Copy Text, Mark as Done, Move to and Schedule (tasks), Move to Notes
-  (text) or Move to Library (notes), Move out of Inbox, Delete; native menus, each item with an SF Symbol.
-- **⌘⇧Space capture HUD**: a 680pt frosted (`.hudWindow`) panel from anywhere. Destination pill on the
+  (text), Move out of Inbox, Delete; native menus, each item with an SF Symbol.
+- **Capture panel** (File ▸ Quick Capture Panel): a 680pt frosted (`.hudWindow`) panel. Destination pill on the
   trailing edge, chips for ↵ Inbox, ⌘1 Do, ⌘2 Plan, ⌘T Today, ⌘N Note (Today adds a 30-minute block at the next free
   half hour; Note files a note in Notes, first line as its title). A clipboard URL or image is offered ("Clipboard URL
-  ready"); ↵ on the empty field saves it to the chosen destination. Dropping images, videos or links on the HUD
-  saves them there too, the typed text naming the task or note.
+  ready"); ↵ on the empty field saves it to the chosen destination. Dropping images, videos or links on it saves them
+  there too, the typed text naming the task or note. The global ⌘⇧Space opens the window's capture bar instead.
 - **Drops and paste**: images, videos and web links dropped on the window (a dashed cobalt outline while hovering) or
   pasted (⌘V) on a focused list land in the Inbox through the Share Extension's capture path; other files are refused
   with a toast.
-- **Row keys**: in the Inbox, Matrix, Notes and Library lists ↑↓ move the highlight (an open detail follows), Space
-  ticks a task, ⌫ deletes as the row menu does, ↵ opens the detail. Keys typed in a field stay in the field.
-- **Menus**: Go (⌘1–5: Inbox, Matrix, Notes, Library, Scratchpad) and Item (Mark as Done ⌘D, Move to, Schedule, Move to Notes,
-  Move to Library, Delete), acting on the open detail, else the highlighted row, else the open note. Delete has no
-  shortcut there: ⌘⌫ belongs to text fields.
-- **Menu bar item**: a tray icon opening a 340pt window: capture field with the Inbox / Do / Plan / Today / Note pills,
-  today's blocks (mono times), then a sync status line with Scratchpad and Open Nook.
+- **Row keys**: in the Inbox, Matrix, Notes and Library lists ↑↓ move the highlight (an open peek follows), Space
+  ticks a task, ⌫ deletes as the row menu does, ↵ opens it. Keys typed in a field stay in the field.
+- **Menus**: File (Capture ⌘N, Search… ⌘K), Go (⌘1–5: Inbox, Scratchpad, Matrix, Notes, Library; Back ⌘[) and Item
+  (Mark as Done ⌘D, Move to, Schedule, Delete), acting on the open page, else the peek, else the highlighted row. Delete
+  has no shortcut there: ⌘⌫ belongs to text fields. No menu bar item.
 
 ## iPhone
 
-- **TabView**: Inbox (badge: open Do count), Matrix, Notes, Library, Scratchpad. No Today tab, as on the Mac.
+- **TabView**: Inbox (badge: open Do count), Scratchpad, Matrix, Notes, Library. No Today tab, as on the Mac.
 - **Inbox**: header with the `SyncPill`, Search and Settings, segmented All / To do / Saved, a Today section, inset grouped
   sections, and a capture bar in the bottom safe area that expands to the Inbox / Do / Plan / Today / Note pills, mic and
   send. The mic dictates into the field (`SFSpeechRecognizer`, on-device when the phone supports it); while it listens
@@ -216,14 +232,14 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
   one Completed section below, for all quadrants.
 - **Row menu**: long-press any row for a hand-drawn card (not the system menu) matching the Mac right-click
   menu: copy, done, Move to and Schedule (drill-in pages; Schedule's "Pick date & time…" opens the task detail),
-  Move to Notes / Move to Library, Move out of Inbox, Delete (at once, with Undo in the toast). It drops below the row,
+  Move to Notes (text), Move out of Inbox, Delete (at once, with Undo in the toast). It drops below the row,
   trailing-aligned, over a dimmed backdrop that closes it.
 - **Tags**: a # button in the Notes and Library headers (`notes.tags`, `library.tags`) pushes the list of tags with counts
   (`tags.<t>`); a tag pushes its items (`tagged.<title>`), tasks with their check. A tag chip (task detail, note screen,
   item detail) pushes the same list on the tab on screen.
 - **Notes**: New Note in the header (opens the blank note in editing), search, recently edited list, note screen with
-  body and "Mentioned in" backlinks; Edit turns the title and markdown body into fields, Done saves; Move to
-  Library and Delete in its ⋯ menu.
+  body and "Mentioned in" backlinks; Edit turns the title and markdown body into fields, Done saves; Delete in
+  its ⋯ menu. Text items list here too.
 - **Scratchpad**: the header ("SAVES AS YOU TYPE" over Scratchpad, Move to Notes as a round button) over the same live
   editor as the Mac on a `surface` card; the keyboard comes up when the tab opens.
 - **Shortcuts**: "Capture to Nook" (text, destination) runs in the app's process without opening it and captures
@@ -260,7 +276,7 @@ diamond (the Do mark). `apple/Design/render.sh` renders the asset catalogs, the 
 ## Accessibility
 
 - Identifiers are part of the test contract (`task.<title>`, `scope.<s>`, `quadrant.<q>`, `note.title`, `notes.new`,
-  `notes.search`, `detail.schedule.clear`, `day.<yyyy-MM-dd>`, `menubar.*`, …); keep them stable. iPhone adds
+  `peek.*`, `page.*`, `capture.input`, `detail.schedule.clear`, `day.<yyyy-MM-dd>`, …); keep them stable. iPhone adds
   `open.<title>` (a task row's tap target), `taskDetail`, `detail.quadrant.<q>`, `detail.schedule[.date|.clear]`,
   `detail.share`, `matrix.swipe.<q>`, `matrix.add`, `today.add`, `today.note.edit`, `block.<title>`,
   `backlink.<title>`, `mention.suggestions`, `mention.<title>`, `note.edit[.title|.body]`, `note.done`, `search.open`, `search.field`, `search.<title>`,
