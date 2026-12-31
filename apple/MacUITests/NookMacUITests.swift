@@ -233,7 +233,10 @@ final class NookMacUITests: XCTestCase {
         let saved = app.buttons["scope.saved"].firstMatch
         require(saved)
         saved.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
-        app.descendants(matching: .any)["saved.“Ship the smallest thing that answers the question.”"].firstMatch.click()
+        // Click the row's title: XCUITest can resolve the row's identifier to a container it finds no hit point for.
+        let title = app.staticTexts["“Ship the smallest thing that answers the question.”"].firstMatch
+        require(title)
+        title.click()
         require(app.descendants(matching: .any)["detail-panel"])
         app.buttons["detail.file"].firstMatch.click()
         waitFor("count.saved", toBe: "3")

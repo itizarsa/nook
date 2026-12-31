@@ -6,7 +6,8 @@ test('@ in a note picks an item to mention, and the item lists the note as a bac
   await app.open();
 
   await screen.getByLabel('Notes').tap();
-  await screen.scrollUntilVisible(screen.getByTestId('note.Cloudflare MCP notes'));
+  // Search brings the note to the top; scrolled into view it can sit under the tab bar, which takes the tap.
+  await screen.getByTestId('notes.search').fill('Cloudflare');
   await screen.getByTestId('note.Cloudflare MCP notes').tap();
   await screen.getByTestId('note.edit').tap();
   await screen.getByTestId('note.edit.body').fill('Install with @SideSt');
