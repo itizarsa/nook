@@ -91,7 +91,10 @@ let sidebarWidth: CGFloat = 224
 /// The collapsed sidebar: icons only.
 let railWidth: CGFloat = 56
 
-/// The sidebar toggle as the toolbar's leading item, without the shared glass plate.
+/// The app's name beside the sidebar toggle in the title bar.
+let wordmarkWidth: CGFloat = 44
+
+/// The sidebar toggle and the app's name as the toolbar's leading item, without the shared glass plate.
 struct SidebarToggleItem: ToolbarContent {
     var body: some ToolbarContent {
         #if compiler(>=6.2)
@@ -106,7 +109,16 @@ struct SidebarToggleItem: ToolbarContent {
     }
 
     var item: some ToolbarContent {
-        ToolbarItem(placement: .navigation) { SidebarToggle() }
+        ToolbarItem(placement: .navigation) {
+            HStack(spacing: 12) {
+                SidebarToggle()
+                Text("Nook").font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.ink)
+                    .fixedSize().frame(width: wordmarkWidth, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            // Clear of the traffic lights, as in the system's own sidebar apps.
+            .padding(.leading, 12)
+        }
     }
 }
 
@@ -155,8 +167,8 @@ struct TopBar: View {
             // ⌘K searches and jumps; capture is the bar at the foot (⌘N), and the panel on ⌘⇧Space.
             SearchField().frame(minWidth: 170, maxWidth: 280)
         }
-        // Collapsed, the bar starts after the narrow rail: clear the traffic lights and the toolbar's sidebar toggle.
-        .padding(.leading, ui.sidebarShown ? 20 : trafficLightsWidth + 28 + 36 - railWidth - 1).padding(.trailing, 14)
+        // Collapsed, the bar starts after the narrow rail: clear the traffic lights, the sidebar toggle and the name.
+        .padding(.leading, ui.sidebarShown ? 20 : trafficLightsWidth + 12 + 28 + 12 + wordmarkWidth + 36 - railWidth - 1).padding(.trailing, 14)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .contentShape(Rectangle())
