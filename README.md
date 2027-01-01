@@ -6,9 +6,13 @@ One inbox for captures, Eisenhower tasks and the day plan, that your coding agen
 
 ![Mac Inbox](docs/screenshots/mac-inbox.png)
 
-| Matrix | ⌘⇧Space capture | Dark |
+| Matrix | Notes | Library |
 | --- | --- | --- |
-| ![Mac Matrix](docs/screenshots/mac-matrix.png) | ![Mac capture HUD](docs/screenshots/mac-capture.png) | ![Mac Inbox in Dark](docs/screenshots/mac-inbox-dark.png) |
+| ![Mac Matrix](docs/screenshots/mac-matrix.png) | ![Mac Notes](docs/screenshots/mac-notes.png) | ![Mac Library](docs/screenshots/mac-library.png) |
+
+| Scratchpad | ⌘⇧Space capture |
+| --- | --- |
+| ![Mac Scratchpad](docs/screenshots/mac-scratchpad.png) | ![Mac capture panel](docs/screenshots/mac-capture.png) |
 
 | Inbox | Notes | Scratchpad |
 | --- | --- | --- |
