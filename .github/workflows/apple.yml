@@ -41,12 +41,19 @@ jobs:
           echo "SIMULATOR_UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID"
 
+      # Cache keys from shasum: hashFiles walks the whole workspace and ran past its 120 s limit on this runner.
+      - id: keys
+        working-directory: .
+        run: |
+          echo "spm=$(cat apple/NookKit/Package.swift apple/NookKit/Package.resolved 2>/dev/null | shasum -a 256 | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "e2e=$(shasum -a 256 < apple/e2e/package-lock.json | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/spm
             apple/NookKit/.build
-          key: spm-${{ runner.os }}-${{ hashFiles('apple/NookKit/Package.swift', 'apple/NookKit/Package.resolved') }}
+          key: spm-${{ runner.os }}-${{ steps.keys.outputs.spm }}
           restore-keys: spm-${{ runner.os }}-
 
       - run: brew install xcodegen
@@ -91,7 +98,7 @@ jobs:
         if: ${{ !cancelled() && steps.xcodegen.outcome == 'success' }}
         with:
           path: ~/.agent-device/apple-runner/derived
-          key: agent-device-runner-${{ runner.os }}-${{ hashFiles('apple/e2e/package-lock.json') }}
+          key: agent-device-runner-${{ runner.os }}-${{ steps.keys.outputs.e2e }}
 
       - name: iOS e2e
         if: ${{ !cancelled() && steps.xcodegen.outcome == 'success' }}
