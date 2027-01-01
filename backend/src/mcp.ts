@@ -1,6 +1,7 @@
 import { Clock, Effect, Layer, Schema } from "effect"
 import { McpProtocol, McpServer, Tool, Toolkit } from "effect/ai"
 import { Item, NotFound, Quadrant } from "./domain.ts"
+import { cleanLinkItem } from "./links.ts"
 import { withPreview } from "./preview.ts"
 import { Store } from "./Store.ts"
 
@@ -51,7 +52,7 @@ const create = Effect.fn("create")(function*(fields: Pick<Item, "kind" | "title"
   const now = yield* Clock.currentTimeMillis
   const item: Item = {
     id: crypto.randomUUID(),
-    ...fields,
+    ...cleanLinkItem(fields),
     doneAt: null,
     inboxAt: now,
     createdAt: now,

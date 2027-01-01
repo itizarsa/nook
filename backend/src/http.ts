@@ -3,6 +3,7 @@ import { Context, Effect, Layer, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { type AccessConfig, verifyAccessJwt } from "./access.ts"
 import { BadRequest, Block, Item, NotFound } from "./domain.ts"
+import { cleanLinkItem } from "./links.ts"
 import { withPreview } from "./preview.ts"
 import { Store } from "./Store.ts"
 
@@ -83,7 +84,13 @@ export const RestRoutes = Layer.unwrap(Effect.gen(function*() {
     handle(Effect.gen(function*() {
       const item = yield* decodeBody(Item)
       yield* sameId(item.id, yield* pathId)
-      return putResult(yield* (yield* Store).putItem(yield* withPreview(item)))
+      const store = yield* Store
+      // Only a link the server hasn't seen is cleaned; stored links are never rewritten.
+      const fresh = yield* store.getItem(item.id).pipe(
+        Effect.as(false),
+        Effect.catchTag("NotFound", () => Effect.succeed(true))
+      )
+      return putResult(yield* store.putItem(yield* withPreview(fresh ? cleanLinkItem(item) : item)))
     }))
   )
 
