@@ -53,11 +53,15 @@ final class CaptureState {
     var dropTargeted = false
 }
 
-/// The frosted ⌘⇧Space capsule. A titled NSPanel can become key, so the field takes typing.
+/// The frosted ⌘⇧Space launcher. A titled NSPanel can become key, so the field takes typing; as a nonactivating
+/// panel it does so without activating Nook, so the main window stays put (and a window manager stays on its
+/// workspace) and the app underneath keeps focus when it closes.
 @MainActor
 final class CapturePanel {
     let panel: NSPanel
     let state = CaptureState()
+    var monitor: Any?
+    var observer: NSObjectProtocol?
 
     init(model: NookModel, onCapture: @escaping (String) -> Void) {
         panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 680, height: 160),
@@ -88,14 +92,32 @@ final class CapturePanel {
         let clip = (NSPasteboard.general.string(forType: .string) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         state.clipboardURL = (clip.hasPrefix("http://") || clip.hasPrefix("https://")) && !clip.contains(where: \.isWhitespace) ? clip : nil
         state.clipboardMedia = state.clipboardURL == nil && !MediaDrop.pasteboardProviders().isEmpty
-        panel.center()
-        panel.setFrameOrigin(NSPoint(x: panel.frame.minX, y: panel.frame.minY + 160))
+        // Centred in the upper third of the screen under the pointer.
+        let mouse = NSEvent.mouseLocation
+        if let screen = (NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main)?.visibleFrame {
+            let size = panel.frame.size
+            panel.setFrameOrigin(NSPoint(x: screen.midX - size.width / 2, y: screen.maxY - screen.height / 3 - size.height / 2))
+        }
         panel.makeKeyAndOrderFront(nil)
-        NSApp.activate()
+        // A click anywhere else closes it: in another app (global monitor), or in Nook (the panel resigns key).
+        if monitor == nil {
+            monitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+                MainActor.assumeIsolated { self?.dismiss() }
+            }
+        }
+        if observer == nil {
+            observer = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { if self?.state.shown == true { self?.dismiss() } }
+            }
+        }
         withAnimation(Motion.pick(Motion.land, reduce: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)) { state.shown = true }
     }
 
     func dismiss() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+        if let observer { NotificationCenter.default.removeObserver(observer) }
+        observer = nil
         withAnimation(Motion.snappy) { state.shown = false }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in
             guard let self, !self.state.shown else { return }
@@ -213,8 +235,10 @@ struct CaptureField: View {
     }
 
     func done(_ d: CaptureDestination) {
-        let t = state.text.trimmingCharacters(in: .whitespaces)
-        guard !t.isEmpty else { return captureClipboard(d) }
+        // `!do` files it in Do, as in the capture bar; `#tag` words become tags in the store.
+        let (t, task) = CaptureBar.parse(state.text)
+        let d = task && d == .inbox ? .do : d
+        guard !t.isEmpty else { return task ? () : captureClipboard(d) }
         model.capture(t, to: d)
         state.text = ""
         onDone(d.toast)

@@ -43,7 +43,7 @@ struct NookMacApp: App {
                     .keyboardShortcut("n", modifiers: .command)
                 Button("Search…") { delegate.ui.paletteOpen.toggle() }
                     .keyboardShortcut("k", modifiers: .command)
-                // ⌘⇧Space is the global hotkey, which opens the window's capture bar.
+                // ⌘⇧Space is the global hotkey for the same panel.
                 Button("Quick Capture Panel") { delegate.showCapturePanel() }
             }
             GoCommands(ui: delegate.ui)
@@ -82,7 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         ui.showCapturePanel = { [weak self] in self?.showCapturePanel() }
-        hotKey = HotKey { [weak self] in self?.captureFromAnywhere() }
+        hotKey = HotKey { [weak self] in self?.showCapturePanel() }
         Relaunch.shared.start()
         // Untitled notes (a blank New note, an agent's capture without a title) get a title from the on-device model.
         Task { [model] in
@@ -133,17 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Relaunch.shared.willTerminate()
     }
 
-    /// ⌘⇧Space from any app: Nook comes forward with its window's capture bar ready for typing.
-    func captureFromAnywhere() {
-        NSApp.activate()
-        if let window = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true && !($0 is NSPanel) }) {
-            window.makeKeyAndOrderFront(nil)
-        } else {
-            ui.openMainWindow()
-        }
-        DispatchQueue.main.async { [ui] in ui.focusCapture() }
-    }
-
+    /// ⌘⇧Space from any app, and File ▸ Quick Capture Panel: the launcher over whatever is in front.
     func showCapturePanel() {
         if capturePanel == nil {
             capturePanel = CapturePanel(model: model) { [weak self] message in self?.ui.toast(message) }

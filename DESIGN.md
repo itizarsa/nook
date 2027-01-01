@@ -200,7 +200,7 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
   trailing edge, chips for ↵ Inbox, ⌘1 Do, ⌘2 Plan, ⌘T Today, ⌘N Note (Today adds a 30-minute block at the next free
   half hour; Note files a note in Notes, first line as its title). A clipboard URL or image is offered ("Clipboard URL
   ready"); ↵ on the empty field saves it to the chosen destination. Dropping images, videos or links on it saves them
-  there too, the typed text naming the task or note. The global ⌘⇧Space opens the window's capture bar instead.
+  there too, the typed text naming the task or note. The global ⌘⇧Space opens this panel over any app, like a launcher, without bringing the window forward; `!do` in it files a task in Do.
 - **Drops and paste**: images, videos and web links dropped on the window (a dashed cobalt outline while hovering) or
   pasted (⌘V) on a focused list land in the Inbox through the Share Extension's capture path; other files are refused
   with a toast.

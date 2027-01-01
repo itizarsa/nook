@@ -275,6 +275,16 @@ final class NookMacUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["saved.https://example.com/nook-clip"].waitForExistence(timeout: 5))
     }
 
+    func testCapturePanelBangDoAddsATaskInDo() {
+        app.menuBars.menuBarItems["File"].click()
+        app.menuItems["Quick Capture Panel"].firstMatch.click()
+        let field = app.textFields["capture-panel.input"]
+        require(field)
+        field.typeText("Call the bank !do\r")
+        waitFor("nav.matrix", toBe: "15")
+        XCTAssertFalse(field.waitForExistence(timeout: 1) && field.isHittable, "the panel closes after ↵")
+    }
+
     func testRightClickOpensTheCustomMenu() {
         let row = app.descendants(matching: .any)["task.Pay electricity bill"].firstMatch
         require(row)
