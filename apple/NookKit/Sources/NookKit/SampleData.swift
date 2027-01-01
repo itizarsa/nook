@@ -42,7 +42,9 @@ public enum SampleData {
 
         // Saved
         let durable = add(Item(kind: .link, title: "Rules of Durable Objects", body: "developers.cloudflare.com · from iPhone",
-                               meta: ["url": .string("https://developers.cloudflare.com/durable-objects/best-practices/rules-of-durable-objects/"), "siteName": .string("developers.cloudflare.com"), "tags": .array([.string("nook")])],
+                               meta: ["url": .string("https://developers.cloudflare.com/durable-objects/best-practices/rules-of-durable-objects/"), "siteName": .string("developers.cloudflare.com"), "tags": .array([.string("nook")]),
+                                      "image": .string("https://developers.cloudflare.com/durable-objects/best-practices/rules-of-durable-objects/og.png?v=238433fba2f60d80"),
+                                      "description": .string("Design guidelines for building correct and effective Durable Objects applications, covering when and how to use them.")],
                                inboxAt: t - min, createdAt: t - min))
         let whiteboard = add(Item(kind: .image, title: "Whiteboard: inbox triage flow", body: "Photo · 2.4 MB · full copy",
                                   meta: ["mediaKey": .string("sample/whiteboard"), "mime": .string("image/jpeg"), "bytes": .number(2_400_000), "tags": .array([.string("nook")])],
@@ -55,7 +57,11 @@ public enum SampleData {
 
         // Library only
         _ = add(Item(kind: .image, title: "Electricity bill, December", body: "612 KB", meta: ["mediaKey": .string("sample/bill"), "mime": .string("image/jpeg"), "bytes": .number(612_000)], createdAt: t - 10 * min))
-        _ = add(Item(kind: .link, title: "alchemy.run: Infrastructure as Effects", meta: ["url": .string("https://alchemy.run"), "siteName": .string("alchemy.run")], createdAt: t - 11 * min))
+        _ = add(Item(kind: .link, title: "alchemy.run: Infrastructure as Effects", meta: ["url": .string("https://alchemy.run"), "siteName": .string("alchemy.run"), "tags": .array([.string("nook")]),
+                                                                                   "image": .string("https://alchemy.run/og/index.webp")], createdAt: t - 11 * min))
+        _ = add(Item(kind: .link, title: "Swift Testing: write and run tests", meta: ["url": .string("https://developer.apple.com/xcode/swift-testing/"), "siteName": .string("developer.apple.com"),
+                                                                "tags": .array([.string("swift")]), "image": .string("https://developer.apple.com/tutorials/developer-og.jpg"),
+                                                                "description": .string("Create and run tests for your Swift packages and Xcode projects.")], createdAt: t - 11 * min - 30_000))
         _ = add(Item(kind: .link, title: "SideStore: install guide", meta: ["url": .string("https://docs.sidestore.io"), "siteName": .string("docs.sidestore.io")], createdAt: t - 12 * min))
         _ = add(Item(kind: .text, title: "Ledger migration notes from Claude",
                      body: "Import March before renaming the columns, then check the totals against the bank CSV.", meta: ["source": .string("Terminal")], createdAt: t - 13 * min))
