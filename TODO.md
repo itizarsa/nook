@@ -12,8 +12,9 @@ Bugs and UX issues reported while using 0.6.1 on the Mac. `[x]` is fixed in the 
 - [x] Task peek layout: tags, note, quadrant buttons and Schedule start at different left edges with uneven spacing.
 - [x] Leaving a new note empty keeps an "Untitled" note; discard it.
 - [x] Clicking an image mention on a note page jumps to the Inbox and peeks there; peek over the note instead.
+- [x] README iPhone Scratchpad screenshot was cropped from the middle (no title, half a keyboard).
 - [x] Link preview with no image is a bare grey description box, and the link's text repeats its URL as `## <url>`.
-- [ ] "Very bad layout & placement of buttons": which screen? (reported without a screenshot)
+- [x] Peeks in general: buttons scattered (delete by the title, Move out in the body); all item actions now sit in the bar, delete last. Note peeks drop "0 mentions · 0 backlinks" and the tall empty editor.
 - [ ] Library: a link card with no preview image shows its title inside the image area and leaves the caption empty (SideStore card in the sample data).
 - [ ] Collapsed-sidebar title bar layout is untested.
 - [ ] ⌘⇧Space launcher not checked against AeroSpace workspace switching.
