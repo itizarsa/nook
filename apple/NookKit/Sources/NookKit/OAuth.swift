@@ -130,9 +130,9 @@ public enum OAuthDiscovery {
 public actor OAuthClient {
     public static let tokensAccount = "nook-oauth-tokens"
     public static let clientAccount = "nook-oauth-client"
-    /// The redirect URI the apps register and sign in with; listed in the Access app's allowed URIs.
-    public static let redirectURI = "nook://oauth/callback"
-    /// Access redirects to this scheme: it ends the iPhone's web sheet and reopens the Mac app.
+    /// Where the server's `/oauth/callback` bounces the code: this scheme ends the iPhone's web sheet and
+    /// reopens the Mac app.
+    public static let appCallback = "nook://oauth/callback"
     public static let callbackScheme = "nook"
     /// RFC 7591 client metadata, shown on the Access consent page. Access keeps these three; it drops `software_*`.
     static let clientMetadata: [String: String] = [
@@ -162,11 +162,21 @@ public actor OAuthClient {
 
     public nonisolated var tokens: OAuthTokens? { decode(store.load(Self.tokensAccount)) }
 
+    /// The redirect URI the apps register and sign in with: an https page on the server (listed in the
+    /// Access app's allowed URIs), so the consent page names the app instead of showing "null".
+    public nonisolated var redirectURI: String { server.appending(path: "oauth/callback").absoluteString }
+
+    /// The stored client for this server, whatever it was registered with: refresh and revoke keep
+    /// working for a login made with an older redirect URI or metadata.
+    nonisolated var storedRegistration: OAuthRegistration? {
+        let reg: OAuthRegistration? = decode(store.load(Self.clientAccount))
+        return reg?.server == server.absoluteString ? reg : nil
+    }
+
     /// The stored client, if it was registered for this server, the current redirect URI and metadata.
     /// Anything older doesn't match, so the next sign-in registers again.
     public nonisolated var registration: OAuthRegistration? {
-        let reg: OAuthRegistration? = decode(store.load(Self.clientAccount))
-        guard let reg, reg.server == server.absoluteString, reg.redirectURI == Self.redirectURI,
+        guard let reg = storedRegistration, reg.redirectURI == redirectURI,
               reg.metadataVersion == Self.metadataVersion else { return nil }
         return reg
     }
@@ -223,7 +233,7 @@ public actor OAuthClient {
         r.httpMethod = "POST"
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         r.httpBody = try JSONSerialization.data(withJSONObject: (Self.clientMetadata as [String: Any]).merging([
-            "redirect_uris": [Self.redirectURI],
+            "redirect_uris": [redirectURI],
             "grant_types": ["authorization_code", "refresh_token"],
             "response_types": ["code"],
             "token_endpoint_auth_method": "none",
@@ -234,7 +244,7 @@ public actor OAuthClient {
               let out = try? JSONDecoder().decode(Registered.self, from: data) else {
             throw OAuthError.registration(String(decoding: data, as: UTF8.self))
         }
-        let reg = OAuthRegistration(server: server.absoluteString, clientId: out.client_id, redirectURI: Self.redirectURI,
+        let reg = OAuthRegistration(server: server.absoluteString, clientId: out.client_id, redirectURI: redirectURI,
                                     endpoints: endpoints, metadataVersion: Self.metadataVersion)
         store.save(Self.clientAccount, encode(reg))
         return reg
@@ -260,7 +270,7 @@ public actor OAuthClient {
     }
 
     func performRefresh() async throws -> OAuthTokens {
-        guard let t = tokens, let refreshToken = t.refreshToken, let reg = registration else {
+        guard let t = tokens, let refreshToken = t.refreshToken, let reg = storedRegistration else {
             storeTokens(nil)
             throw OAuthError.signedOut
         }
@@ -295,7 +305,7 @@ public actor OAuthClient {
 
     /// Best-effort revocation of a signed-out login.
     public func revoke(_ t: OAuthTokens) async {
-        guard let reg = registration, let endpoint = reg.endpoints.revocationEndpoint else { return }
+        guard let reg = storedRegistration, let endpoint = reg.endpoints.revocationEndpoint else { return }
         let token = t.refreshToken ?? t.accessToken
         _ = try? await postForm(endpoint, [
             "token": token,

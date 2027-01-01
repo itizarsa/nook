@@ -32,7 +32,7 @@ final class BrowserSignIn {
 
     /// Takes the OAuth redirect; returns false for any other `nook://` URL.
     func handle(_ url: URL) -> Bool {
-        guard url.absoluteString.hasPrefix(OAuthClient.redirectURI) else { return false }
+        guard url.absoluteString.hasPrefix(OAuthClient.appCallback) else { return false }
         finish(.success(url))
         NSApp.activate()
         return true

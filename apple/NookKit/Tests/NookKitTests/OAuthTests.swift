@@ -41,7 +41,7 @@ final class OAuthStub: @unchecked Sendable {
              "registration_endpoint":"https://team.test/register","revocation_endpoint":"https://team.test/revoke","code_challenge_methods_supported":["S256"]}
             """)
         case ("POST", "team.test", "/register"):
-            return (201, [:], #"{"client_id":"client-123","redirect_uris":["nook://oauth/callback"]}"#)
+            return (201, [:], #"{"client_id":"client-123","redirect_uris":["https://nook.test/oauth/callback"]}"#)
         case ("POST", "team.test", "/token"):
             let form = formFields(r.body)
             if form["grant_type"] == "refresh_token", refreshStatus != 200 { return (refreshStatus, [:], #"{"error":"invalid_grant"}"#) }
@@ -137,7 +137,7 @@ struct OAuthTests {
         let registrations = stub.requests("/register")
         #expect(registrations.count == 1)
         let body = try JSONSerialization.jsonObject(with: Data(registrations[0].body.utf8)) as? [String: Any]
-        #expect(body?["redirect_uris"] as? [String] == ["nook://oauth/callback"])
+        #expect(body?["redirect_uris"] as? [String] == ["https://nook.test/oauth/callback"])
         #expect(body?["token_endpoint_auth_method"] as? String == "none")
         #expect(body?["grant_types"] as? [String] == ["authorization_code", "refresh_token"])
         #expect(body?["client_name"] as? String == "Nook")
@@ -150,7 +150,7 @@ struct OAuthTests {
         #expect(first.authorizeURL.absoluteString.hasPrefix("https://team.test/authorize?"))
         #expect(q["response_type"] == "code")
         #expect(q["client_id"] == "client-123")
-        #expect(q["redirect_uri"] == "nook://oauth/callback")
+        #expect(q["redirect_uri"] == "https://nook.test/oauth/callback")
         #expect(q["code_challenge"] == PKCE(verifier: first.verifier).challenge)
         #expect(q["code_challenge_method"] == "S256")
         #expect(q["state"] == first.state)
@@ -170,7 +170,7 @@ struct OAuthTests {
         let tokens = try await oauth.completeSignIn(pending, callback: URL(string: "nook://oauth/callback?code=abc&state=\(pending.state)")!)
 
         let form = formFields(try #require(stub.requests("/token").last).body)
-        #expect(form == ["grant_type": "authorization_code", "code": "abc", "redirect_uri": "nook://oauth/callback",
+        #expect(form == ["grant_type": "authorization_code", "code": "abc", "redirect_uri": "https://nook.test/oauth/callback",
                          "client_id": "client-123", "code_verifier": pending.verifier])
         #expect(tokens.email == "owner@example.com")
         #expect(tokens.refreshToken == "refresh-2")
@@ -260,13 +260,26 @@ struct OAuthTests {
         let pending = try await oauth.prepareSignIn()
         #expect(stub.requests("/register").count == 1)
         #expect(query(pending.authorizeURL)["client_id"] == "client-123")
-        #expect(oauth.registration?.redirectURI == "nook://oauth/callback")
+        #expect(oauth.registration?.redirectURI == "https://nook.test/oauth/callback")
+    }
+
+    @Test func aLoginFromTheOldRedirectKeepsRefreshing() async throws {
+        let endpoints = try await OAuthDiscovery.discover(server: server, session: stub.session())
+        let old = OAuthRegistration(server: server.absoluteString, clientId: "scheme-client", redirectURI: "nook://oauth/callback",
+                                    endpoints: endpoints, metadataVersion: OAuthClient.metadataVersion)
+        store.save(OAuthClient.clientAccount, String(decoding: try JSONEncoder().encode(old), as: UTF8.self))
+        let oauth = client()
+        oauth.storeTokens(OAuthTokens(accessToken: "a", refreshToken: "refresh-1", expiresAt: clock.now.addingTimeInterval(10)))
+
+        #expect(try await oauth.accessToken() == "new-access")
+        #expect(formFields(try #require(stub.requests("/token").last).body)["client_id"] == "scheme-client")
+        #expect(oauth.registration == nil) // the next sign-in registers the https redirect
     }
 
     @Test func reRegistersAClientWithOlderMetadata() async throws {
         let endpoints = try await OAuthDiscovery.discover(server: server, session: stub.session())
         // Registered before the metadata version existed: no name/logo on the consent page.
-        let old = OAuthRegistration(server: server.absoluteString, clientId: "nameless-client", redirectURI: OAuthClient.redirectURI, endpoints: endpoints)
+        let old = OAuthRegistration(server: server.absoluteString, clientId: "nameless-client", redirectURI: "https://nook.test/oauth/callback", endpoints: endpoints)
         store.save(OAuthClient.clientAccount, String(decoding: try JSONEncoder().encode(old), as: UTF8.self))
         let oauth = client()
         #expect(oauth.registration == nil)
