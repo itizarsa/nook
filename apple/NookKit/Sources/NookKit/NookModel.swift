@@ -257,6 +257,39 @@ public final class NookModel {
     /// Files an item out of the Inbox.
     public func file(_ id: String) { perform { try $0.file(id) } }
 
+    /// Files items out of the Inbox in one pass. Returns how many left; `undoFile` puts them all back.
+    @discardableResult
+    public func file(_ ids: [String]) -> Int {
+        var filed: [(String, Millis)] = []
+        perform { store in
+            for id in ids {
+                guard let at = try store.item(id)?.inboxAt else { continue }
+                try store.file(id)
+                filed.append((id, at))
+            }
+        }
+        lastFiled = filed
+        return filed.count
+    }
+
+    /// Files every saved (non-task) item out of the Inbox. Returns how many; `undoFile` puts them back.
+    @discardableResult
+    public func fileAllSaved() -> Int {
+        let ids = (try? db.writer.read { try Queries.inbox($0) })?.saved.map(\.id) ?? []
+        return file(ids)
+    }
+
+    /// What the last batch move-out filed, with where each sat in the Inbox, until it's undone.
+    var lastFiled: [(id: String, inboxAt: Millis)] = []
+    public var canUndoFile: Bool { !lastFiled.isEmpty }
+
+    /// Puts back what the last batch move-out filed.
+    public func undoFile() {
+        let filed = lastFiled
+        lastFiled = []
+        perform { store in for (id, at) in filed { try store.unfile(id, inboxAt: at) } }
+    }
+
     /// Deletes every done task (only the Inbox's when `inboxOnly`), soft so it syncs. Returns how many.
     /// `undoDelete` brings them all back.
     @discardableResult
@@ -274,6 +307,12 @@ public final class NookModel {
     public func delete(_ id: String) {
         perform { try $0.delete(id) }
         lastDeleted = [id]
+    }
+
+    /// Deletes several items in one pass; `undoDelete` brings them all back.
+    public func delete(_ ids: [String]) {
+        perform { store in for id in ids { try store.delete(id) } }
+        lastDeleted = ids
     }
 
     /// What the last delete or Clear removed, until it's undone.

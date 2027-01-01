@@ -35,6 +35,31 @@ struct EditingTests {
         #expect(try model.store.item(item.id)?.deletedAt == nil)
     }
 
+    @MainActor @Test func modelFilesAllSavedAndUndoesInOneStep() throws {
+        let db = try AppDatabase.inMemory()
+        let model = NookModel(db: db, settings: SyncSettings(secrets: MemoryStore(), defaults: UserDefaults(suiteName: "nook.test.fileall")!), networking: false)
+        let a = try model.store.capture("First")
+        let b = try model.store.capture("https://example.com/b")
+        let task = try model.store.addTask(title: "Stay", quadrant: .do)
+        let before = try db.writer.read(Queries.inbox).saved.map(\.id)
+        #expect(Set(before) == [a.id, b.id])
+
+        #expect(model.fileAllSaved() == 2)
+        let after = try db.writer.read(Queries.inbox)
+        #expect(after.saved.isEmpty)
+        #expect(after.todo.map(\.id) == [task.id], "tasks stay in the Inbox")
+        #expect(model.canUndoFile)
+
+        model.undoFile()
+        #expect(!model.canUndoFile)
+        #expect(try db.writer.read(Queries.inbox).saved.map(\.id) == before, "one Undo puts every item back in its place")
+
+        model.delete([a.id, task.id])
+        #expect(try db.writer.read(Queries.inbox).saved.map(\.id) == [b.id])
+        model.undoDelete()
+        #expect(try db.writer.read(Queries.inbox).todo.map(\.id) == [task.id], "one Undo restores a batch delete")
+    }
+
     @Test func tagsParseOutOfCapturedText() throws {
         #expect(Tags.parse("Call mum #home #Family") == ("Call mum", ["home", "Family"]))
         #expect(Tags.parse("Fix #42 then #ship-it") == ("Fix #42 then", ["ship-it"]), "a bare number is not a tag")

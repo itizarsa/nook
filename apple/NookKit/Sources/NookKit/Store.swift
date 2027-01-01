@@ -98,6 +98,13 @@ public struct Store: Sendable {
         try save(item)
     }
 
+    /// Puts a filed item back in the Inbox at `inboxAt`, where it was before, the move-out's Undo.
+    public func unfile(_ id: String, inboxAt: Millis) throws {
+        guard var item = try self.item(id), item.inboxAt == nil else { return }
+        item.inboxAt = inboxAt
+        try save(item)
+    }
+
     /// Soft-deletes an item so the delete syncs.
     public func delete(_ id: String) throws {
         guard var item = try self.item(id), item.deletedAt == nil else { return }
