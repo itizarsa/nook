@@ -245,7 +245,8 @@ final class NookMacUITests: XCTestCase {
         require(saved)
         saved.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
         app.descendants(matching: .any)["saved.“Ship the smallest thing that answers the question.”"].firstMatch.click()
-        require(app.descendants(matching: .any)["detail-panel"])
+        // A text item opens in the note view; Move out of Inbox is in the peek's bar.
+        require(app.descendants(matching: .any)["peek"])
         // XCUITest reports this peek button as not hittable and fails scrolling the peek to it; once the peek has
         // slid in, click its point instead.
         let file = app.buttons["detail.file"].firstMatch
@@ -312,7 +313,7 @@ final class NookMacUITests: XCTestCase {
         saved.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
         app.descendants(matching: .any)["saved.Rules of Durable Objects"].firstMatch.click()
         require(app.descendants(matching: .any)["detail-panel"])
-        for id in ["detail.open", "detail.copy", "detail.preview.refresh", "detail.site"] {
+        for id in ["detail.open", "detail.copy", "detail.preview.refresh", "detail.preview"] {
             require(app.descendants(matching: .any)[id])
         }
         let edit = app.buttons["detail.url.edit"].firstMatch

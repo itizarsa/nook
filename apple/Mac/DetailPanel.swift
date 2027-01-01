@@ -35,7 +35,7 @@ struct WeekStrip: View {
                         }
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).clickable()
                 .accessibilityLabel(date.formatted(.dateTime.weekday(.wide).day().month()))
                 .accessibilityAddTraits(on ? .isSelected : [])
                 .accessibilityIdentifier("day.\(dayString(date))")
@@ -69,44 +69,41 @@ struct DetailPanel: View {
                         Image(systemName: "trash").font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink3)
                             .frame(width: 24, height: 24).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).clickable()
                     .help("Delete")
                     .accessibilityLabel("Delete")
                     .accessibilityIdentifier("detail.delete")
                 }
+                VStack(alignment: .leading, spacing: 12) {
+                if hasMeta {
                 HStack(spacing: 6) {
                     if let b = model.block(for: item), let q = item.quadrant {
                         TimeChip(text: "\(hourText(b.startMin))–\(hourText(b.endMin))", quadrant: q)
                     }
-                    if item.kind != .task { TagChip(text: item.kind.rawValue.capitalized) }
-                    if item.kind == .link, let url = item.url {
-                        Text(item.siteName ?? url).font(.system(size: 12)).foregroundStyle(Theme.ink3).lineLimit(1)
-                            .accessibilityIdentifier("detail.site")
+                    // The kind as a quiet label, not a chip, so it doesn't read as a tag.
+                    if item.kind != .task {
+                        Label(item.kind.rawValue.capitalized, systemImage: Theme.symbol(item.kind))
+                            .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink3).labelStyle(.titleAndIcon)
                     }
+                }
                 }
                 TagEditor(item: item).id(item.id)
                 if item.kind == .link, let url = item.url { linkBody(url) }
-                ClickToEdit(text: item.body, placeholder: item.kind == .text ? "Add text" : "Add a note",
+                ClickToEdit(text: item.linkNote, placeholder: item.kind == .text ? "Add text" : "Add a note",
                             size: item.kind == .text ? 14 : 13.5, itemID: item.id, save: { model.edit(item.id, title: item.title, body: $0) }) {
-                    Text(mentionText(item.body)).font(.system(size: item.kind == .text ? 14 : 13.5))
+                    Text(mentionText(item.linkNote)).font(.system(size: item.kind == .text ? 14 : 13.5))
                         .foregroundStyle(item.kind == .text ? Theme.ink : Theme.ink2).lineSpacing(4)
                 }
                 .id(item.id)
                 .accessibilityIdentifier(item.kind == .text ? "detail.text" : "detail.note")
                 if item.kind == .task {
-                    QuadrantPicker(item: item).padding(.top, 4)
-                    ScheduleRow(item: item)
-                } else if item.inboxAt != nil {
-                    Button { moveOut() } label: {
-                        Label("Move out of Inbox", systemImage: "tray.and.arrow.up")
-                            .font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink2)
-                            .padding(.horizontal, 11).frame(height: 28)
-                            .background(Theme.subtle, in: Capsule())
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("detail.file")
+                    Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 2)
+                    field("Quadrant") { QuadrantPicker(item: item) }
+                    field("Schedule") { ScheduleRow(item: item) }
                 }
+                }
+                // A task's rows line up with its title, past the checkbox.
+                .padding(.leading, item.kind == .task ? 28 : 0)
                 let backlinks = model.backlinks(item.id)
                 if !backlinks.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
@@ -127,14 +124,21 @@ struct DetailPanel: View {
     }
 
     /// No confirmation: the toast's Undo (or ⌘Z) brings it back. Closes the peek or page it was open in.
+    var hasMeta: Bool { item.kind != .task || model.block(for: item) != nil }
+
+    /// A labelled row of a task's controls.
+    func field<Content: View>(_ label: String, @ViewBuilder _ content: () -> Content) -> some View {
+        HStack(spacing: 12) {
+            Text(label).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink3)
+                .frame(width: 64, alignment: .leading)
+            content()
+        }
+        .frame(minHeight: 28)
+    }
+
     func delete() {
         let id = item.id
         withAnimation(Motion.snappy) { ui.delete(id, model: model) }
-    }
-
-    func moveOut() {
-        model.file(item.id)
-        ui.toast("Moved out of Inbox")
     }
 
     /// The preview and, while Edit URL is on, the URL field. Open, copy, edit and refresh are in the bar above.
@@ -154,6 +158,7 @@ struct DetailPanel: View {
                 Image(nsImage: image).resizable().scaledToFit()
                     .frame(maxWidth: .infinity)
                     .contentShape(Rectangle())
+                    .clickable()
                     .onTapGesture { preview = file }
                     .help("Open in a viewer (Space)")
                     .accessibilityAddTraits(.isButton)
@@ -222,7 +227,7 @@ struct QuadrantPicker: View {
                     .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(on ? Theme.q(q).opacity(0.4) : Theme.line, lineWidth: 0.75))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).clickable()
                 .accessibilityAddTraits(on ? .isSelected : [])
                 .accessibilityIdentifier("detail.quadrant.\(q.rawValue)")
             }
@@ -242,7 +247,7 @@ struct LinkedCard: View {
     var body: some View {
         if let id, let url = URL(string: "nook://item/\(id)") {
             Button { openURL(url) } label: { card }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).clickable()
                 .accessibilityIdentifier("backlink.\(title)")
         } else {
             card
@@ -332,4 +337,20 @@ extension Item {
     NSPasteboard.general.clearContents()
     NSPasteboard.general.setString(s, forType: .string)
     ui.toast("Copied")
+}
+
+/// Files a saved item out of the Inbox, in the peek's bar and a full page's top bar.
+struct MoveOutButton: View {
+    @Environment(NookModel.self) var model
+    @Environment(UIState.self) var ui
+    let item: Item
+
+    var body: some View {
+        if item.canMoveOut {
+            IconButton(icon: "tray.and.arrow.up", help: "Move out of Inbox", id: "detail.file") {
+                model.file(item.id)
+                ui.toast("Moved out of Inbox")
+            }
+        }
+    }
 }

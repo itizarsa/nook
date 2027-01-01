@@ -45,7 +45,7 @@ struct TagEditor: View {
                     // Where the app can show a tag's items, the name opens them and the × removes the tag.
                     if let openTag {
                         Button { openTag(tag) } label: { Text("#\(tag)").contentShape(Rectangle()) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.plain).clickable()
                             .accessibilityLabel("Show #\(tag)")
                             .accessibilityIdentifier("tagchip.\(tag)")
                         remove(tag) { Image(systemName: "xmark").font(.system(size: size * 0.7, weight: .bold)) }
@@ -77,7 +77,7 @@ struct TagEditor: View {
 
     func remove<Label: View>(_ tag: String, @ViewBuilder label: () -> Label) -> some View {
         Button { model.setTags(item.id, item.tags.filter { $0 != tag }) } label: { label().contentShape(Rectangle()) }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).clickable()
             .accessibilityLabel("Remove tag \(tag)")
             .accessibilityIdentifier("tag.\(tag)")
     }
@@ -105,7 +105,7 @@ struct WeekNav: View {
             Spacer(minLength: 4)
             if !onToday {
                 Button("Today") { go { model.goToToday(Clock.now) } }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).clickable()
                     .font(.system(size: size, weight: .semibold)).foregroundStyle(Theme.cobalt)
                     .padding(.horizontal, 6)
                     .accessibilityIdentifier("week.today")
@@ -125,7 +125,7 @@ struct WeekNav: View {
                 #endif
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).clickable()
         .help(label)
         .accessibilityLabel(label)
         .accessibilityIdentifier(id)
@@ -198,7 +198,7 @@ struct BlockEditor: View {
             } label: {
                 Label("Delete block", systemImage: "trash").font(.system(size: 13, weight: .medium))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).clickable()
             .foregroundStyle(Theme.q(.do))
             .accessibilityIdentifier("block.edit.delete")
         }

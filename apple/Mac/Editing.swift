@@ -136,19 +136,20 @@ struct ScheduleRow: View {
                 Button { model.schedule(item.id, at: nil) } label: {
                     Image(systemName: "xmark.circle.fill").font(.system(size: 13)).foregroundStyle(Theme.ink3)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).clickable()
                 .help("Clear schedule")
                 .accessibilityLabel("Clear schedule")
                 .accessibilityIdentifier("detail.schedule.clear")
             } else {
                 Button { model.schedule(item.id, at: nextHalfHour(calendar: model.calendar)) } label: {
-                    Label("Schedule", systemImage: "calendar")
+                    Label("Add to plan", systemImage: "calendar")
                         .font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink2)
-                        .padding(.horizontal, 11).frame(height: 28)
-                        .background(Theme.subtle, in: Capsule())
-                        .contentShape(Capsule())
+                        .padding(.horizontal, 9).frame(height: 26)
+                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Theme.line, lineWidth: 0.75))
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).clickable()
                 .help("Put it on today's plan at the next free half hour, then change the date and time")
                 .accessibilityIdentifier("detail.schedule")
             }

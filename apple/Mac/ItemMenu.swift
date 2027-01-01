@@ -275,7 +275,7 @@ struct MenuRow: View {
                         in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).clickable()
         .accessibilityIdentifier("menu.\(entry.title)")
     }
 }

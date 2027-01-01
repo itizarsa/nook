@@ -23,7 +23,7 @@ struct DestinationPills: View {
                 .padding(.horizontal, 11).frame(height: 30)
                 .background(on ? color : Theme.subtle, in: Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).clickable()
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("\(idPrefix).\(d.rawValue)")
     }

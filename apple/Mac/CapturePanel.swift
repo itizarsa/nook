@@ -221,7 +221,7 @@ struct CaptureField: View {
             .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(on ? color(d).opacity(0.4) : Theme.line, lineWidth: 0.75))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).clickable()
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("capture-panel.\(d.rawValue)")
     }

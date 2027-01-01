@@ -62,7 +62,7 @@ struct Palette: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(opts.enumerated()), id: \.offset) { i, opt in
                         if let h = heading(at: i, in: opts) { heading(h) }
-                        row(opt, selected: i == index).onTapGesture { run(opt) }
+                        row(opt, selected: i == index).clickable().onTapGesture { run(opt) }
                     }
                     if opts.isEmpty {
                         Text("Nothing yet. Type to search, or to name a new note.").font(.system(size: 13)).foregroundStyle(Theme.ink3)

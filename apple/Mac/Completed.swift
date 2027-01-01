@@ -25,12 +25,12 @@ struct CompletedSection: View {
                         }
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).clickable()
                     .help(expanded ? "Hide completed tasks" : "Show completed tasks")
                     .accessibilityLabel(expanded ? "Hide completed" : "Show completed")
                     .accessibilityIdentifier("completed.toggle")
                     Button("Clear") { clear() }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).clickable()
                         .font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Theme.cobalt)
                         .help("Delete all completed tasks")
                         .accessibilityIdentifier("completed.clear")

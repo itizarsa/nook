@@ -70,7 +70,7 @@ struct MentionSuggestions: View {
                     .background(i == picker.highlighted ? Theme.subtle : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).clickable()
                 .accessibilityLabel("Mention \(item.mentionTitle)")
                 .accessibilityIdentifier("mention.\(item.mentionTitle)")
             }

@@ -24,7 +24,7 @@ struct ScratchpadMoveButton: View {
         } label: {
             Label("Move to Notes", systemImage: "doc.text").font(.system(size: 12.5, weight: .medium))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).clickable()
         .foregroundStyle(Theme.cobalt)
         .disabled(ui.scratchpad.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         .help("File this text as a note and clear the Scratchpad")

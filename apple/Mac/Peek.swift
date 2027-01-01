@@ -21,7 +21,8 @@ struct PeekSheet: View {
                     .onTapGesture { close() }
                     .accessibilityHidden(true)
                 VStack(spacing: 0) {
-                    bar
+                    // Above the content, so the bar's tooltips draw over it.
+                    bar.zIndex(1)
                     Rectangle().fill(Theme.line).frame(height: 1)
                     ScrollView {
                         content
@@ -53,8 +54,7 @@ struct PeekSheet: View {
     @ViewBuilder var content: some View {
         VStack(alignment: .leading, spacing: 14) {
             if ui.screen == .inbox { TagSuggestions(item: item) }
-            // An Inbox note keeps the detail's Move out of Inbox.
-            if item.isNoteLike && item.inboxAt == nil { NoteDetail(note: item) } else { DetailPanel(item: item) }
+            if item.isNoteLike { NoteDetail(note: item) } else { DetailPanel(item: item) }
         }
     }
 
@@ -65,8 +65,9 @@ struct PeekSheet: View {
             Text(ui.screenTitle).font(.system(size: 12.5)).foregroundStyle(Theme.ink3).lineLimit(1)
                 .accessibilityIdentifier("peek.where")
             Spacer(minLength: 8)
-            if item.kind == .link {
-                LinkActions(item: item)
+            if item.kind == .link || item.canMoveOut {
+                if item.kind == .link { LinkActions(item: item) }
+                MoveOutButton(item: item)
                 Rectangle().fill(Theme.line).frame(width: 1, height: 16).padding(.horizontal, 6)
             }
             IconButton(icon: "chevron.up", help: "Previous", id: "peek.prev") { step(-1) }
@@ -80,7 +81,7 @@ struct PeekSheet: View {
                 .disabled(position.map { $0 >= ids.count - 1 } ?? true)
             IconButton(icon: "arrow.up.left.and.arrow.down.right", help: "Open as a page (⌘↵)", id: "peek.expand") { ui.expand() }
                 .keyboardShortcut(.return, modifiers: .command)
-            IconButton(icon: "xmark", help: "Close (esc)", id: "peek.close") { close() }
+            IconButton(icon: "xmark", help: "Close (esc)", id: "peek.close", tipAlignment: .topTrailing) { close() }
         }
         .padding(.leading, 14).padding(.trailing, 8)
         .frame(height: 44)
@@ -118,7 +119,7 @@ struct TagSuggestions: View {
                                 .background(Theme.cobaltTint, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).clickable()
                         .help("Tag #\(tag)")
                         .accessibilityIdentifier("peek.suggest.\(tag)")
                     }
@@ -142,9 +143,13 @@ struct IconButton: View {
     let icon: String
     let help: String
     let id: String
+    /// Where the tooltip sits: centred under the button, or flush with its trailing edge near a window's edge.
+    var tipAlignment: Alignment = .top
     let action: () -> Void
     @Environment(\.isEnabled) var enabled
     @State var hover = false
+    @State var tip = false
+    @State var tipTask: Task<Void, Never>?
 
     var body: some View {
         Button(action: action) {
@@ -155,9 +160,32 @@ struct IconButton: View {
                 .contentShape(Rectangle())
                 .opacity(enabled ? 1 : 0.35)
         }
-        .buttonStyle(.plain)
-        .onHover { hover = $0 }
-        .help(help)
+        .buttonStyle(.plain).clickable()
+        // Our own tooltip: the system's `.help` never shows over the peek.
+        .onHover { inside in
+            hover = inside
+            tipTask?.cancel()
+            if inside {
+                tipTask = Task { try? await Task.sleep(for: .milliseconds(450)); if !Task.isCancelled { withAnimation(.easeOut(duration: 0.12)) { tip = true } } }
+            } else {
+                tip = false
+            }
+        }
+        .simultaneousGesture(TapGesture().onEnded { tipTask?.cancel(); tip = false })
+        .overlay(alignment: tipAlignment) {
+            if tip {
+                Text(help).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 8).frame(height: 22)
+                    .background(Theme.subtle, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Theme.strongLine, lineWidth: 1))
+                    .shadow(color: .black.opacity(0.3), radius: 6, y: 3)
+                    .fixedSize()
+                    .offset(y: 34)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+                    .accessibilityHidden(true)
+            }
+        }
         .accessibilityLabel(help)
         .accessibilityIdentifier(id)
     }
@@ -166,6 +194,8 @@ struct IconButton: View {
 extension Item {
     /// Opens as a note: a note or a text entry, not a day note.
     var isNoteLike: Bool { (kind == .note || kind == .text) && day == nil }
+    /// Saved (not a task) and still in the Inbox.
+    var canMoveOut: Bool { inboxAt != nil && kind != .task }
 }
 
 // MARK: Full page
@@ -211,7 +241,7 @@ struct CaptureBar: View {
                     .background(Theme.cobalt, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).clickable()
             .help("Capture to the Inbox")
             .accessibilityLabel("Capture")
             .accessibilityIdentifier("capture.add")
@@ -289,7 +319,7 @@ struct TodayCard: View {
                 Button(open ? "Less" : "Plan the day") {
                     withAnimation(Motion.pick(Motion.snappy, reduce: reduceMotion)) { ui.todayExpanded.toggle() }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).clickable()
                 .font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink2)
                 .accessibilityIdentifier("today.toggle")
             }
@@ -379,7 +409,7 @@ struct BlockChip: View {
             .opacity(past ? 0.45 : 1)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).clickable()
         .onHover { hover = $0 }
         .disabled(item == nil)
         .accessibilityIdentifier("today.block.\(item?.title ?? block.title)")

@@ -92,7 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         // Screenshots without input: `-nookScreen matrix`, `-nookPalette YES`, `-nookCapture "text"`, `-nookSelect <title>`, `-nookSidebar hidden`, `-nookTag <tag>`, `-nookNote <title>`, `-nookOpen <title>`, `-nookToday YES`,
-        // `-nookScratchpad "text"`, `-nookAppearance dark`, `-nookWindowSize 1240x780`. In every build, so screenshots come from the Release app.
+        // `-nookScratchpad "text"`, `-nookFilter todo|saved`, `-nookLibrary link|image|video`, `-nookNotesByTag YES`, `-nookPage <title>`, `-nookAppearance dark`, `-nookWindowSize 1240x780`. In every build, so screenshots come from the Release app.
         let d = UserDefaults.standard
         if let mode = d.string(forKey: "nookAppearance") { NSApp.appearance = NSAppearance(named: mode == "dark" ? .darkAqua : .aqua) }
         if let size = d.string(forKey: "nookWindowSize")?.split(separator: "x").compactMap({ Double($0) }), size.count == 2 {
@@ -111,6 +111,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let text = d.string(forKey: "nookScratchpad") { model.setScratchpad(text.replacingOccurrences(of: "\\n", with: "\n")) }
         if d.bool(forKey: "nookPalette") { ui.paletteOpen = true }
         if d.string(forKey: "nookSidebar") == "hidden" { ui.sidebarShown = false }
+        if let name = d.string(forKey: "nookFilter") { ui.filter = UIState.Filter(rawValue: name) }
+        if let name = d.string(forKey: "nookLibrary") { ui.libraryKind = Kind(rawValue: name) }
+        if d.bool(forKey: "nookNotesByTag") { ui.notesByTag = true }
+        if let title = d.string(forKey: "nookPage") {
+            let s = model.snapshot
+            ui.page = (s.inbox.todo + s.inbox.saved + s.library).first { $0.title == title }?.id
+        }
         if let title = d.string(forKey: "nookOpen") {
             let s = model.snapshot
             ui.selection = (s.inbox.todo + s.inbox.saved + s.library).first { $0.title == title }?.id
@@ -235,8 +242,7 @@ final class UIState {
             page = id
             return
         }
-        if screen == .notes || screen == .scratchpad { screen = .inbox }
-        page = nil
+        // Anything else peeks over where you are, a note's page included, rather than jumping to the Inbox.
         highlight = nil
         selection = id
     }

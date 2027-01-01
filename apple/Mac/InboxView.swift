@@ -76,7 +76,7 @@ struct ScopeBar: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).clickable()
         .accessibilityLabel("\(label) \(count)")
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("scope.\(f?.rawValue ?? "all")")
@@ -120,6 +120,7 @@ struct RowShell<Content: View>: View {
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(selected ? Theme.cobalt.opacity(0.28) : .clear, lineWidth: 1))
             .contentShape(Rectangle())
             .onHover { hover = $0 }
+            .clickable()
             .onTapGesture {
                 guard let id else { return }
                 withAnimation(Motion.snappy) {

@@ -93,7 +93,7 @@ struct ChecklistRow: View {
             // Links and mentions keep their own taps: only the box toggles.
             HStack(alignment: .top, spacing: compact ? 9 : 10) {
                 Button(action: toggle) { box.padding(.top, 2).contentShape(Rectangle()) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.plain).clickable()
                     .accessibilityLabel(plainText(text))
                     .accessibilityValue(checked ? "checked" : "unchecked")
                 MentionFlow(text, size: compact ? 14 : 14.5, done: checked)
@@ -109,7 +109,7 @@ struct ChecklistRow: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).clickable()
             .accessibilityLabel(plainText(text))
             .accessibilityValue(checked ? "checked" : "unchecked")
         }
@@ -141,7 +141,7 @@ struct BacklinkCard: View {
     var body: some View {
         if let id, let url = URL(string: "nook://item/\(id)") {
             Button { openURL(url) } label: { card }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).clickable()
                 .accessibilityIdentifier("backlink.\(title)")
         } else {
             card

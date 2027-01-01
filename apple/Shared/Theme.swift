@@ -173,7 +173,7 @@ struct TaskCheck: View {
                 .contentShape(Circle())
                 #endif
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).clickable()
         .accessibilityLabel("Done: \(item.title)")
         .accessibilityValue(item.isDone ? "checked" : "unchecked")
         .accessibilityAddTraits(item.isDone ? .isSelected : [])
@@ -193,7 +193,7 @@ struct TagChip: View {
     var body: some View {
         if let tag, let openTag {
             Button { openTag(tag) } label: { plate }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).clickable()
                 .help("Show everything tagged #\(tag)")
                 .accessibilityIdentifier("tagchip.\(tag)")
         } else {
@@ -418,6 +418,7 @@ struct Timeline: View {
                 let h = max(CGFloat(block.endMin - block.startMin) / 60 * hourHeight - 3, 20)
                 BlockCard(block: block, item: item, height: h, compact: compact,
                           open: { tap(block, item) }, clear: { model.deleteBlock(block.id) })
+                    .clickable()
                     .onTapGesture { tap(block, item) }
                     .popover(isPresented: Binding(get: { editing == block.id }, set: { if !$0 { editing = nil } })) {
                         BlockEditor(block: block).environment(model).presentationCompactAdaptation(.popover)
@@ -535,7 +536,7 @@ struct MentionFlow: View {
                             Button { if let u = URL(string: url) { openURL(u) } } label: {
                                 Text(w).font(.system(size: size)).foregroundStyle(Theme.cobalt).underline(color: Theme.cobalt.opacity(0.35))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.plain).clickable()
                             #if os(macOS)
                             .help(url)
                             #endif
@@ -559,7 +560,7 @@ struct MentionFlow: View {
                 MentionToken(title: item?.mentionTitle ?? title, kind: MentionKind(item), size: size * 0.9)
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).clickable()
     }
 
     enum Piece { case word(String), mention(String, String), link(String, String) }
@@ -725,32 +726,71 @@ extension Item {
 
 /// A link's page preview: card image and description, as the server fetched them.
 struct LinkPreview: View {
+    @Environment(\.openURL) var openURL
     let item: Item
+    @State var hover = false
 
+    var url: URL? { item.url.flatMap(URL.init(string:)) }
+    /// The page's site name, else its host. The title is already above the card.
+    var host: String {
+        if let name = item.meta["siteName"]?.stringValue, !name.isEmpty { return name }
+        return url?.host()?.replacingOccurrences(of: "www.", with: "") ?? item.url ?? ""
+    }
+
+    /// A link card: the page's image when it has one, then its site and description. Opens the link.
     var body: some View {
-        if item.previewImage != nil || item.previewDescription != nil {
+        Button { if let url { openURL(url) } } label: {
             VStack(alignment: .leading, spacing: 0) {
-                if let url = item.previewImage {
-                    AsyncImage(url: url) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: { Theme.subtle }
-                    .frame(maxWidth: .infinity)
-                    .aspectRatio(1.91, contentMode: .fit)
-                    .clipped()
+                if let image = item.previewImage {
+                    AsyncImage(url: image) { $0.resizable().scaledToFill() } placeholder: { Theme.subtle }
+                        .frame(maxWidth: .infinity)
+                        .aspectRatio(1.91, contentMode: .fit)
+                        .clipped()
+                    Rectangle().fill(Theme.line).frame(height: 1)
                 }
-                if let text = item.previewDescription {
-                    Text(text).font(.system(size: 14)).foregroundStyle(Theme.ink2).lineSpacing(3).lineLimit(6)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(12)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 7) {
+                        AsyncImage(url: url.flatMap { URL(string: "\($0.scheme ?? "https")://\($0.host() ?? "")/favicon.ico") }) {
+                            $0.resizable().scaledToFit()
+                        } placeholder: {
+                            Image(systemName: "globe").font(.system(size: 11)).foregroundStyle(Theme.ink3)
+                        }
+                        .frame(width: 14, height: 14)
+                        .clipShape(RoundedRectangle(cornerRadius: 3))
+                        Text(host).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink3).lineLimit(1)
+                        Spacer(minLength: 0)
+                        Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(hover ? Theme.ink2 : Theme.ink3)
+                    }
+                    if let text = item.previewDescription {
+                        Text(text).font(.system(size: 13)).foregroundStyle(Theme.ink2).lineSpacing(2)
+                            .lineLimit(3).multilineTextAlignment(.leading)
+                    }
                 }
+                .padding(.horizontal, 14).padding(.vertical, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .background(Theme.subtle)
+            .background(hover ? Theme.subtle : Theme.surface)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("detail.preview")
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(hover ? Theme.strongLine : Theme.line, lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
+        .buttonStyle(.plain).clickable()
+        .onHover { hover = $0 }
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Opens the link")
+        .accessibilityIdentifier("detail.preview")
+    }
+}
+
+extension Item {
+    /// A link's own text without lines that only repeat its URL (imports wrote `## <url>`).
+    var linkNote: String {
+        guard kind == .link, let url else { return body }
+        let bare = { (s: String) in s.trimmingCharacters(in: CharacterSet(charactersIn: "# <>").union(.whitespaces)) }
+        return body.split(separator: "\n", omittingEmptySubsequences: false)
+            .filter { bare(String($0)) != url && bare(String($0)) != url.trimmingCharacters(in: CharacterSet(charactersIn: "/")) }
+            .joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 
@@ -791,5 +831,16 @@ extension NookModel {
             rest = after[end...]
         }
         return ids.compactMap(item)
+    }
+}
+
+extension View {
+    /// The hand cursor on Mac wherever a click does something. Nothing on iPhone.
+    @ViewBuilder func clickable() -> some View {
+        #if os(macOS)
+        pointerStyle(.link)
+        #else
+        self
+        #endif
     }
 }

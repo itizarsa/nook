@@ -221,6 +221,7 @@ struct MatrixTaskRow: View {
         .zIndex(dragging ? 1 : 0)
         .animation(Motion.pick(Motion.snappy, reduce: reduceMotion), value: moving)
         .contentShape(Rectangle())
+        .clickable()
         .onTapGesture { withAnimation(Motion.snappy) { ui.highlight = task.id; ui.selection = ui.selection == task.id ? nil : task.id } }
         .itemMenu(task)
         .gesture(
@@ -374,7 +375,7 @@ struct NoteCard: View {
                 .strokeBorder(selected ? Theme.cobalt.opacity(0.6) : (hover ? Theme.strongLine : Theme.line), lineWidth: selected ? 1.5 : 1))
             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).clickable()
         .onHover { h in withAnimation(Motion.snappy) { hover = h } }
         .itemMenu(note)
         .accessibilityLabel(note.title)
@@ -405,7 +406,7 @@ struct NotesGroupBar: View {
                 .shadow(color: .black.opacity(on ? 0.06 : 0), radius: 1.5, y: 1)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).clickable()
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("notes.group.\(byTag ? "tag" : "recent")")
     }
@@ -423,7 +424,7 @@ struct NewNoteButton: View {
                 .background(Theme.cobalt, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).clickable()
         .help("New note")
         .accessibilityIdentifier("notes.new")
     }
@@ -473,6 +474,19 @@ struct NoteDetail: View {
                     }
                 }
             }
+        }
+        // A note left with nothing in it is discarded rather than kept as "Untitled".
+        .onDisappear { discardIfEmpty(note.id) }
+        .onChange(of: note.id) { old, _ in discardIfEmpty(old) }
+    }
+
+    func discardIfEmpty(_ id: String) {
+        // After a beat, so an edit the editor saves as it closes lands first.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [model] in
+            guard let n = model.item(id), n.kind == .note, n.day == nil, n.tags.isEmpty,
+                  ["", "Untitled"].contains(n.title.trimmingCharacters(in: .whitespacesAndNewlines)),
+                  n.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            model.delete(id)
         }
     }
 }
@@ -545,7 +559,7 @@ struct LibraryKindBar: View {
             .shadow(color: .black.opacity(on ? 0.06 : 0), radius: 1.5, y: 1)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).clickable()
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("library.kind.\(kind?.rawValue ?? "all")")
     }
@@ -561,7 +575,7 @@ struct LibraryCard: View {
             // The peek, as on iPhone the detail: its Open in Browser button opens a link.
             withAnimation(Motion.snappy) { ui.highlight = item.id; ui.selection = item.id }
         } label: { card }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).clickable()
         .onHover { h in withAnimation(Motion.snappy) { hover = h } }
         .itemMenu(item)
         .accessibilityLabel(item.title)

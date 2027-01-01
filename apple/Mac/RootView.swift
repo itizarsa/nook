@@ -24,8 +24,9 @@ struct RootView: View {
                     if ui.showsCaptureBar { CaptureBar().transition(.opacity) }
                 }
                 .overlay {
-                    if ui.page == nil, let id = ui.selection, let item = model.item(id), item.deletedAt == nil {
-                        PeekSheet(item: item, ids: ui.listIDs(model))
+                    if let id = ui.selection, let item = model.item(id), item.deletedAt == nil {
+                        // Over a full page (a mention opened from a note) there's no list to step through.
+                        PeekSheet(item: item, ids: ui.page == nil ? ui.listIDs(model) : [id])
                     }
                 }
                 .animation(Motion.snappy, value: ui.selection)
@@ -35,7 +36,7 @@ struct RootView: View {
                 // the leading edge. As an overlay it takes the content's width, so it follows every resize.
                 .overlay(alignment: .top) {
                     // Opaque, so scrolled content doesn't show through the title band.
-                    TopBar().frame(height: topBarHeight)
+                    TopBar().frame(height: topBarHeight).zIndex(1)
                         .background(Theme.surface)
                         .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
                         .offset(y: -topBarHeight)
@@ -134,7 +135,7 @@ struct SidebarToggle: View {
                 .background(hover ? Theme.subtle : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).clickable()
         .onHover { hover = $0 }
         .keyboardShortcut("s", modifiers: [.command, .control])
         .help(ui.sidebarShown ? "Collapse sidebar" : "Expand sidebar")
@@ -156,7 +157,10 @@ struct TopBar: View {
             if let id = ui.page, let item = model.item(id) {
                 backButton
                 Spacer(minLength: 0)
-                if item.kind == .link { LinkActions(item: item) }
+                HStack(spacing: 2) {
+                    if item.kind == .link { LinkActions(item: item) }
+                    MoveOutButton(item: item)
+                }
                 Text("Edited \(model.editedText(item))").font(.mono(11.5)).foregroundStyle(Theme.ink3).lineLimit(1)
                     .accessibilityIdentifier("page.edited")
             } else {
@@ -208,7 +212,7 @@ struct TopBar: View {
             .background(backHover ? Theme.subtle : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).clickable()
         .onHover { backHover = $0 }
         .help("Back (⌘[)")
         .accessibilityLabel("Back to \(ui.screenTitle)")
@@ -280,7 +284,7 @@ struct SearchField: View {
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Theme.line, lineWidth: 0.75))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).clickable()
         .onHover { h in withAnimation(Motion.snappy) { hover = h } }
         .accessibilityIdentifier("cmdk")
         .accessibilityLabel("Search")
@@ -377,7 +381,7 @@ struct StatusFooter: View {
                     Image(systemName: "person.crop.circle").font(.system(size: 15)).foregroundStyle(Theme.ink2)
                         .frame(width: 32, height: 28).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).clickable()
                 .disabled(model.signingIn)
                 .help("Sign in to sync")
                 .accessibilityIdentifier("auth.prompt")
@@ -395,7 +399,7 @@ struct StatusFooter: View {
                 Text("Finish signing in in your browser").font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.ink2).lineLimit(1)
                 Spacer(minLength: 0)
                 Button("Cancel") { BrowserSignIn.shared.cancel() }
-                    .buttonStyle(.plain).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Theme.cobalt)
+                    .buttonStyle(.plain).clickable().font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Theme.cobalt)
                     .accessibilityIdentifier("auth.cancel")
             } else if !model.connected {
                 Button {
@@ -409,7 +413,7 @@ struct StatusFooter: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.plain).clickable()
                 .help("Sign in with Google to sync and turn on MCP")
                 .accessibilityIdentifier("auth.prompt")
             } else {
@@ -484,7 +488,7 @@ struct NavRow: View {
             .shadow(color: .black.opacity(active ? 0.05 : 0), radius: 2, y: 1)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).clickable()
         .onHover { hover = $0 }
         .help(rail ? (count.map { "\(title) (\($0))" } ?? title) : "")
         .accessibilityLabel(title)
@@ -518,7 +522,7 @@ struct Toast: View {
                 .accessibilityIdentifier("toast")
                 if let undo = ui.toastUndo {
                     Button("Undo") { undo() }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).clickable()
                         .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.surface)
                         .padding(.leading, 4)
                         .help("Undo (⌘Z)")
