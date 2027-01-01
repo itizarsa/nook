@@ -122,6 +122,7 @@ jobs:
             apple/build/Logs/Test/*.xcresult
             ~/Library/Logs/DiagnosticReports/Nook*
           if-no-files-found: ignore
+          include-hidden-files: true
           retention-days: 7
 
       # Unsigned Mac build, on main only.
