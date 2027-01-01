@@ -160,6 +160,7 @@ struct TopBar: View {
                 HStack(spacing: 2) {
                     if item.kind == .link { LinkActions(item: item) }
                     MoveOutButton(item: item)
+                    DeleteButton(item: item)
                 }
                 Text("Edited \(model.editedText(item))").font(.mono(11.5)).foregroundStyle(Theme.ink3).lineLimit(1)
                     .accessibilityIdentifier("page.edited")

@@ -447,14 +447,17 @@ struct NoteDetail: View {
         let backlinks = model.backlinks(note.id)
         VStack(alignment: .leading, spacing: 0) {
             if !page {
-                Text("EDITED \(model.editedText(note).uppercased()) · \(counted(mentions.count, "MENTION", "MENTIONS")) · \(counted(backlinks.count, "BACKLINK", "BACKLINKS"))")
+                // Counts only when there are some: "0 mentions · 0 backlinks" is noise.
+                Text((["EDITED \(model.editedText(note).uppercased())"]
+                      + (mentions.isEmpty ? [] : [counted(mentions.count, "MENTION", "MENTIONS")])
+                      + (backlinks.isEmpty ? [] : [counted(backlinks.count, "BACKLINK", "BACKLINKS")])).joined(separator: " · "))
                     .font(.mono(11, .medium)).foregroundStyle(Theme.ink3).lineLimit(1)
                     .padding(.bottom, 10)
             }
             EditableTitle(item: note, size: page ? 30 : 24).padding(.bottom, 10)
                 .accessibilityIdentifier("note.title")
             TagEditor(item: note).id(note.id).padding(.bottom, 14)
-            ClickToEdit(text: note.body, placeholder: "Start writing. Type @ to mention an item.", size: 14.5, minHeight: 320, itemID: note.id,
+            ClickToEdit(text: note.body, placeholder: "Start writing. Type @ to mention an item.", size: 14.5, minHeight: page ? 320 : 80, itemID: note.id,
                         save: { model.edit(note.id, title: note.title, body: $0) }) {
                 NoteBody(note: note)
             }

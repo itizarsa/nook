@@ -65,14 +65,6 @@ struct DetailPanel: View {
                     if item.kind == .task { TaskCheck(item: item, size: 18) { model.toggleDone(item) }.padding(.top, 2) }
                     EditableTitle(item: item).id(item.id)
                         .accessibilityIdentifier("detail.title")
-                    Button { delete() } label: {
-                        Image(systemName: "trash").font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink3)
-                            .frame(width: 24, height: 24).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).clickable()
-                    .help("Delete")
-                    .accessibilityLabel("Delete")
-                    .accessibilityIdentifier("detail.delete")
                 }
                 VStack(alignment: .leading, spacing: 12) {
                 if hasMeta {
@@ -134,11 +126,6 @@ struct DetailPanel: View {
             content()
         }
         .frame(minHeight: 28)
-    }
-
-    func delete() {
-        let id = item.id
-        withAnimation(Motion.snappy) { ui.delete(id, model: model) }
     }
 
     /// The preview and, while Edit URL is on, the URL field. Open, copy, edit and refresh are in the bar above.
@@ -351,6 +338,20 @@ struct MoveOutButton: View {
                 model.file(item.id)
                 ui.toast("Moved out of Inbox")
             }
+        }
+    }
+}
+
+/// Deletes the item (with Undo), at the end of the peek's and a page's actions.
+struct DeleteButton: View {
+    @Environment(NookModel.self) var model
+    @Environment(UIState.self) var ui
+    let item: Item
+
+    var body: some View {
+        IconButton(icon: "trash", help: "Delete", id: "detail.delete") {
+            let id = item.id
+            withAnimation(Motion.snappy) { ui.delete(id, model: model) }
         }
     }
 }
