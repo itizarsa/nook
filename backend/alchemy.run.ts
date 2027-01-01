@@ -73,7 +73,7 @@ export default Alchemy.Stack(
       httpOnlyCookieAttribute: true,
       policies: [ALLOW_OWNER_POLICY, appsPolicy],
       // Managed OAuth: MCP clients get a 401 pointing at Access's OAuth metadata and log in through Google.
-      // MCP clients redirect to localhost/loopback; the Apple apps to nook://oauth/callback (custom schemes must be listed exactly).
+      // MCP clients redirect to localhost/loopback, Executor to its hosted callback; the Apple apps to nook://oauth/callback (custom schemes must be listed exactly).
       oauthConfiguration: {
         enabled: true,
         grant: { accessTokenLifetime: "15m", sessionDuration: "336h" },
@@ -81,7 +81,7 @@ export default Alchemy.Stack(
           enabled: true,
           allowAnyOnLocalhost: true,
           allowAnyOnLoopback: true,
-          allowedUris: ["nook://oauth/callback"]
+          allowedUris: ["nook://oauth/callback", "https://executor.sh/api/oauth/callback"]
         }
       }
     })
