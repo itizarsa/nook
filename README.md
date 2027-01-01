@@ -10,9 +10,9 @@ One inbox for captures, Eisenhower tasks and the day plan, that your coding agen
 | --- | --- | --- |
 | ![Mac Matrix](docs/screenshots/mac-matrix.png) | ![Mac capture HUD](docs/screenshots/mac-capture.png) | ![Mac Inbox in Dark](docs/screenshots/mac-inbox-dark.png) |
 
-| Inbox | Today | Notes |
+| Inbox | Notes | Scratchpad |
 | --- | --- | --- |
-| ![iPhone Inbox](docs/screenshots/ios-inbox.png) | ![iPhone Today](docs/screenshots/ios-today.png) | ![iPhone Notes](docs/screenshots/ios-notes.png) |
+| ![iPhone Inbox](docs/screenshots/ios-inbox.png) | ![iPhone Notes](docs/screenshots/ios-notes.png) | ![iPhone Scratchpad](docs/screenshots/ios-scratchpad.png) |
 
 ## Install
 
