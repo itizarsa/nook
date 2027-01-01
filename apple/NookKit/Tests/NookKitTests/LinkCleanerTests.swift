@@ -17,6 +17,10 @@ struct LinkCleanerTests {
         ("https://open.spotify.com/track/1?si=track", "https://open.spotify.com/track/1"),
         ("https://x.com/user/status/1?s=20&t=abc", "https://x.com/user/status/1"),
         ("https://mobile.twitter.com/user/status/1?s=20", "https://mobile.twitter.com/user/status/1"),
+        ("https://example.com/p?_bhlid=abc123&id=1", "https://example.com/p?id=1"),
+        ("https://x.com/user/status/1?a=xyz&2A=1&Dk=q", "https://x.com/user/status/1"),
+        ("https://twitter.com/user/status/1?lang=en#m", "https://twitter.com/user/status/1#m"),
+        ("https://x.com/search?q=swift&s=20", "https://x.com/search?q=swift"),
         // The same names elsewhere are the site's own.
         ("https://example.com/search?s=swift&t=3&si=1", "https://example.com/search?s=swift&t=3&si=1"),
         ("https://example.com/a", "https://example.com/a"),
