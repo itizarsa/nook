@@ -48,7 +48,8 @@ public struct Store: Sendable {
         if asTask {
             item = Item(kind: .task, title: text, quadrant: quadrant, inboxAt: now, createdAt: now)
         } else if let url = URL(string: text), let scheme = url.scheme, ["http", "https"].contains(scheme) {
-            item = Item(kind: .link, title: text, meta: ["url": .string(text), "siteName": .string(url.host() ?? "")], inboxAt: now, createdAt: now)
+            let link = LinkCleaner.clean(text)
+            item = Item(kind: .link, title: link, meta: ["url": .string(link), "siteName": .string(url.host() ?? "")], inboxAt: now, createdAt: now)
         } else {
             item = Item(kind: .note, title: text, inboxAt: now, createdAt: now)
         }

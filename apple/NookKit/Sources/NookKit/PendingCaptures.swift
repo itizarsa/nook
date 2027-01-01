@@ -66,7 +66,7 @@ public struct PendingCapture: Codable, Hashable, Sendable {
     public var suggestedTitle: String {
         if let title, !title.isEmpty { return title }
         switch kind {
-        case .link: return url ?? ""
+        case .link: return LinkCleaner.clean(url ?? "")
         case .text:
             let text = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             return String((text.split(separator: "\n", maxSplits: 1).first.map(String.init) ?? "").prefix(80))
@@ -205,7 +205,7 @@ public struct PendingCaptures: Sendable {
         }
         switch c.kind {
         case .link:
-            let url = c.url ?? ""
+            let url = LinkCleaner.clean(c.url ?? "")
             let host = URL(string: url)?.host() ?? ""
             return item(.link, meta: ["url": .string(url), "siteName": .string(host)])
         case .text:
