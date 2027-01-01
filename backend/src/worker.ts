@@ -36,6 +36,17 @@ const App = Layer.mergeAll(RestRoutes, McpRoutes, Auth).pipe(
 // Built once at module scope, as HttpRouter.toWebHandler requires on Workers.
 const { handler } = HttpRouter.toWebHandler(App, { disableLogger: true })
 
-const fetch = withLegacyMcp((request) => handler(request))
+// The apps' OAuth redirect: pass the code and state on to the app's own scheme, which ends the iPhone's
+// sign-in sheet and reopens the Mac app. Access still guards it: the browser has just signed in there.
+const oauthCallback = (request: Request) => {
+  const target = `nook://oauth/callback${new URL(request.url).search}`
+  const html = `<!doctype html><meta charset="utf-8"><title>Nook</title>` +
+    `<body style="font:15px system-ui;text-align:center;padding-top:20vh">` +
+    `<a href="${target.replaceAll("&", "&amp;").replaceAll('"', "&quot;")}">Return to Nook</a>`
+  return new Response(html, { status: 302, headers: { location: target, "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } })
+}
+
+const fetch = withLegacyMcp((request) =>
+  new URL(request.url).pathname === "/oauth/callback" && request.method === "GET" ? Promise.resolve(oauthCallback(request)) : handler(request))
 
 export default { fetch }

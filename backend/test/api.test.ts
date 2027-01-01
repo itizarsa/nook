@@ -190,3 +190,9 @@ describe("search", () => {
     })
   })
 })
+
+test("the OAuth callback bounces to the app", async () => {
+  const res = await fetch(`${inject("url")}/oauth/callback?code=abc&state=xyz`, { redirect: "manual" })
+  expect(res.status).toBe(302)
+  expect(res.headers.get("location")).toBe("nook://oauth/callback?code=abc&state=xyz")
+})
