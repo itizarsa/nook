@@ -70,7 +70,7 @@ struct InboxScreen: View {
                                 PhoneRowText(title: item.title, sub: item.subtitle.isEmpty ? libraryMeta(item) : plainText(item.subtitle), agent: item.capturedByAgent)
                             }
                             if selecting {
-                                row.listRowBackground(Theme.surface).tag(item.id).accessibilityIdentifier("saved.\(item.title)")
+                                row.listRowBackground(Theme.surface).tag(item.id).accessibilityElement(children: .combine).accessibilityIdentifier("saved.\(item.title)")
                             } else {
                                 // Notes push their note screen; links, media and text their detail.
                                 NavigationLink(value: ItemRoute(id: item.id)) { row }
