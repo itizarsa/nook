@@ -23,7 +23,17 @@ struct InboxView: View {
                     CompletedSection(tasks: inbox.completed, inboxOnly: true).padding(.bottom, 22)
                 }
                 if show(.saved) {
-                    SectionRule(title: "Saved", count: inbox.saved.count, id: "saved").padding(.bottom, 8)
+                    HStack(spacing: 8) {
+                        SectionRule(title: "Saved", count: inbox.saved.count, id: "saved")
+                        if !inbox.saved.isEmpty {
+                            Button("Move all out") { ui.moveAllSavedOut(model: model) }
+                                .buttonStyle(.plain).clickable()
+                                .font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Theme.cobalt)
+                                .help("Move every saved item out of the Inbox")
+                                .accessibilityIdentifier("saved.moveAll")
+                        }
+                    }
+                    .padding(.bottom, 8)
                     VStack(spacing: 2) {
                         ForEach(inbox.saved) { SavedRow(item: $0) }
                         if inbox.saved.isEmpty { EmptyRow("Nothing saved. Links, images and text you share in land here.") }
@@ -37,6 +47,13 @@ struct InboxView: View {
             .frame(maxWidth: .infinity)
         }
         .rowKeys((show(.todo) ? inbox.todo.map(\.id) : []) + (show(.saved) ? inbox.saved.map(\.id) : []), ui: ui)
+        .background {
+            // esc clears a multi-selection, as a key equivalent so it works wherever the keys are.
+            if !ui.picked.isEmpty && !ui.paletteOpen {
+                Button("Clear selection") { withAnimation(Motion.snappy) { ui.clearPicked() } }
+                    .keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true)
+            }
+        }
         .accessibilityIdentifier("inbox")
     }
 }
@@ -106,6 +123,7 @@ struct LoadReadout: View {
 }
 
 struct RowShell<Content: View>: View {
+    @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
     let id: String?
     var vertical: CGFloat = 8
@@ -113,7 +131,7 @@ struct RowShell<Content: View>: View {
     @State var hover = false
 
     var body: some View {
-        let selected = id != nil && (ui.selection == id || ui.highlight == id)
+        let selected = id.map { ui.selection == $0 || ui.picked.contains($0) || (ui.picked.isEmpty && ui.highlight == $0) } ?? false
         HStack(spacing: 12) { content }
             .padding(.horizontal, 10).padding(.vertical, vertical)
             .background(selected ? Theme.cobaltTint : (hover ? Theme.subtle.opacity(0.6) : .clear), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -123,7 +141,13 @@ struct RowShell<Content: View>: View {
             .clickable()
             .onTapGesture {
                 guard let id else { return }
+                let flags = NSApp.currentEvent?.modifierFlags ?? []
+                if ui.picks(flags) {
+                    withAnimation(Motion.snappy) { ui.pick(id, range: flags.contains(.shift), in: ui.listIDs(model)) }
+                    return
+                }
                 withAnimation(Motion.snappy) {
+                    ui.clearPicked()
                     ui.highlight = id
                     ui.selection = ui.selection == id ? nil : id
                 }

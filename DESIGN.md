@@ -148,8 +148,13 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
 - **Inbox**: a centred column (920pt at most). The Today card first: "Today", the date in mono, and the day's blocks as
   chips (start time tinted by quadrant, past blocks faded, the one under way outlined); "Plan the day" opens it into the
   week nav and strip, "Add a task", the day note and the timeline (click an empty half hour to add a title-only block).
-  Then To do and Saved sections as rows, then Completed (done tasks, collapsed, Clear). Scope (All, To do, Saved) sits
+  Then To do and Saved sections as rows, then Completed (done tasks, collapsed, Clear). Saved's rule ends in "Move all
+  out" (`saved.moveAll`), which files every saved item out at once with one Undo. Scope (All, To do, Saved) sits
   in the top bar and the quadrant readout at its trailing edge.
+- **Multi-select** (Inbox): ⌘-click toggles a row, ⇧-click adds the range from the last ⌘-clicked one, esc clears; a
+  plain click still opens the peek. With 2+ rows picked the capture bar gives way to a selection bar (`selection-bar`:
+  count, Move out of Inbox, Delete, Clear in the peek bar's buttons), and right-clicking a picked row shows a menu for
+  the whole selection. ⌫ deletes the selection. Each bulk action is one toast Undo and one ⌘Z.
 - **Capture bar**: floats at the bottom centre of the Inbox, Matrix, Notes, Library and tag screens (620pt at most):
   a cobalt +, "Capture a thought, task or link", hints `#tag` `!do` and ⌘N. ↵ captures to the Inbox: `#tag` words
   become tags, a URL a link, `!do` a task in Do. Hidden on full pages and the Scratchpad.
@@ -186,7 +191,8 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
   rows (notes with their snippet). A row opens its peek. Opened from the sidebar's Tags or any tag chip.
 - **⌘K palette**: frosted panel that finds or creates. Typed text lists matching screens, tags and items (title matches
   first, then body), and last "Create note “…”" unless an item already has that exact title; ↑↓ and ↵ open, ⌘↵ creates
-  the note whatever is selected. A note opens as a page on Notes, anything else in a peek.
+  the note whatever is selected. A note opens as a page on Notes, anything else in a peek. Under ACTIONS it also
+  runs commands by name: "Move saved out of Inbox".
 - **On-device naming**: Foundation Models (`AutoTitle`) gives untitled notes a 2–6 word title and suggests tags from the
   owner's existing ones, reading only the first 2000 characters with greedy sampling and treating the note as content,
   never instructions. Where the model isn't available it does nothing.
@@ -217,7 +223,9 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
   sections, and a capture bar in the bottom safe area that expands to the Inbox / Do / Plan / Today / Note pills, mic and
   send. The mic dictates into the field (`SFSpeechRecognizer`, on-device when the phone supports it); while it listens
   it turns into a Do-red stop button. Done tasks sit in a Completed section under To do, as on the Mac (collapsed,
-  Clear then a toast with Undo).
+  Clear then a toast with Undo). Saved's header has "Move all out" (one Undo). The header's Select button (`select`)
+  turns the list into edit mode with checkmarks (Today and Completed step aside, the tab bar hides) and the capture bar
+  into a bar with the count, Move out and Delete (`select.moveOut`, `select.delete`); Done (`select.done`) leaves it.
 - **Search**: the Inbox's magnifier opens a sheet that searches every kind; a result pushes it as a mention does.
 - **Navigation**: one path per tab. A task row (Inbox, Matrix, Completed), a timeline block, an @mention chip, a
   backlink card and a search result all push the item on the tab on screen: a task its detail, a note its note

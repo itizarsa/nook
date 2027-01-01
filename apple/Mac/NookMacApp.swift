@@ -92,7 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         // Screenshots without input: `-nookScreen matrix`, `-nookPalette YES`, `-nookCapture "text"`, `-nookSelect <title>`, `-nookSidebar hidden`, `-nookTag <tag>`, `-nookNote <title>`, `-nookOpen <title>`, `-nookToday YES`,
-        // `-nookScratchpad "text"`, `-nookFilter todo|saved`, `-nookLibrary link|image|video`, `-nookNotesByTag YES`, `-nookPage <title>`, `-nookAppearance dark`, `-nookWindowSize 1240x780`. In every build, so screenshots come from the Release app.
+        // `-nookScratchpad "text"`, `-nookFilter todo|saved`, `-nookLibrary link|image|video`, `-nookNotesByTag YES`, `-nookPage <title>`, `-nookAppearance dark`, `-nookWindowSize 1240x780`, `-nookPick "<title>|<title>"`. In every build, so screenshots come from the Release app.
         let d = UserDefaults.standard
         if let mode = d.string(forKey: "nookAppearance") { NSApp.appearance = NSAppearance(named: mode == "dark" ? .darkAqua : .aqua) }
         if let size = d.string(forKey: "nookWindowSize")?.split(separator: "x").compactMap({ Double($0) }), size.count == 2 {
@@ -125,6 +125,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if d.bool(forKey: "nookToday") { ui.todayExpanded = true }
         if let title = d.string(forKey: "nookSelect") {
             ui.highlight = model.snapshot.inbox.todo.first { $0.title == title }?.id
+        }
+        // Inbox rows picked as by ⌘-click, titles split by "|", for screenshots of the selection bar.
+        if let titles = d.string(forKey: "nookPick")?.split(separator: "|").map(String.init) {
+            let s = model.snapshot
+            ui.picked = Set((s.inbox.todo + s.inbox.saved).filter { titles.contains($0.title) }.map(\.id))
         }
         if let text = d.string(forKey: "nookCapture") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
@@ -162,8 +167,12 @@ final class UIState {
     }
     enum Filter: String { case todo, saved }
 
-    var screen: Screen = .inbox { didSet { selection = nil; page = nil; filter = nil; highlight = nil } }
-    var filter: Filter?
+    var screen: Screen = .inbox { didSet { selection = nil; page = nil; filter = nil; highlight = nil; picked = [] } }
+    var filter: Filter? { didSet { picked = [] } }
+    /// Inbox rows picked with ⌘-click or ⇧-click for a bulk action (see Selection.swift).
+    var picked: Set<String> = []
+    /// Where a ⇧-click range starts: the last row ⌘-clicked.
+    var pickAnchor: String?
     /// The item open in the peek sheet over the current list.
     var selection: String?
     /// The item open as a full page in place of the list: a note from Notes, or a peek's expand (⌘↵).
@@ -207,20 +216,33 @@ final class UIState {
     /// After a delete or Clear: a toast with Undo, and Edit ▸ Undo Delete (⌘Z) on the window's undo stack.
     /// Both restore what `model` deleted last.
     func toastDeleted(_ message: String, model: NookModel) {
+        toastUndoable(message, action: "Delete", restored: "Restored", model: model,
+                      canUndo: { $0.canUndoDelete }, undo: { $0.undoDelete() })
+    }
+
+    /// After a batch move out of the Inbox: the same toast and ⌘Z, putting every item back.
+    func toastFiled(_ message: String, model: NookModel) {
+        toastUndoable(message, action: "Move Out of Inbox", restored: "Back in Inbox", model: model,
+                      canUndo: { $0.canUndoFile }, undo: { $0.undoFile() })
+    }
+
+    func toastUndoable(_ message: String, action: String, restored: String, model: NookModel,
+                       canUndo: @escaping (NookModel) -> Bool, undo: @escaping (NookModel) -> Void) {
         if let undoManager = NSApp.mainWindow?.undoManager ?? NSApp.keyWindow?.undoManager {
             undoManager.registerUndo(withTarget: model) { [weak self] model in
                 // AppKit runs undo on the main thread.
                 MainActor.assumeIsolated {
-                    guard model.canUndoDelete else { return }
-                    model.undoDelete()
-                    self?.toast("Restored")
+                    guard canUndo(model) else { return }
+                    undo(model)
+                    self?.toast(restored)
                 }
             }
-            undoManager.setActionName("Delete")
+            undoManager.setActionName(action)
         }
         toast(message) { [weak self] in
-            model.undoDelete()
-            self?.toast("Restored")
+            guard canUndo(model) else { return }
+            undo(model)
+            self?.toast(restored)
         }
     }
 

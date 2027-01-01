@@ -13,23 +13,37 @@ struct Palette: View {
 
     enum Option: Hashable {
         case screen(UIState.Screen)
+        case command(Command)
         case tag(TagCount)
         case item(Item)
         case create(String)
     }
 
+    /// Actions the palette runs, found by their title.
+    enum Command: String, CaseIterable {
+        case moveSavedOut = "Move saved out of Inbox"
+        var icon: String { "tray.and.arrow.up" }
+    }
+
     var query: String { text.trimmingCharacters(in: .whitespaces) }
+
+    func available(_ c: Command) -> Bool {
+        switch c {
+        case .moveSavedOut: !model.snapshot.inbox.saved.isEmpty
+        }
+    }
 
     var options: [Option] {
         let q = query
         guard !q.isEmpty else { return model.search("", limit: 8).map(Option.item) }
         let screens = UIState.Screen.main.filter { $0.title.localizedStandardContains(q) }.map(Option.screen)
+        let commands = Command.allCases.filter { available($0) && $0.rawValue.localizedStandardContains(q) }.map(Option.command)
         let bare = q.hasPrefix("#") ? String(q.dropFirst()) : q
         let tags = bare.isEmpty ? [] : model.snapshot.tags.filter { $0.name.localizedStandardContains(bare) }.prefix(4).map(Option.tag)
         let found = model.search(q, limit: 40)
         let items = Self.rank(found, q).prefix(8).map(Option.item)
         let exact = found.contains { $0.title.compare(q, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
-        return screens + tags + items + (exact ? [] : [.create(q)])
+        return screens + commands + tags + items + (exact ? [] : [.create(q)])
     }
 
     /// Title matches before body-only matches; each keeps its newest-first order.
@@ -104,6 +118,7 @@ struct Palette: View {
         func group(_ o: Option) -> String {
             switch o {
             case .screen: "Go to"
+            case .command: "Actions"
             case .tag: "Tags"
             case .item: query.isEmpty ? "Recent" : "Matches"
             case .create: "Create"
@@ -128,6 +143,7 @@ struct Palette: View {
     @ViewBuilder func row(_ opt: Option, selected: Bool) -> some View {
         let (icon, label, kind): (String, String, String) = switch opt {
         case .screen(let s): (s.symbol, s.title, "Screen")
+        case .command(let c): (c.icon, c.rawValue, c == .moveSavedOut ? counted(model.snapshot.inbox.saved.count, "item") : "Action")
         case .tag(let t): ("number", t.name, counted(t.count, "item"))
         case .item(let item): (Theme.symbol(item.kind), item.title, item.quadrant?.name ?? (item.isNoteLike ? "Note" : item.kind.rawValue.capitalized))
         case .create(let q): ("square.and.pencil", "Create note “\(q)”", "Notes")
@@ -158,6 +174,9 @@ struct Palette: View {
         case .screen(let s)?:
             close()
             withAnimation(Motion.snappy) { ui.screen = s }
+        case .command(.moveSavedOut)?:
+            close()
+            ui.moveAllSavedOut(model: model)
         case .tag(let t)?:
             close()
             ui.openTag(t.name)

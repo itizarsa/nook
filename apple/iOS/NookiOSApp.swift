@@ -50,8 +50,18 @@ final class Toaster {
     /// After a delete or Clear: a toast whose Undo restores what `model` deleted last.
     func showDeleted(_ text: String, model: NookModel) {
         show(text) { [weak self] in
+            guard model.canUndoDelete else { return }
             model.undoDelete()
             self?.show("Restored")
+        }
+    }
+
+    /// After a batch move out of the Inbox: a toast whose Undo puts every item back.
+    func showFiled(_ text: String, model: NookModel) {
+        show(text) { [weak self] in
+            guard model.canUndoFile else { return }
+            model.undoFile()
+            self?.show("Back in Inbox")
         }
     }
 }

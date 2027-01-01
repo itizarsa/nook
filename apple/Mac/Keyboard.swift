@@ -65,7 +65,12 @@ struct RowKeys: ViewModifier {
     }
 
     func remove() -> KeyPress.Result {
-        guard !editingText, let id = current else { return .ignored }
+        guard !editingText else { return .ignored }
+        if !ui.picked.isEmpty {
+            ui.delete(ui.pickedIDs(model), model: model)
+            return .handled
+        }
+        guard let id = current else { return .ignored }
         // Keep a highlight in the list: the next row, else the one before.
         let next = ids.firstIndex(of: id).flatMap { i in ids.indices.contains(i + 1) ? ids[i + 1] : (i > 0 ? ids[i - 1] : nil) }
         withAnimation(Motion.snappy) {

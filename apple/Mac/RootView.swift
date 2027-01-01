@@ -21,7 +21,13 @@ struct RootView: View {
             mainView
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .overlay(alignment: .bottom) {
-                    if ui.showsCaptureBar { CaptureBar().transition(.opacity) }
+                    if ui.showsCaptureBar {
+                        if ui.screen == .inbox && ui.picked.count >= 2 {
+                            SelectionBar().transition(.move(edge: .bottom).combined(with: .opacity))
+                        } else {
+                            CaptureBar().transition(.opacity)
+                        }
+                    }
                 }
                 .overlay {
                     if let id = ui.selection, let item = model.item(id), item.deletedAt == nil {
@@ -30,6 +36,7 @@ struct RootView: View {
                     }
                 }
                 .animation(Motion.snappy, value: ui.selection)
+                .animation(Motion.snappy, value: ui.picked.count >= 2)
                 .background(Theme.surface.ignoresSafeArea())
                 // The bar sits in the title bar's band, drawn by SwiftUI rather than as toolbar items: AppKit sent an
                 // item that didn't fit to the » menu and left it there, so the controls were one fixed-width item at

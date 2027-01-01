@@ -74,6 +74,12 @@ struct ItemMenuModifier: ViewModifier {
         content
             .overlay {
                 SecondaryClick { point in
+                    if ui.picked.count >= 2 && ui.picked.contains(item.id) {
+                        MenuPanel.shared.show(pickedMenuSections(ui.pickedIDs(model), model: model, ui: ui), at: point)
+                        return
+                    }
+                    // Outside the selection, the menu is the row's own, as in Finder.
+                    ui.clearPicked()
                     ui.highlight = item.id
                     MenuPanel.shared.show(itemMenuSections(item, model: model, ui: ui), at: point)
                 }

@@ -7,21 +7,34 @@ struct InboxScreen: View {
     @Environment(NookModel.self) var model
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Environment(Router.self) var router
+    @Environment(Toaster.self) var toaster
     @State var settingsOpen = false
+    /// Select mode: the list shows checkmarks and a bar to move out or delete what is picked.
+    @State var editMode = EditMode.inactive
+    @State var picked = Set<String>()
     @State var searchOpen = false
     @State var scope = InboxScope.all
 
     var body: some View {
         let inbox = model.snapshot.inbox
         let todoOpen = inbox.todo.count
+        let selecting = editMode.isEditing
         NavigationStack(path: router.path(.inbox)) {
-            List {
+            List(selection: $picked) {
                 Section {
                     PhoneHeader(eyebrow: Clock.now.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)), title: "Inbox") {
                         HStack(spacing: 0) {
-                            SyncPill().padding(.trailing, 6)
-                            headerButton("magnifyingglass", label: "Search", id: "search.open") { searchOpen = true }
-                            headerButton("gearshape", label: "Settings", id: "settings") { settingsOpen = true }
+                            if selecting {
+                                Button("Done") { setSelecting(false) }
+                                    .font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.cobalt)
+                                    .frame(minHeight: 44)
+                                    .accessibilityIdentifier("select.done")
+                            } else {
+                                SyncPill().padding(.trailing, 6)
+                                headerButton("checkmark.circle", label: "Select", id: "select") { setSelecting(true) }
+                                headerButton("magnifyingglass", label: "Search", id: "search.open") { searchOpen = true }
+                                headerButton("gearshape", label: "Settings", id: "settings") { settingsOpen = true }
+                            }
                         }
                     }
                     .bareRow(top: 4)
@@ -30,17 +43,24 @@ struct InboxScreen: View {
                         .bareRow(top: 6, bottom: 2)
                 }
                 // The day plan, as on the Mac's Inbox side panel.
-                if scope != .saved { TodaySection() }
+                if scope != .saved && !selecting { TodaySection() }
                 if scope != .saved {
                     Section {
-                        ForEach(inbox.todo) { item in PhoneTaskRow(item: item) }
+                        ForEach(inbox.todo) { item in
+                            if selecting {
+                                PhoneRowText(title: item.title, sub: model.taskMeta(item)).listRowBackground(Theme.surface)
+                                    .tag(item.id).accessibilityIdentifier("task.\(item.title)")
+                            } else {
+                                PhoneTaskRow(item: item)
+                            }
+                        }
                         if inbox.todo.isEmpty {
                             Text("No tasks. Capture one below.").font(.subheadline).foregroundStyle(Theme.ink3).listRowBackground(Theme.surface)
                         }
                     } header: {
                         GroupLabel(title: "To do", count: inbox.todo.count, id: "todo")
                     }
-                    CompletedSection(tasks: inbox.completed, inboxOnly: true)
+                    if !selecting { CompletedSection(tasks: inbox.completed, inboxOnly: true) }
                 }
                 if scope != .todo {
                     Section {
@@ -49,32 +69,98 @@ struct InboxScreen: View {
                                 KindThumb(item: item)
                                 PhoneRowText(title: item.title, sub: item.subtitle.isEmpty ? libraryMeta(item) : plainText(item.subtitle), agent: item.capturedByAgent)
                             }
-                            // Notes push their note screen; links, media and text their detail.
-                            NavigationLink(value: ItemRoute(id: item.id)) { row }
-                            .listRowBackground(Theme.surface)
-                            .rowMenu(item)
-                            .accessibilityIdentifier("saved.\(item.title)")
+                            if selecting {
+                                row.listRowBackground(Theme.surface).tag(item.id).accessibilityIdentifier("saved.\(item.title)")
+                            } else {
+                                // Notes push their note screen; links, media and text their detail.
+                                NavigationLink(value: ItemRoute(id: item.id)) { row }
+                                .listRowBackground(Theme.surface)
+                                .rowMenu(item)
+                                .accessibilityIdentifier("saved.\(item.title)")
+                            }
                         }
                         if inbox.saved.isEmpty {
                             Text("Nothing saved. Share links, images or text into Nook.").font(.subheadline).foregroundStyle(Theme.ink3)
                                 .listRowBackground(Theme.surface)
                         }
                     } header: {
-                        GroupLabel(title: "Saved", count: inbox.saved.count, id: "saved")
+                        HStack {
+                            GroupLabel(title: "Saved", count: inbox.saved.count, id: "saved")
+                            Spacer()
+                            if !inbox.saved.isEmpty && !selecting {
+                                // No confirmation: the toast's Undo puts them all back.
+                                Button("Move all out") { moveOut(inbox.saved.map(\.id)) }
+                                    .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.cobalt).textCase(nil)
+                                    .buttonStyle(.plain)
+                                    .accessibilityIdentifier("saved.moveAll")
+                            }
+                        }
                     }
                 }
             }
             .alcoveList()
+            .environment(\.editMode, $editMode)
             .animation(Motion.pick(Motion.move, reduce: reduceMotion), value: inbox)
+            .animation(Motion.pick(Motion.snappy, reduce: reduceMotion), value: selecting)
+            .toolbar(selecting ? .hidden : .visible, for: .tabBar)
             .toolbar(.hidden, for: .navigationBar)
             .itemDetailDestination()
             .sheet(isPresented: $settingsOpen) { SettingsScreen().environment(model) }
             .sheet(isPresented: $searchOpen) { SearchSheet().environment(model).environment(router) }
             .safeAreaInset(edge: .bottom) {
-                CaptureBar().padding(.horizontal, 16).padding(.bottom, 8)
+                if selecting {
+                    selectionBar.padding(.horizontal, 16).padding(.bottom, 8)
+                } else {
+                    CaptureBar().padding(.horizontal, 16).padding(.bottom, 8)
+                }
             }
         }
         .accessibilityIdentifier("inbox")
+    }
+
+    /// Select mode's bar, in place of the capture bar: the count, Move out and Delete.
+    var selectionBar: some View {
+        let ids = Array(picked)
+        return HStack(spacing: 12) {
+            Text(picked.isEmpty ? "Select items" : "\(picked.count) selected")
+                .font(.system(size: 15, weight: .medium)).foregroundStyle(picked.isEmpty ? Theme.ink3 : Theme.ink)
+                .contentTransition(.numericText())
+                .accessibilityIdentifier("select.count")
+            Spacer()
+            Button { moveOut(ids) } label: { Label("Move out", systemImage: "tray.and.arrow.up") }
+                .accessibilityIdentifier("select.moveOut")
+            Button(role: .destructive) { delete(ids) } label: { Label("Delete", systemImage: "trash") }
+                .tint(Theme.q(.do))
+                .accessibilityIdentifier("select.delete")
+        }
+        .font(.system(size: 15, weight: .semibold))
+        .disabled(picked.isEmpty)
+        .padding(.horizontal, 18).frame(height: 52)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 23, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 23, style: .continuous).strokeBorder(Theme.line, lineWidth: 0.8))
+        .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
+    }
+
+    func setSelecting(_ on: Bool) {
+        withAnimation(Motion.pick(Motion.snappy, reduce: reduceMotion)) {
+            picked = []
+            editMode = on ? .active : .inactive
+        }
+    }
+
+    /// Files items out of the Inbox; one Undo puts them all back.
+    func moveOut(_ ids: [String]) {
+        let n = withAnimation(Motion.pick(Motion.move, reduce: reduceMotion)) { model.file(ids) }
+        if editMode.isEditing { setSelecting(false) }
+        if n > 0 { toaster.showFiled("Moved \(counted(n, "item")) out of Inbox", model: model) }
+    }
+
+    /// Deletes items; one Undo restores them all.
+    func delete(_ ids: [String]) {
+        guard !ids.isEmpty else { return }
+        withAnimation(Motion.pick(Motion.move, reduce: reduceMotion)) { model.delete(ids) }
+        setSelecting(false)
+        toaster.showDeleted("Deleted \(counted(ids.count, "item"))", model: model)
     }
 
     func headerButton(_ symbol: String, label: String, id: String, action: @escaping () -> Void) -> some View {

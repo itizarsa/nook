@@ -256,6 +256,38 @@ final class NookMacUITests: XCTestCase {
         waitFor("count.saved", toBe: "3")
     }
 
+    func testMoveAllSavedOutAndUndo() {
+        let all = app.buttons["saved.moveAll"].firstMatch
+        require(all)
+        all.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        waitFor("count.saved", toBe: "0")
+        let undo = app.buttons["toast.undo"].firstMatch
+        require(undo)
+        undo.click()
+        waitFor("count.saved", toBe: "4")
+    }
+
+    func testCommandClickSelectsRowsAndMovesThemOut() {
+        let saved = app.buttons["scope.saved"].firstMatch
+        require(saved)
+        saved.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        let a = app.descendants(matching: .any)["saved.Rules of Durable Objects"].firstMatch
+        let b = app.descendants(matching: .any)["saved.Whiteboard: inbox triage flow"].firstMatch
+        require(a)
+        XCUIElement.perform(withKeyModifiers: .command) {
+            a.click()
+            b.click()
+        }
+        // A ⌘-click picks rather than opening the peek.
+        XCTAssertFalse(app.descendants(matching: .any)["peek"].exists)
+        let move = app.buttons["selection.moveOut"].firstMatch
+        require(move)
+        waitUntilStill(move)
+        move.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        waitFor("count.saved", toBe: "2")
+        XCTAssertTrue(move.waitForNonExistence(timeout: 5))
+    }
+
     func testFileMenuOpensTheCapturePanel() {
         app.menuBars.menuBarItems["File"].click()
         app.menuItems["Quick Capture Panel"].firstMatch.click()
