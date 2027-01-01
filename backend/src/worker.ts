@@ -4,6 +4,7 @@ import { Layer, Scheduler } from "effect"
 import { HttpRouter, HttpServer } from "effect/http"
 import type { Env } from "../alchemy.run.ts"
 import { Auth, Bindings, RestRoutes } from "./http.ts"
+import { withLegacyMcp } from "./legacyMcp.ts"
 import { McpRoutes } from "./mcp.ts"
 import { Store } from "./Store.ts"
 
@@ -35,4 +36,6 @@ const App = Layer.mergeAll(RestRoutes, McpRoutes, Auth).pipe(
 // Built once at module scope, as HttpRouter.toWebHandler requires on Workers.
 const { handler } = HttpRouter.toWebHandler(App, { disableLogger: true })
 
-export default { fetch: (request: Request) => handler(request) }
+const fetch = withLegacyMcp((request) => handler(request))
+
+export default { fetch }
