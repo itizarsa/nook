@@ -477,7 +477,9 @@ struct NavRow: View {
         Button(action: action) {
             HStack(spacing: 9) {
                 if let icon {
-                    Image(systemName: icon).font(.system(size: rail ? 14.5 : (small ? 12.5 : 13.5), weight: active ? .semibold : .regular))
+                    // One box per row size, so wide symbols (books, photo) match narrow ones (doc, #).
+                    Image(systemName: icon).resizable().scaledToFit().fontWeight(active ? .semibold : .regular)
+                        .frame(width: glyph, height: glyph)
                         .foregroundStyle(active ? Theme.cobalt : (small ? Theme.ink3 : Theme.ink2)).frame(width: 18)
                 }
                 if !rail { label }
@@ -497,6 +499,8 @@ struct NavRow: View {
         .accessibilityAddTraits(active ? .isSelected : [])
         .accessibilityIdentifier(id)
     }
+
+    var glyph: CGFloat { (rail ? 17 : small ? 14 : 16) - (icon == "number" ? 3 : 0) }
 
     @ViewBuilder var label: some View {
         Text(title).font(.system(size: small ? 13 : 13.5, weight: active ? .semibold : (small ? .regular : .medium)))
