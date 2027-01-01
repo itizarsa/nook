@@ -574,26 +574,12 @@ struct LibraryCard: View {
 
     var card: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ZStack(alignment: .topLeading) {
-                Theme.subtle
-                switch item.kind {
-                case .image: MediaThumb(item: item, maxSide: 260) { WhiteboardThumb().padding(18) }
-                case .video: VideoThumb()
-                case .link where item.previewImage != nil:
-                    AsyncImage(url: item.previewImage) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: { Theme.subtle }
-                default:
-                    VStack(alignment: .leading, spacing: 8) {
-                        Image(systemName: Theme.symbol(item.kind)).font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(item.capturedByAgent ? Theme.live : Theme.cobalt)
-                        Text(item.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(3)
-                    }
-                    .padding(12)
-                }
-            }
-            .frame(height: 120)
-            .clipped()
+            // The column sets the width and the thumb is fixed height; the image fills an overlay, so a wide one
+            // can't size the card.
+            Theme.subtle
+                .frame(maxWidth: .infinity).frame(height: 120)
+                .overlay { thumb }
+                .clipped()
             VStack(alignment: .leading, spacing: 2) {
                 if item.kind == .image || item.kind == .video || (item.kind == .link && item.previewImage != nil) {
                     Text(item.title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1)
@@ -612,6 +598,25 @@ struct LibraryCard: View {
         .shadow(color: .black.opacity(hover ? 0.12 : 0.03), radius: hover ? 12 : 3, y: hover ? 6 : 1)
         .offset(y: hover ? -1 : 0)
         .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    @ViewBuilder var thumb: some View {
+        switch item.kind {
+        case .image: MediaThumb(item: item, maxSide: 260) { WhiteboardThumb().padding(18) }
+        case .video: VideoThumb()
+        case .link where item.previewImage != nil:
+            AsyncImage(url: item.previewImage) { image in
+                image.resizable().scaledToFill()
+            } placeholder: { Theme.subtle }
+        default:
+            VStack(alignment: .leading, spacing: 8) {
+                Image(systemName: Theme.symbol(item.kind)).font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(item.capturedByAgent ? Theme.live : Theme.cobalt)
+                Text(item.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(3)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
     }
 }
 
