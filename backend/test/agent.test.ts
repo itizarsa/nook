@@ -45,3 +45,19 @@ test("a pre-2026 client works without MCP-Protocol-Version", async () => {
   const call = await body(await post({ id: 3, method: "tools/call", params: { name: "search", arguments: { query: "x" } } }))
   expect(call.result.isError).toBeFalsy()
 })
+
+test("delete moves an item to the trash", async () => {
+  const mcp = await mcpSession()
+  const { id } = await mcp.call("capture", { kind: "note", title: "Delete me" })
+  expect(await mcp.call("delete", { id })).toEqual({ id })
+  expect((await mcp.call("get_item", { id })).deletedAt).toEqual(expect.any(Number))
+  expect((await mcp.call("list_inbox")).items.find((i: any) => i.id === id)).toBeUndefined()
+  expect(await mcp.call("delete", { id })).toEqual({ id }) // again: no change
+  await expect(mcp.call("delete", { id: "missing" })).rejects.toThrow(/not_found/)
+
+  const { body } = await mcp.post({ id: 99, method: "tools/list" })
+  const hints = Object.fromEntries(body.result.tools.map((t: any) => [t.name, t.annotations]))
+  expect(hints.delete).toMatchObject({ destructiveHint: true })
+  expect(hints.search).toMatchObject({ readOnlyHint: true })
+  expect(hints.capture).toMatchObject({ destructiveHint: false })
+})

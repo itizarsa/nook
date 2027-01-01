@@ -81,7 +81,7 @@ claude mcp add --scope user --transport http nook https://<DOMAIN>/mcp
 ```
 
 Then in Claude Code run `/mcp`, pick nook › Authenticate and sign in with Google.
-Tools: `capture` (note, task, link or text into the Inbox), `search`, `get_item`, `list_inbox`.
+Tools: `capture` (note, task, link or text into the Inbox), `search`, `get_item`, `list_inbox`, `delete` (to the trash).
 
 ## Develop
 

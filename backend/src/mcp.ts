@@ -44,7 +44,21 @@ const ListInbox = Tool.make("list_inbox", {
   success: Schema.Struct({ items: Schema.Array(Item) })
 })
 
-const NookTools = Toolkit.make(Capture, Search, GetItem, ListInbox)
+const Delete = Tool.make("delete", {
+  description: "Delete an item (moves it to the trash, like deleting in the apps).",
+  parameters: Schema.Struct({ id: Schema.String }),
+  success: IdResult,
+  failure: Failure
+}).annotate(Tool.Destructive, true).annotate(Tool.Idempotent, true)
+
+// Without hints every tool reads as destructive, so clients would ask before a search.
+const NookTools = Toolkit.make(
+  Capture.annotate(Tool.Destructive, false),
+  Search.annotate(Tool.Readonly, true),
+  GetItem.annotate(Tool.Readonly, true),
+  ListInbox.annotate(Tool.Readonly, true),
+  Delete
+)
 
 /** Creates an Inbox item for an agent capture. */
 const create = Effect.fn("create")(function*(fields: Pick<Item, "kind" | "title" | "body" | "meta" | "quadrant">) {
@@ -91,7 +105,14 @@ const ToolHandlers = NookTools.toLayer(Effect.gen(function*() {
       const item = yield* store.getItem(id).pipe(Effect.catchTag("NotFound", notFound))
       return { ...item, backlinks: [...(yield* store.backlinks(id))] }
     }),
-    list_inbox: () => Effect.map(store.inbox, (items) => ({ items }))
+    list_inbox: () => Effect.map(store.inbox, (items) => ({ items })),
+    delete: Effect.fn(function*({ id }) {
+      const item = yield* store.getItem(id).pipe(Effect.catchTag("NotFound", notFound))
+      if (item.deletedAt !== null) return { id }
+      const now = yield* Clock.currentTimeMillis
+      yield* store.putItem({ ...item, deletedAt: now, updatedAt: now }, { force: true })
+      return { id }
+    })
   })
 }))
 
