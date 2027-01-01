@@ -3,7 +3,7 @@ import type { Item } from "./domain.ts"
 // Mirrors apple/NookKit/Sources/NookKit/LinkCleaner.swift; keep the two lists the same.
 const always = new Set([
   "fbclid", "gclid", "dclid", "gbraid", "wbraid", "msclkid", "mc_cid", "mc_eid", "igsh", "igshid",
-  "ref", "ref_src", "_hsenc", "_hsmi", "mkt_tok", "yclid", "twclid", "li_fat_id", "vero_id", "__s"
+  "ref", "ref_src", "_hsenc", "_hsmi", "mkt_tok", "yclid", "twclid", "li_fat_id", "vero_id", "__s", "_bhlid"
 ])
 const prefixes = ["utm_", "oly_"]
 /** Share tracking only these sites add, where the same name may mean something elsewhere. */
@@ -13,13 +13,16 @@ const bySite: ReadonlyArray<{ hosts: ReadonlyArray<string>; names: ReadonlyArray
   { hosts: ["x.com", "twitter.com"], names: ["s", "t"] }
 ]
 
-const hostOf = (link: string) => {
+const parse = (link: string) => {
   try {
-    return new URL(link).hostname.toLowerCase()
+    const u = new URL(link)
+    return { host: u.hostname.toLowerCase(), path: u.pathname }
   } catch {
-    return ""
+    return { host: "", path: "" }
   }
 }
+
+const onSite = (host: string, domains: ReadonlyArray<string>) => domains.some((d) => host === d || host.endsWith(`.${d}`))
 
 const decode = (s: string) => {
   try {
@@ -39,10 +42,10 @@ export const cleanLink = (link: string): string => {
   // No query, or the `?` is inside the fragment.
   if (q === -1 || (h !== -1 && h < q)) return link
   const hash = h === -1 ? link.length : h
-  const host = hostOf(link)
-  const siteNames = new Set(
-    bySite.filter((s) => s.hosts.some((d) => host === d || host.endsWith(`.${d}`))).flatMap((s) => s.names)
-  )
+  const { host, path } = parse(link)
+  // X adds random share tokens (`a=`, `2A=`, …) to posts; a post needs no query at all.
+  if (onSite(host, ["x.com", "twitter.com"]) && path.includes("/status/")) return link.slice(0, q) + link.slice(hash)
+  const siteNames = new Set(bySite.filter((s) => onSite(host, s.hosts)).flatMap((s) => s.names))
   const kept = link.slice(q + 1, hash).split("&").filter((pair) => {
     if (pair === "") return false
     const name = decode(pair.split("=", 1)[0]!).toLowerCase()
