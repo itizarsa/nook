@@ -275,6 +275,27 @@ final class NookMacUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["saved.https://example.com/nook-clip"].waitForExistence(timeout: 5))
     }
 
+    func testRightClickOpensTheCustomMenu() {
+        let row = app.descendants(matching: .any)["task.Pay electricity bill"].firstMatch
+        require(row)
+        row.rightClick()
+        let done = app.buttons["menu.Mark as Done"].firstMatch
+        require(done)
+        XCTAssertFalse(app.menuItems["Mark as Done"].exists, "not the system menu")
+        require(app.buttons["menu.Delete"])
+        let shot = XCTAttachment(screenshot: app.descendants(matching: .any)["item-menu"].firstMatch.screenshot())
+        shot.name = "item-menu"
+        shot.lifetime = .keepAlways
+        add(shot)
+        // esc closes it.
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+        row.rightClick()
+        require(done)
+        done.click()
+        waitFor("nav.matrix", toBe: "13")
+    }
+
     func testLinkPeekKeepsItsActionsInTheBar() {
         let saved = app.buttons["scope.saved"].firstMatch
         require(saved)

@@ -174,7 +174,7 @@ struct TaskRow: View {
             }
             ForEach(item.tags, id: \.self) { TagChip(tag: $0) }
         }
-        .contextMenu { ItemMenu(item: item) }
+        .itemMenu(item)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("task.\(item.title)")
     }
@@ -189,7 +189,7 @@ struct SavedRow: View {
             RowText(title: item.title, sub: sub, agent: item.capturedByAgent)
             ForEach(item.tags, id: \.self) { TagChip(tag: $0) }
         }
-        .contextMenu { ItemMenu(item: item) }
+        .itemMenu(item)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("saved.\(item.title)")
     }

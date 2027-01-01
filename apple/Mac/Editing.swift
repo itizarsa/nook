@@ -92,60 +92,6 @@ struct ClickToEdit<Rendered: View>: View {
     }
 }
 
-/// The right-click menu for any item: open, copy, done, quadrant, Inbox and delete.
-struct ItemMenu: View {
-    @Environment(NookModel.self) var model
-    @Environment(UIState.self) var ui
-    let item: Item
-    var showOpen = true
-
-    var body: some View {
-        if showOpen {
-            Button("Open", systemImage: "rectangle.portrait.on.rectangle.portrait") { withAnimation(Motion.snappy) { ui.show(item.id, model: model) } }
-        }
-        if item.kind == .link, let url = item.url.flatMap(URL.init(string:)) {
-            Button("Open in Browser", systemImage: "safari") { openExternally(url) }
-            Button("Copy Link", systemImage: "link") { copy(url.absoluteString) }
-        }
-        Button("Copy Text", systemImage: "doc.on.doc") { copy(item.body.isEmpty ? item.title : "\(item.title)\n\n\(item.body)") }
-        if item.kind == .task {
-            Divider()
-            Button(item.isDone ? "Mark as Not Done" : "Mark as Done", systemImage: item.isDone ? "circle" : "checkmark.circle") { model.toggleDone(item) }
-            Menu("Move to", systemImage: "square.grid.2x2") {
-                ForEach(Quadrant.allCases.filter { $0 != item.quadrant }, id: \.self) { q in
-                    Button(q.name) { withAnimation(Motion.land) { model.setQuadrant(item.id, q) } }
-                }
-            }
-            Menu("Schedule", systemImage: "calendar") {
-                Button("Today, next free half hour") { model.schedule(item.id, at: nextHalfHour()) ; ui.toast("Scheduled") }
-                Button("Tomorrow at 09:00") {
-                    let cal = model.calendar
-                    let tomorrow = cal.date(byAdding: .day, value: 1, to: Date()).flatMap { cal.date(bySettingHour: 9, minute: 0, second: 0, of: $0) }
-                    model.schedule(item.id, at: tomorrow)
-                    ui.toast("Scheduled")
-                }
-                if model.snapshot.scheduled[item.id] != nil {
-                    Divider()
-                    Button("Clear Schedule") { model.schedule(item.id, at: nil) }
-                }
-            }
-        }
-        if item.inboxAt != nil {
-            Button("Move out of Inbox", systemImage: "tray.and.arrow.up") { model.file(item.id); ui.toast("Moved out of Inbox") }
-        }
-        Divider()
-        Button("Delete", systemImage: "trash", role: .destructive) { ui.delete(item.id, model: model) }
-    }
-
-    func moveKind(_ kind: Kind) { ui.move(item.id, to: kind, model: model) }
-
-    func copy(_ s: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(s, forType: .string)
-        ui.toast("Copied")
-    }
-}
-
 /// The next half hour from now, as the Today pill picks.
 func nextHalfHour(_ now: Date = Date(), calendar: Calendar = .current) -> Date {
     let c = calendar.dateComponents([.hour, .minute], from: now)

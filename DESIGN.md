@@ -193,7 +193,9 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
 - **Editing**: clicking a row opens its peek, never the browser. Titles edit in place; a note, text or day note
   turns into an editor on click and saves when focus leaves. Every item row and card has a right-click menu: Open,
   Open in Browser and Copy Link (links), Copy Text, Mark as Done, Move to and Schedule (tasks), Move to Notes
-  (text), Move out of Inbox, Delete; native menus, each item with an SF Symbol.
+  (text), Move out of Inbox, Delete. Not the system menu: a raised card (line border, 9pt radius, shadow) at the
+  click point, SF Symbol per action, shortcut hints right-aligned, Delete in red after a rule; ↑↓ ↵ and esc work, and
+  VoiceOver reaches the same actions.
 - **Capture panel** (File ▸ Quick Capture Panel): a 680pt frosted (`.hudWindow`) panel. Destination pill on the
   trailing edge, chips for ↵ Inbox, ⌘1 Do, ⌘2 Plan, ⌘T Today, ⌘N Note (Today adds a 30-minute block at the next free
   half hour; Note files a note in Notes, first line as its title). A clipboard URL or image is offered ("Clipboard URL

@@ -222,7 +222,7 @@ struct MatrixTaskRow: View {
         .animation(Motion.pick(Motion.snappy, reduce: reduceMotion), value: moving)
         .contentShape(Rectangle())
         .onTapGesture { withAnimation(Motion.snappy) { ui.highlight = task.id; ui.selection = ui.selection == task.id ? nil : task.id } }
-        .contextMenu { ItemMenu(item: task) }
+        .itemMenu(task)
         .gesture(
             DragGesture(minimumDistance: 4, coordinateSpace: .named("matrix"))
                 .onChanged { v in
@@ -376,7 +376,7 @@ struct NoteCard: View {
         }
         .buttonStyle(.plain)
         .onHover { h in withAnimation(Motion.snappy) { hover = h } }
-        .contextMenu { ItemMenu(item: note) }
+        .itemMenu(note)
         .accessibilityLabel(note.title)
         .accessibilityIdentifier("note.\(note.title)")
     }
@@ -563,7 +563,7 @@ struct LibraryCard: View {
         } label: { card }
         .buttonStyle(.plain)
         .onHover { h in withAnimation(Motion.snappy) { hover = h } }
-        .contextMenu { ItemMenu(item: item) }
+        .itemMenu(item)
         .accessibilityLabel(item.title)
         .accessibilityValue(libraryMeta(item))
         .accessibilityAddTraits(selected ? .isSelected : [])
