@@ -127,6 +127,11 @@ struct ItemCommandsMenu: View {
     var body: some View {
         let item = ui.target(model)
         let task = item?.kind == .task ? item : nil
+        let link = item?.kind == .link ? item?.url.flatMap(URL.init(string:)) : nil
+        Button("Open in Browser") { if let link { openExternally(link) } }
+            .keyboardShortcut("o", modifiers: .command)
+            .disabled(link == nil)
+        Divider()
         Button(task?.isDone == true ? "Mark as Not Done" : "Mark as Done") { if let task { model.toggleDone(task) } }
             .keyboardShortcut("d", modifiers: .command)
             .disabled(task == nil)

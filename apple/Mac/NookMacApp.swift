@@ -181,6 +181,8 @@ final class UIState {
     /// Bumped by ⌘N to focus the floating capture bar.
     var captureFocus = 0
     var libraryKind: Kind?
+    /// The link whose URL field is open, from the peek's Edit URL button.
+    var editingURL: String?
     /// The tag the tag screen shows.
     var tag: String?
     var paletteOpen = false

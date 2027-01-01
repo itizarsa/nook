@@ -52,7 +52,6 @@ struct DetailPanel: View {
     @Environment(UIState.self) var ui
     let item: Item
 
-    @State var editingURL: String?
     @State var file: URL?
     @State var image: NSImage?
     @State var player: AVPlayer?
@@ -80,9 +79,13 @@ struct DetailPanel: View {
                         TimeChip(text: "\(hourText(b.startMin))–\(hourText(b.endMin))", quadrant: q)
                     }
                     if item.kind != .task { TagChip(text: item.kind.rawValue.capitalized) }
+                    if item.kind == .link, let url = item.url {
+                        Text(item.siteName ?? url).font(.system(size: 12)).foregroundStyle(Theme.ink3).lineLimit(1)
+                            .accessibilityIdentifier("detail.site")
+                    }
                 }
                 TagEditor(item: item).id(item.id)
-                if item.kind == .link, let url = item.url { linkActions(url) }
+                if item.kind == .link, let url = item.url { linkBody(url) }
                 ClickToEdit(text: item.body, placeholder: item.kind == .text ? "Add text" : "Add a note",
                             size: item.kind == .text ? 14 : 13.5, itemID: item.id, save: { model.edit(item.id, title: item.title, body: $0) }) {
                     Text(mentionText(item.body)).font(.system(size: item.kind == .text ? 14 : 13.5))
@@ -134,45 +137,14 @@ struct DetailPanel: View {
         ui.toast("Moved out of Inbox")
     }
 
-    func linkActions(_ url: String) -> some View {
-        let link = URL(string: url)
-        return VStack(alignment: .leading, spacing: 10) {
+    /// The preview and, while Edit URL is on, the URL field. Open, copy, edit and refresh are in the bar above.
+    func linkBody(_ url: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if ui.editingURL == item.id {
+                URLField(item: item, url: url)
+            }
             LinkPreview(item: item)
-            Label(item.meta["siteName"]?.stringValue.flatMap { $0.isEmpty ? nil : $0 } ?? link?.host() ?? url, systemImage: "link")
-                .font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.cobalt).lineLimit(1)
-                .accessibilityIdentifier("detail.site")
-            Button { if let link { openExternally(link) } } label: {
-                Label("Open in Browser", systemImage: "safari").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.white)
-                    .padding(.horizontal, 12).frame(height: 28)
-                    .background(Theme.cobalt, in: Capsule())
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .disabled(link == nil)
-            .accessibilityIdentifier("detail.open")
-            if let editingURL {
-                TextField("URL", text: Binding(get: { editingURL }, set: { self.editingURL = $0 }))
-                    .textFieldStyle(.roundedBorder).font(.system(size: 12.5))
-                    .onSubmit { model.setURL(item.id, editingURL); self.editingURL = nil; ui.toast("Link updated") }
-                    .onExitCommand { self.editingURL = nil }
-                    .accessibilityIdentifier("detail.url.field")
-            }
-            HStack(spacing: 6) {
-                Button { editingURL = editingURL == nil ? url : nil } label: { chip("Edit URL", "pencil") }
-                    .buttonStyle(.plain).accessibilityIdentifier("detail.url.edit")
-                Button { model.refreshPreview(item.id); ui.toast("Refreshing preview") } label: { chip("Refresh preview", "arrow.clockwise") }
-                    .buttonStyle(.plain).help("Ask the server to fetch the page's preview again")
-                    .accessibilityIdentifier("detail.preview.refresh")
-            }
         }
-    }
-
-    func chip(_ title: String, _ icon: String) -> some View {
-        Label(title, systemImage: icon)
-            .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink2)
-            .padding(.horizontal, 10).frame(height: 26)
-            .background(Theme.subtle, in: Capsule())
-            .contentShape(Capsule())
     }
 
     @ViewBuilder var media: some View {
@@ -215,7 +187,8 @@ struct DetailPanel: View {
     }
 
     func loadMedia() async {
-        file = nil; image = nil; player = nil; loaded = false; editingURL = nil
+        file = nil; image = nil; player = nil; loaded = false
+        if ui.editingURL != item.id { ui.editingURL = nil }
         guard item.kind == .image || item.kind == .video else { loaded = true; return }
         defer { loaded = true }
         guard let src = await model.mediaFile(for: item) else { return }
@@ -292,4 +265,71 @@ struct LinkedCard: View {
         .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
         .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
     }
+}
+
+/// The link's URL, edited in place: ↵ saves, esc leaves it.
+struct URLField: View {
+    @Environment(NookModel.self) var model
+    @Environment(UIState.self) var ui
+    let item: Item
+    @State var text: String
+    @FocusState var focused: Bool
+
+    init(item: Item, url: String) {
+        self.item = item
+        _text = State(initialValue: url)
+    }
+
+    var body: some View {
+        TextField("URL", text: $text)
+            .textFieldStyle(.roundedBorder).font(.system(size: 12.5))
+            .focused($focused)
+            .onSubmit {
+                model.setURL(item.id, text.trimmingCharacters(in: .whitespaces))
+                ui.editingURL = nil
+                ui.toast("Link updated")
+            }
+            .onExitCommand { ui.editingURL = nil }
+            .onAppear { focused = true }
+            .accessibilityIdentifier("detail.url.field")
+    }
+}
+
+/// Open in browser, copy, edit URL and refresh preview for a link, as compact glyph buttons for the peek's bar and
+/// a full page's top bar.
+struct LinkActions: View {
+    @Environment(NookModel.self) var model
+    @Environment(UIState.self) var ui
+    let item: Item
+
+    var body: some View {
+        let url = item.url.flatMap(URL.init(string:))
+        HStack(spacing: 2) {
+            IconButton(icon: "safari", help: "Open in Browser (⌘O)", id: "detail.open") { if let url { openExternally(url) } }
+                .disabled(url == nil)
+            IconButton(icon: "link", help: "Copy Link", id: "detail.copy") { if let url { copyToPasteboard(url.absoluteString, ui: ui) } }
+                .disabled(url == nil)
+            IconButton(icon: "pencil", help: "Edit URL", id: "detail.url.edit") {
+                ui.editingURL = ui.editingURL == item.id ? nil : item.id
+            }
+            IconButton(icon: "arrow.clockwise", help: "Refresh preview", id: "detail.preview.refresh") {
+                model.refreshPreview(item.id)
+                ui.toast("Refreshing preview")
+            }
+        }
+    }
+}
+
+extension Item {
+    /// A link's site: its page's name, else the host.
+    var siteName: String? {
+        if let name = meta["siteName"]?.stringValue, !name.isEmpty { return name }
+        return url.flatMap(URL.init(string:))?.host()
+    }
+}
+
+@MainActor func copyToPasteboard(_ s: String, ui: UIState) {
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(s, forType: .string)
+    ui.toast("Copied")
 }

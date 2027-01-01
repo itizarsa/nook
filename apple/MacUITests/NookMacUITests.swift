@@ -275,6 +275,22 @@ final class NookMacUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["saved.https://example.com/nook-clip"].waitForExistence(timeout: 5))
     }
 
+    func testLinkPeekKeepsItsActionsInTheBar() {
+        let saved = app.buttons["scope.saved"].firstMatch
+        require(saved)
+        saved.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        app.descendants(matching: .any)["saved.Rules of Durable Objects"].firstMatch.click()
+        require(app.descendants(matching: .any)["detail-panel"])
+        for id in ["detail.open", "detail.copy", "detail.preview.refresh", "detail.site"] {
+            require(app.descendants(matching: .any)[id])
+        }
+        let edit = app.buttons["detail.url.edit"].firstMatch
+        require(edit)
+        waitUntilStill(edit)
+        edit.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        require(app.textFields["detail.url.field"])
+    }
+
     func testCommandKOpensTheChosenNote() {
         app.typeKey("k", modifierFlags: .command)
         let field = app.textFields["palette.input"]

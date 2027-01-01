@@ -158,8 +158,9 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
   click on the dim). On the Inbox it offers up to three of the owner's tags as one-click chips when the on-device model
   suggests them; it never applies a tag itself. There is no side panel.
 - **Detail**: in the peek or on a page; tags edit in place under the chips; a task's schedule row has a date picker and
-  a length menu; a link has Edit URL and Refresh preview (rewrites the item without `previewAt`, so the server fetches
-  it again).
+  a length menu; a link shows its site beside the kind chip, and the peek's bar (a page's top bar) carries glyph
+  buttons for Open in Browser (⌘O), Copy Link, Edit URL and Refresh preview (rewrites the item without `previewAt`, so
+  the server fetches it again).
 - **Deleting**: Delete (detail, right-click) and Clear act at once, no dialog. The toast's Undo and
   Edit ▸ Undo Delete (⌘Z) restore it.
 - **Matrix**: one continuous 2×2 plane with axis labels (urgent → , important ↑) and a crosshair. The four quadrants

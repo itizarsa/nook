@@ -65,6 +65,10 @@ struct PeekSheet: View {
             Text(ui.screenTitle).font(.system(size: 12.5)).foregroundStyle(Theme.ink3).lineLimit(1)
                 .accessibilityIdentifier("peek.where")
             Spacer(minLength: 8)
+            if item.kind == .link {
+                LinkActions(item: item)
+                Rectangle().fill(Theme.line).frame(width: 1, height: 16).padding(.horizontal, 6)
+            }
             IconButton(icon: "chevron.up", help: "Previous", id: "peek.prev") { step(-1) }
                 .disabled((position ?? 0) <= 0)
             if let position {
