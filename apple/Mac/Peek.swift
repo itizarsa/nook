@@ -153,7 +153,9 @@ struct IconButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: icon).font(.system(size: 12, weight: .semibold))
+            // Fit every glyph to one box, so wide symbols (safari, tray, trash) match thin ones (chevrons).
+            Image(systemName: icon).resizable().scaledToFit().fontWeight(.semibold)
+                .frame(width: glyph, height: glyph)
                 .foregroundStyle(hover && enabled ? Theme.ink : Theme.ink2)
                 .frame(width: 28, height: 28)
                 .background(hover && enabled ? Theme.subtle : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
@@ -189,6 +191,9 @@ struct IconButton: View {
         .accessibilityLabel(help)
         .accessibilityIdentifier(id)
     }
+
+    /// Thin glyphs look bigger at the same box, so they get a smaller one.
+    var glyph: CGFloat { icon.hasPrefix("chevron") || icon == "xmark" ? 10 : 14 }
 }
 
 extension Item {
