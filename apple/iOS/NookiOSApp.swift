@@ -123,8 +123,6 @@ struct RootTabs: View {
             let d = UserDefaults.standard
             if let t = d.string(forKey: "nookTab").flatMap(PhoneTab.init(rawValue:)) { router.tab = t }
             if let a = d.string(forKey: "nookAppearance") { scheme = a == "dark" ? .dark : .light }
-            // Every UI test starts with the day plan closed, whatever a previous run left.
-            if d.bool(forKey: "uitest") { d.removeObject(forKey: "inboxTodayOpen") }
             #endif
         }
     }

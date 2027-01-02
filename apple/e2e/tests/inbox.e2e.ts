@@ -58,6 +58,8 @@ test('the Inbox holds the day plan, with no Today tab', async ({ app, screen }) 
   await expect(screen.getByTestId('section.today')).toBeVisible();
   await expect(screen.getByTestId('today.left')).toBeVisible();
   await screen.getByTestId('today.toggle').tap();
+  // Late in the day the timeline reaches to now and can push the day note below the fold.
+  await screen.scrollUntilVisible(screen.getByTestId('today.note'));
   await expect(screen.getByTestId('today.note')).toBeVisible();
   await expect(screen.getByTestId('today')).toBeVisible();
   await expect(screen.getByRole('tab', 'Tasks')).toBeVisible();

@@ -10,7 +10,9 @@ struct TodaySection: View {
     @Environment(NookModel.self) var model
     @Environment(Router.self) var router
     @Environment(\.accessibilityReduceMotion) var reduceMotion
-    @AppStorage("inboxTodayOpen") var open = false
+    // UI tests keep it in the suite each launch wipes, so every test starts closed, whatever the last one left.
+    @AppStorage("inboxTodayOpen", store: ProcessInfo.processInfo.arguments.contains("-uitest") ? UserDefaults(suiteName: "nook.uitest") : nil)
+    var open = false
     @State var editingNote = false
     @State var noteText = ""
     @State var notePicker = MentionPicker()
