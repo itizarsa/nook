@@ -72,6 +72,7 @@ targets:
     sources:
       - Share
       - Shared/Theme.swift
+      - Shared/Source.swift
       - Shared/NoteViews.swift
       - Shared/DestinationPills.swift
       - Shared/Controls.swift

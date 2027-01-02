@@ -582,7 +582,7 @@ struct LibraryCard: View {
         .onHover { h in withAnimation(Motion.snappy) { hover = h } }
         .itemMenu(item)
         .accessibilityLabel(item.title)
-        .accessibilityValue(libraryMeta(item))
+        .accessibilityValue(RowMeta(item).label)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("library.card.\(item.title)")
     }
@@ -601,7 +601,7 @@ struct LibraryCard: View {
                 if item.kind == .image || item.kind == .video || (item.kind == .link && item.previewImage != nil) {
                     Text(item.title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1)
                 }
-                Text(libraryMeta(item)).font(.system(size: 12)).foregroundStyle(Theme.ink3).lineLimit(1)
+                SourceLine(item: item, showsNote: false)
                     .accessibilityIdentifier("library.meta")
             }
             // Two lines' height for every kind, so a grid row's cards line up.

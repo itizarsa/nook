@@ -41,22 +41,22 @@ public enum SampleData {
         }
 
         // Saved
-        let durable = add(Item(kind: .link, title: "Rules of Durable Objects", body: "developers.cloudflare.com · from iPhone",
+        let durable = add(Item(kind: .link, title: "Rules of Durable Objects", body: "Read before the sync rewrite",
                                meta: ["url": .string("https://developers.cloudflare.com/durable-objects/best-practices/rules-of-durable-objects/"), "siteName": .string("developers.cloudflare.com"), "tags": .array([.string("nook")]),
                                       "image": .string("https://developers.cloudflare.com/durable-objects/best-practices/rules-of-durable-objects/og.png?v=238433fba2f60d80"),
                                       "description": .string("Design guidelines for building correct and effective Durable Objects applications, covering when and how to use them.")],
                                inboxAt: t - min, createdAt: t - min))
-        let whiteboard = add(Item(kind: .image, title: "Whiteboard: inbox triage flow", body: "Photo · 2.4 MB · full copy",
+        let whiteboard = add(Item(kind: .image, title: "Whiteboard: inbox triage flow",
                                   meta: ["mediaKey": .string("sample/whiteboard"), "mime": .string("image/jpeg"), "bytes": .number(2_400_000), "tags": .array([.string("nook")])],
                                   inboxAt: t - 2 * min, createdAt: t - 2 * min))
-        _ = add(Item(kind: .video, title: "WWDC26: Fluid Navigation in SwiftUI", body: "Video · 24:10 · full copy",
+        _ = add(Item(kind: .video, title: "WWDC26: Fluid Navigation in SwiftUI",
                      meta: ["mediaKey": .string("sample/wwdc"), "mime": .string("video/mp4"), "bytes": .number(310_000_000), "durationMs": .number(1_450_000), "tags": .array([.string("swift")])],
                      inboxAt: t - 3 * min, createdAt: t - 3 * min))
         _ = add(Item(kind: .text, title: "“Ship the smallest thing that answers the question.”", body: "Captured via Claude MCP · 09:18",
                      meta: ["source": .string("Claude MCP"), "tags": .array([.string("notes")])], inboxAt: t - 4 * min, createdAt: t - 4 * min))
 
         // Library only
-        _ = add(Item(kind: .image, title: "Electricity bill, December", body: "612 KB", meta: ["mediaKey": .string("sample/bill"), "mime": .string("image/jpeg"), "bytes": .number(612_000)], createdAt: t - 10 * min))
+        _ = add(Item(kind: .image, title: "Electricity bill, December", meta: ["mediaKey": .string("sample/bill"), "mime": .string("image/jpeg"), "bytes": .number(612_000)], createdAt: t - 10 * min))
         _ = add(Item(kind: .link, title: "alchemy.run: Infrastructure as Effects", meta: ["url": .string("https://alchemy.run"), "siteName": .string("alchemy.run"), "tags": .array([.string("nook")]),
                                                                                    "image": .string("https://alchemy.run/og/index.webp")], createdAt: t - 11 * min))
         _ = add(Item(kind: .link, title: "Swift Testing: write and run tests", meta: ["url": .string("https://developer.apple.com/xcode/swift-testing/"), "siteName": .string("developer.apple.com"),

@@ -304,11 +304,11 @@ struct EmptyRow: View {
     }
 }
 
-/// The square leading a saved row:a drawn thumbnail for images and video, else the kind's symbol.
+/// The square leading a saved row: the picture, else a post author's initials, else a globe or the kind's symbol.
 struct KindThumb: View {
     let item: Item
     var width: CGFloat = 36
-    var height: CGFloat = 34
+    var height: CGFloat = 36
 
     var body: some View {
         Group {
@@ -319,6 +319,14 @@ struct KindThumb: View {
                 AsyncImage(url: item.previewImage) { image in
                     image.resizable().scaledToFill()
                 } placeholder: { Theme.subtle }
+            case .link:
+                // No picture: a post's author, else a globe.
+                if let author = item.postAuthor {
+                    Monogram(name: author)
+                } else {
+                    Image(systemName: "globe").font(.system(size: 15)).foregroundStyle(Theme.ink2)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.chip)
+                }
             default:
                 let agent = item.capturedByAgent
                 Image(systemName: Theme.symbol(item.kind))
@@ -703,19 +711,6 @@ enum Clock {
 
 func hourText(_ minutes: Int) -> String { String(format: "%02d:%02d", minutes / 60, minutes % 60) }
 
-/// "Image · 2.4 MB · full copy", or the site for links, without repeating the kind.
-func libraryMeta(_ item: Item) -> String {
-    let kind = item.kind.rawValue.capitalized
-    let sub = item.subtitle
-    if !sub.isEmpty {
-        let first = sub.components(separatedBy: " · ").first ?? ""
-        return ["Image", "Photo", "Video", "Link", "Text", "Note"].contains(first) ? sub : "\(kind) · \(sub)"
-    }
-    if let site = item.meta["siteName"]?.stringValue { return "Link · \(site)" }
-    if let source = item.meta["source"]?.stringValue { return "\(kind) · from \(source)" }
-    return kind
-}
-
 extension Date {
     var longDay: String { formatted(.dateTime.weekday(.wide).day().month(.wide)) }
 }
@@ -785,17 +780,6 @@ struct LinkPreview: View {
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens the link")
         .accessibilityIdentifier("detail.preview")
-    }
-}
-
-extension Item {
-    /// A link's own text without lines that only repeat its URL (imports wrote `## <url>`).
-    var linkNote: String {
-        guard kind == .link, let url else { return body }
-        let bare = { (s: String) in s.trimmingCharacters(in: CharacterSet(charactersIn: "# <>").union(.whitespaces)) }
-        return body.split(separator: "\n", omittingEmptySubsequences: false)
-            .filter { bare(String($0)) != url && bare(String($0)) != url.trimmingCharacters(in: CharacterSet(charactersIn: "/")) }
-            .joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 

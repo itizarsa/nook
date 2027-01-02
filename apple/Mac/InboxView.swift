@@ -160,7 +160,6 @@ struct RowText: View {
     let sub: String
     var done = false
     var linked = false
-    var agent = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -175,10 +174,7 @@ struct RowText: View {
                 }
             }
             if !sub.isEmpty {
-                HStack(spacing: 6) {
-                    if agent { Circle().fill(Theme.live).frame(width: 5.5, height: 5.5) }
-                    Text(sub).font(.system(size: 12)).foregroundStyle(Theme.ink3).lineLimit(1)
-                }
+                Text(sub).font(.system(size: 12)).foregroundStyle(Theme.ink3).lineLimit(1)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -205,23 +201,26 @@ struct TaskRow: View {
     }
 }
 
+/// A saved item: its picture, its title over where it came from and its note, then up to two tags and when it was saved.
 struct SavedRow: View {
     @Environment(NookModel.self) var model
     let item: Item
     var body: some View {
         RowShell(id: item.id, vertical: 7) {
             KindThumb(item: item)
-            RowText(title: item.title, sub: sub, agent: item.capturedByAgent)
-            ForEach(item.tags, id: \.self) { TagChip(tag: $0) }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.displayTitle).font(.system(size: 13.5, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1)
+                SourceLine(item: item)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            ForEach(item.tags.prefix(2), id: \.self) { TagChip(tag: $0) }
+            Text(model.isFetching && item.awaitsPreview ? "Now" : savedDate(item))
+                .font(.mono(11.5)).foregroundStyle(Theme.ink3).lineLimit(1)
+                .frame(minWidth: 46, alignment: .trailing)
         }
         .itemMenu(item)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("saved.\(item.title)")
-    }
-
-    var sub: String {
-        if item.kind == .note { return model.snippet(item) }
-        return item.subtitle.isEmpty || item.subtitle == item.title ? libraryMeta(item) : item.subtitle
     }
 }
 

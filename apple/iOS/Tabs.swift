@@ -283,15 +283,12 @@ struct LibraryTab: View {
                 Section {
                     ForEach(items) { item in
                         NavigationLink(value: ItemRoute(id: item.id)) {
-                            HStack(spacing: 12) {
-                                KindThumb(item: item, width: 44, height: 42)
-                                PhoneRowText(title: item.title, sub: libraryMeta(item), agent: item.capturedByAgent)
-                            }
+                            PhoneSavedRow(item: item)
                             .accessibilityElement(children: .combine)
                         }
-                        .listRowBackground(Theme.surface)
                         .rowMenu(item)
                         .accessibilityIdentifier("library.\(item.title)")
+                        .listRowBackground(Theme.surface)
                     }
                     if items.isEmpty {
                         Text("Nothing here yet. Share links, images, videos or text into Nook to keep a full copy.")

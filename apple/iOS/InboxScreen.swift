@@ -65,18 +65,15 @@ struct InboxScreen: View {
                 if scope != .todo {
                     Section {
                         ForEach(inbox.saved) { item in
-                            let row = HStack(spacing: 12) {
-                                KindThumb(item: item)
-                                PhoneRowText(title: item.title, sub: item.subtitle.isEmpty ? libraryMeta(item) : plainText(item.subtitle), agent: item.capturedByAgent)
-                            }
+                            let row = PhoneSavedRow(item: item)
                             if selecting {
                                 row.listRowBackground(Theme.surface).tag(item.id).accessibilityElement(children: .combine).accessibilityIdentifier("saved.\(item.title)")
                             } else {
                                 // Notes push their note screen; links, media and text their detail.
                                 NavigationLink(value: ItemRoute(id: item.id)) { row }
-                                .listRowBackground(Theme.surface)
                                 .rowMenu(item)
                                 .accessibilityIdentifier("saved.\(item.title)")
+                                .listRowBackground(Theme.surface)
                             }
                         }
                         if inbox.saved.isEmpty {
@@ -221,21 +218,38 @@ struct PhoneRowText: View {
     let title: String
     let sub: String
     var done = false
-    var agent = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.system(size: 15.5, weight: .medium)).foregroundStyle(done ? Theme.ink3 : Theme.ink)
                 .strikethrough(done, color: Theme.ink3).lineLimit(2)
             if !sub.isEmpty {
-                HStack(spacing: 6) {
-                    if agent { Circle().fill(Theme.live).frame(width: 5.5, height: 5.5) }
-                    Text(sub).font(.system(size: 13)).foregroundStyle(Theme.ink3).lineLimit(1)
-                }
+                Text(sub).font(.system(size: 13)).foregroundStyle(Theme.ink3).lineLimit(1)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 3)
+    }
+}
+
+/// A saved item on the Inbox, Library and tag lists, as the Mac's `SavedRow`: picture, title over its source and note,
+/// then when it was saved. Tags stay in the detail; the row has no room for them.
+struct PhoneSavedRow: View {
+    let item: Item
+
+    var body: some View {
+        HStack(spacing: 12) {
+            KindThumb(item: item, width: 44, height: 44)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.displayTitle).font(.system(size: 15.5, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(2)
+                SourceLine(item: item, size: 13)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(savedDate(item)).font(.mono(12)).foregroundStyle(Theme.ink3).lineLimit(1)
+        }
+        .padding(.vertical, 3)
+        // Under the title; left alone, the rule starts at the first text, which can be the picture's initials.
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] + 56 }
     }
 }
 

@@ -97,8 +97,12 @@ Done tasks fill the glyph with a check. During a drag on Tasks the glyph morphs 
 ## Components
 
 - **TaskCheck / TaskRow**: glyph, title, meta (due, block, backlinks), trailing time chip and tag chip.
-- **SavedRow**: kind thumbnail (link, image, whiteboard, video, text), title, `libraryMeta` (host or size,
-  never the kind repeated), and a green dot for agent captures.
+- **SavedRow**: thumbnail (the picture, else a post author's initials, else a globe), title, `SourceLine`, then up to
+  two tags and the saved date in mono. The iPhone's `PhoneSavedRow` is the same without tags.
+- **SourceLine**: where an item came from, then its note. One rule (`RowMeta`) for rows on both apps and Library cards:
+  favicon and host for a page (never the site's own name for itself), X's mark and the author for a post, kind symbol
+  and kind for the rest. The note follows a pencil in `ink-2`, so it can't pass for a site. While a link waits for its
+  details the title is its short address and the line says "Fetching details". Agent captures keep their green dot.
 - **SectionRule**: eyebrow plus count, hairline rule.
 - **Timeline**: hour rows in mono, block cards with a quadrant edge, a Do-red now-line with a mono time badge.
   It spans 08:00–18:00, widened to the day's earliest and latest blocks and the current time. Tapping a task's

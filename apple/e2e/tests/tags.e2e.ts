@@ -14,6 +14,7 @@ test('an item detail adds and removes tags', async ({ app, screen }) => {
   await app.open();
 
   await screen.getByLabel('Library').tap();
+  await screen.scrollTo('bottom');
   await screen.getByTestId('library.SideStore: install guide').tap();
   await screen.getByTestId('tags.add').fill('reading');
   await screen.getByTestId('tags.add').press('Enter');

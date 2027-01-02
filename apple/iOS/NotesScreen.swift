@@ -41,9 +41,9 @@ struct NotesTab: View {
                 Section {
                     ForEach(notes) { note in
                         NavigationLink(value: ItemRoute(id: note.id)) { NoteListRow(note: note) }
-                            .listRowBackground(Theme.surface)
                             .rowMenu(note)
                             .accessibilityIdentifier("note.\(note.title)")
+                            .listRowBackground(Theme.surface)
                     }
                     if notes.isEmpty {
                         Text(all.isEmpty ? "No notes yet. Capture one from the Inbox." : "No notes match “\(q)”.")

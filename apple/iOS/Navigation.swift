@@ -151,7 +151,7 @@ struct SearchSheet: View {
                             } else {
                                 KindThumb(item: item)
                             }
-                            PhoneRowText(title: item.title, sub: item.kind.rawValue.capitalized, done: item.isDone)
+                            PhoneRowText(title: item.displayTitle, sub: item.kind == .task ? "Task" : RowMeta(item).label, done: item.isDone)
                         }
                         .contentShape(Rectangle())
                     }
@@ -231,16 +231,13 @@ struct TagScreen: View {
                             if item.kind == .note {
                                 NoteListRow(note: item)
                             } else {
-                                HStack(spacing: 12) {
-                                    KindThumb(item: item, width: 44, height: 42)
-                                    PhoneRowText(title: item.title, sub: libraryMeta(item), agent: item.capturedByAgent)
-                                }
+                                PhoneSavedRow(item: item)
                                 .accessibilityElement(children: .combine)
                             }
                         }
-                        .listRowBackground(Theme.surface)
                         .rowMenu(item)
                         .accessibilityIdentifier("tagged.\(item.title)")
+                        .listRowBackground(Theme.surface)
                     }
                 }
                 if items.isEmpty {

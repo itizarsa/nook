@@ -142,7 +142,7 @@ public struct Store: Sendable {
     public func setURL(_ id: String, _ url: String) throws {
         let url = url.trimmingCharacters(in: .whitespacesAndNewlines)
         guard var item = try self.item(id), item.kind == .link, !url.isEmpty, item.url != url else { return }
-        for key in ["previewAt", "description", "image", "siteName", "snapshotKey"] { item.meta[key] = nil }
+        for key in ["previewAt", "description", "image", "siteName", "author", "handle", "text", "snapshotKey"] { item.meta[key] = nil }
         if item.title == item.url { item.title = url }
         item.meta["url"] = .string(url)
         if let host = URL(string: url)?.host() { item.meta["siteName"] = .string(host) }

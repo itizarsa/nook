@@ -197,8 +197,6 @@ struct IconButton: View {
 }
 
 extension Item {
-    /// Opens as a note: a note or a text entry, not a day note.
-    var isNoteLike: Bool { (kind == .note || kind == .text) && day == nil }
     /// Saved (not a task) and still in the Inbox.
     var canMoveOut: Bool { inboxAt != nil && kind != .task }
 }

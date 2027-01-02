@@ -37,7 +37,7 @@ struct ItemDetailScreen: View {
             VStack(alignment: .leading, spacing: 14) {
                 if item.kind == .image || item.kind == .video { media(item) }
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(libraryMeta(item).uppercased()).font(.mono(11, .semibold)).foregroundStyle(Theme.ink3).lineLimit(1)
+                    Text(RowMeta(item).label.uppercased()).font(.mono(11, .semibold)).foregroundStyle(Theme.ink3).lineLimit(1)
                     Text(item.title).font(.system(size: 24, weight: .bold)).tracking(-0.4).foregroundStyle(Theme.ink)
                         .textSelection(.enabled)
                         .accessibilityAddTraits(.isHeader)

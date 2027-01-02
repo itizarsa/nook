@@ -87,13 +87,13 @@ public final class NookModel {
     }
 
     /// The model the apps launch with. `-uitest` gives a fresh seeded in-memory database, no network and
-    /// no Keychain; `-uitestSignedIn` adds a fake Google login, `-uitestEmpty` skips the seed.
+    /// no Keychain; `-uitestSignedIn` adds a fake Google login, `-uitestEmpty` skips the seed,
+    /// `-uitestGallery` seeds `SampleGallery` instead.
     public static func launch(seedIfEmpty: Bool) -> NookModel {
         let args = ProcessInfo.processInfo.arguments
         do {
             if args.contains("-uitest") {
                 let db = try AppDatabase.inMemory()
-                if !args.contains("-uitestEmpty") { try SampleData.load(into: db) }
                 let secrets = MemoryStore()
                 if args.contains("-uitestSignedIn") {
                     let fake = OAuthTokens(accessToken: "uitest", refreshToken: "uitest", expiresAt: .distantFuture, email: "owner@example.com")
@@ -105,9 +105,15 @@ public final class NookModel {
                 let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("uitest", isDirectory: true)
                 try? FileManager.default.removeItem(at: tmp)
                 let captures = PendingCaptures(dir: tmp.appendingPathComponent("Captures"))
+                let media = LocalMedia(dir: tmp.appendingPathComponent("Media"))
+                if args.contains("-uitestGallery") {
+                    try SampleGallery.load(into: db, media: media)
+                } else if !args.contains("-uitestEmpty") {
+                    try SampleData.load(into: db)
+                }
                 if args.contains("-uitestCaptures") { try SampleData.captures(into: captures) }
                 return NookModel(db: db, settings: SyncSettings(secrets: secrets, defaults: defaults), networking: false,
-                                 captures: captures, media: LocalMedia(dir: tmp.appendingPathComponent("Media")))
+                                 captures: captures, media: media)
             }
             let db = try AppDatabase.onDisk()
             if seedIfEmpty, try SampleData.isEmpty(db) { try SampleData.load(into: db) }
