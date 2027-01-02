@@ -45,6 +45,9 @@ struct NookMacApp: App {
                     .keyboardShortcut("k", modifiers: .command)
                 // ⌘⇧Space is the global hotkey for the same panel.
                 Button("Quick Capture Panel") { delegate.showCapturePanel() }
+                Divider()
+                Button("Sync Now") { Task { await delegate.model.syncNow() } }
+                    .keyboardShortcut("r", modifiers: .command)
             }
             GoCommands(ui: delegate.ui)
             ItemCommands(model: delegate.model, ui: delegate.ui)

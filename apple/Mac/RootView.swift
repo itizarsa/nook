@@ -430,6 +430,16 @@ struct StatusFooter: View {
                 Text(host).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.ink2).lineLimit(1)
                 Spacer(minLength: 0)
                 SyncPill()
+                Button { Task { await model.syncNow() } } label: {
+                    Image(systemName: "arrow.triangle.2.circlepath").resizable().scaledToFit().fontWeight(.semibold)
+                        .frame(width: 11, height: 11).foregroundStyle(Theme.ink3)
+                        .frame(width: 18, height: 18).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).clickable()
+                .disabled(model.syncStatus == .syncing)
+                .help("Sync now (⌘R)")
+                .accessibilityLabel("Sync now")
+                .accessibilityIdentifier("sync.now")
                 Text("MCP").font(.mono(10, .semibold)).foregroundStyle(offline ? Theme.ink3 : Theme.live)
                     .padding(.horizontal, 5).padding(.vertical, 2)
                     .background((offline ? Theme.ink3 : Theme.live).opacity(0.12), in: RoundedRectangle(cornerRadius: 4))

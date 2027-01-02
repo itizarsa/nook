@@ -175,6 +175,14 @@ struct GroupLabel: View {
     }
 }
 
+/// Pull down on any list to sync now.
+struct PullToSync: ViewModifier {
+    @Environment(NookModel.self) var model
+    func body(content: Content) -> some View {
+        content.refreshable { await model.syncNow() }
+    }
+}
+
 extension View {
     /// Inset grouped list on Alcove paper.
     func alcoveList() -> some View {
@@ -183,6 +191,7 @@ extension View {
             .background(Theme.canvas)
             .listSectionSpacing(14)
             .environment(\.defaultMinListRowHeight, 44)
+            .modifier(PullToSync())
     }
 
     /// A header row that sits on the canvas, not in a card.

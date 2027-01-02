@@ -467,6 +467,13 @@ public final class NookModel {
         }
     }
 
+    /// A round now, for Sync Now and pull to refresh; returns when it ends.
+    public func syncNow() async {
+        guard let engine else { return configureSync() }
+        syncStatus = .syncing
+        apply(await engine.sync())
+    }
+
     func apply(_ status: SyncStatus) {
         syncStatus = status
         if status == .signedOut, signedIn { configureSync() }

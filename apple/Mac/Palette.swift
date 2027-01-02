@@ -22,7 +22,8 @@ struct Palette: View {
     /// Actions the palette runs, found by their title.
     enum Command: String, CaseIterable {
         case moveSavedOut = "Move saved out of Inbox"
-        var icon: String { "tray.and.arrow.up" }
+        case sync = "Sync now"
+        var icon: String { self == .sync ? "arrow.triangle.2.circlepath" : "tray.and.arrow.up" }
     }
 
     var query: String { text.trimmingCharacters(in: .whitespaces) }
@@ -30,6 +31,7 @@ struct Palette: View {
     func available(_ c: Command) -> Bool {
         switch c {
         case .moveSavedOut: !model.snapshot.inbox.saved.isEmpty
+        case .sync: model.connected
         }
     }
 
@@ -143,7 +145,7 @@ struct Palette: View {
     @ViewBuilder func row(_ opt: Option, selected: Bool) -> some View {
         let (icon, label, kind): (String, String, String) = switch opt {
         case .screen(let s): (s.symbol, s.title, "Screen")
-        case .command(let c): (c.icon, c.rawValue, c == .moveSavedOut ? counted(model.snapshot.inbox.saved.count, "item") : "Action")
+        case .command(let c): (c.icon, c.rawValue, c == .moveSavedOut ? counted(model.snapshot.inbox.saved.count, "item") : "⌘R")
         case .tag(let t): ("number", t.name, counted(t.count, "item"))
         case .item(let item): (Theme.symbol(item.kind), item.title, item.quadrant?.name ?? (item.isNoteLike ? "Note" : item.kind.rawValue.capitalized))
         case .create(let q): ("square.and.pencil", "Create note “\(q)”", "Notes")
@@ -177,6 +179,9 @@ struct Palette: View {
         case .command(.moveSavedOut)?:
             close()
             ui.moveAllSavedOut(model: model)
+        case .command(.sync)?:
+            close()
+            Task { await model.syncNow() }
         case .tag(let t)?:
             close()
             ui.openTag(t.name)
