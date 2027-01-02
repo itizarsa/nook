@@ -195,6 +195,8 @@ final class UIState {
     var libraryKind: Kind?
     /// The link whose URL field is open, from the peek's Edit URL button.
     var editingURL: String?
+    /// Bumped by Space on an open image or video, which shows it in Quick Look.
+    var quickLook = 0
     /// The tag the tag screen shows.
     var tag: String?
     var paletteOpen = false
@@ -313,9 +315,20 @@ final class UIState {
         return id.flatMap(model.item).flatMap { $0.deletedAt == nil ? $0 : nil }
     }
 
-    /// Delete from a row's menu, the Item menu or ⌫: soft, with an Undo toast and ⌘Z.
+    /// What the peek shows once the items in `ids` leave the list: the next item, else the one before, else nothing.
+    /// So a pass through the Inbox needs no reopening.
+    func peekAfter(_ ids: [String], model: NookModel) -> String? {
+        let list = listIDs(model)
+        guard page == nil, let id = selection, let i = list.firstIndex(of: id) else { return nil }
+        return list[i...].first { !ids.contains($0) } ?? list[..<i].last { !ids.contains($0) }
+    }
+
+    /// Delete from a row's menu, the Item menu or ⌫: soft, with an Undo toast and ⌘Z. An open peek moves on.
     func delete(_ id: String, model: NookModel) {
-        if selection == id { selection = nil }
+        if selection == id {
+            selection = peekAfter([id], model: model)
+            highlight = selection
+        }
         if highlight == id { highlight = nil }
         if page == id { page = nil }
         model.delete(id)

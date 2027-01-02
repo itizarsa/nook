@@ -27,7 +27,7 @@ struct MenuEntry: Identifiable {
         first.append(MenuEntry(title: "Copy Link", icon: "link") { copyToPasteboard(url.absoluteString, ui: ui) })
     }
     first.append(MenuEntry(title: "Copy Text", icon: "doc.on.doc") {
-        copyToPasteboard(item.body.isEmpty ? item.title : "\(item.title)\n\n\(item.body)", ui: ui)
+        copyToPasteboard(item.copyText, ui: ui)
     })
     var sections = [first]
     if item.kind == .task {
@@ -54,7 +54,7 @@ struct MenuEntry: Identifiable {
         sections.append(schedule)
     }
     if item.inboxAt != nil {
-        sections.append([MenuEntry(title: "Move out of Inbox", icon: "tray.and.arrow.up") { model.file(item.id); ui.toast("Moved out of Inbox") }])
+        sections.append([MenuEntry(title: "Move out of Inbox", icon: "archivebox", shortcut: item.canMoveOut ? "E" : nil) { ui.moveOut([item.id], model: model) }])
     }
     sections.append([MenuEntry(title: "Delete", icon: "trash", shortcut: "⌫", destructive: true) { ui.delete(item.id, model: model) }])
     return sections
@@ -164,6 +164,14 @@ final class MenuPanel {
 
     var isShown: Bool { panel.isVisible }
 
+    /// Drops the menu from a button, left edges aligned.
+    func show(_ sections: [[MenuEntry]], under anchor: ScreenAnchor.Holder) {
+        guard let view = anchor.view, let window = view.window else { return }
+        let r = window.convertToScreen(view.convert(view.bounds, to: nil))
+        // `MenuView` keeps 16pt beside it and 6pt above for its shadow.
+        show(sections, at: NSPoint(x: r.minX - 16, y: r.minY + 2))
+    }
+
     func show(_ sections: [[MenuEntry]], at point: NSPoint) {
         close()
         parent = NSApp.keyWindow
@@ -226,6 +234,14 @@ final class MenuPanel {
         }
         return nil
     }
+}
+
+/// Put behind a button, tells `MenuPanel` where the button is on screen.
+struct ScreenAnchor: NSViewRepresentable {
+    @MainActor final class Holder { weak var view: NSView? }
+    let holder: Holder
+    func makeNSView(context: Context) -> NSView { NSView() }
+    func updateNSView(_ view: NSView, context: Context) { holder.view = view }
 }
 
 struct MenuView: View {

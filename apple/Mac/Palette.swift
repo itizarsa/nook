@@ -23,7 +23,7 @@ struct Palette: View {
     enum Command: String, CaseIterable {
         case moveSavedOut = "Move saved out of Inbox"
         case sync = "Sync now"
-        var icon: String { self == .sync ? "arrow.triangle.2.circlepath" : "tray.and.arrow.up" }
+        var icon: String { self == .sync ? "arrow.triangle.2.circlepath" : "archivebox" }
     }
 
     var query: String { text.trimmingCharacters(in: .whitespaces) }

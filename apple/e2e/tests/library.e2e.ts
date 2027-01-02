@@ -9,7 +9,7 @@ test('a Library link opens its detail', async ({ app, screen }) => {
   await screen.getByTestId('library.SideStore: install guide').tap();
 
   await expect(screen.getByTestId('detail.title')).toHaveText('SideStore: install guide');
-  await expect(screen.getByTestId('detail.preview')).toBeVisible();
+  await expect(screen.getByTestId('detail.url')).toBeVisible();
   await expect(screen.getByTestId('detail.open')).toBeVisible();
 });
 

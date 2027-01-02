@@ -98,6 +98,86 @@ struct Monogram: View {
     }
 }
 
+/// What a link holds, under its tags and note: an article's picture and summary, or a post's author and whole text.
+/// Not a button, so its text can be selected. Nothing when the link has no preview.
+struct SourceCard: View {
+    @Environment(\.openURL) var openURL
+    let item: Item
+
+    var body: some View {
+        if item.previewImage != nil || item.sourceText != nil {
+            VStack(alignment: .leading, spacing: 0) {
+                if let image = item.previewImage, !item.isPost { picture(image) }
+                if item.isPost { post } else if let text = item.sourceText {
+                    Text(text).font(.system(size: 13.5)).foregroundStyle(Theme.ink2).lineSpacing(4)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16).padding(.vertical, 14)
+                }
+            }
+            .background(Theme.surface)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("detail.preview")
+        }
+    }
+
+    func picture(_ url: URL) -> some View {
+        Theme.subtle.frame(maxWidth: .infinity).frame(height: 200)
+            .overlay { AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { Color.clear } }
+            .clipped()
+            .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
+            .accessibilityHidden(true)
+    }
+
+    @ViewBuilder var post: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Monogram(name: item.postAuthor ?? "X").frame(width: 32, height: 32).clipShape(Circle()).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(item.postAuthor ?? "X").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Theme.ink)
+                    if let handle = item.postHandle {
+                        Text("@\(handle)").font(.system(size: 12)).foregroundStyle(Theme.ink3)
+                    }
+                }
+                .lineLimit(1)
+            }
+            if let text = item.sourceText {
+                Text(text).font(.system(size: 14)).foregroundStyle(Theme.ink).lineSpacing(5)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("detail.source.text")
+            }
+            if item.isPartialPost, let url = item.url.flatMap(URL.init(string:)) {
+                Button("Start of a longer post") { openURL(url) }
+                    .buttonStyle(.plain).clickable()
+                    .font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.cobalt)
+            }
+            if let image = item.previewImage {
+                picture(image).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+        }
+        .padding(16)
+    }
+}
+
+extension Item {
+    /// "1290 × 3480", from the upload's details.
+    var dimensions: String? {
+        guard let w = meta["width"]?.numberValue, let h = meta["height"]?.numberValue, w > 0, h > 0 else { return nil }
+        return "\(Int(w)) × \(Int(h))"
+    }
+
+    /// Width over height, when known.
+    var mediaRatio: CGFloat? {
+        guard let w = meta["width"]?.numberValue, let h = meta["height"]?.numberValue, w > 0, h > 0 else { return nil }
+        return w / h
+    }
+}
+
 /// When an item was saved, in a row's trailing edge: "2 Jan", with the year once it isn't this one.
 func savedDate(_ item: Item) -> String {
     let date = Date(timeIntervalSince1970: Double(item.createdAt) / 1000)

@@ -3,8 +3,9 @@ import SwiftUI
 
 // MARK: Peek sheet
 
-/// The open item over the dimmed list: where it came from, ↑/↓ through the list, expand to a full page (⌘↵) and
-/// close (esc). Its height follows the content up to the window's.
+/// The open item over the dimmed list. Its bar holds only what every item has, in fixed places: ↑/↓ through the list on
+/// the left; move out, delete and more, then expand to a full page (⌘↵) and close (esc) on the right. Its height follows
+/// the content up to the window's.
 struct PeekSheet: View {
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
@@ -20,20 +21,27 @@ struct PeekSheet: View {
                     .contentShape(Rectangle())
                     .onTapGesture { close() }
                     .accessibilityHidden(true)
+                let limit = max(geo.size.height - 36 - 24 - 45, 120)
+                let width = min(item.isMedia ? 1040 : 720, geo.size.width - 48)
                 VStack(spacing: 0) {
                     // Above the content, so the bar's tooltips draw over it.
                     bar.zIndex(1)
                     Rectangle().fill(Theme.line).frame(height: 1)
-                    ScrollView {
-                        content
-                            .padding(.horizontal, 28).padding(.top, 22).padding(.bottom, 30)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                    if item.isMedia {
+                        let wide = geo.size.width >= 900
+                        MediaDetail(item: item, size: CGSize(width: width, height: MediaDetail.peekHeight(item, width: width, max: limit, wide: wide)), wide: wide)
+                    } else {
+                        ScrollView {
+                            content
+                                .padding(.horizontal, 28).padding(.top, 22).padding(.bottom, 28)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                        }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .frame(height: min(max(contentHeight, 120), limit))
                     }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .frame(height: min(max(contentHeight, 120), max(geo.size.height - 36 - 24 - 45, 120)))
                 }
-                .frame(width: min(720, geo.size.width - 48))
+                .frame(width: width)
                 .background(Theme.raised)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.strongLine, lineWidth: 1))
@@ -52,38 +60,33 @@ struct PeekSheet: View {
     }
 
     @ViewBuilder var content: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if ui.screen == .inbox { TagSuggestions(item: item) }
-            if item.isNoteLike { NoteDetail(note: item) } else { DetailPanel(item: item) }
-        }
+        if item.isNoteLike { NoteDetail(note: item) } else { DetailPanel(item: item) }
     }
 
     var position: Int? { ids.firstIndex(of: item.id) }
 
     var bar: some View {
         HStack(spacing: 4) {
-            Text(ui.screenTitle).font(.system(size: 12.5)).foregroundStyle(Theme.ink3).lineLimit(1)
-                .accessibilityIdentifier("peek.where")
-            Spacer(minLength: 8)
-            // Every action on the item sits here, delete last; then moving through the list and the window controls.
-            if item.kind == .link { LinkActions(item: item) }
-            MoveOutButton(item: item)
-            DeleteButton(item: item)
-            Rectangle().fill(Theme.line).frame(width: 1, height: 16).padding(.horizontal, 6)
-            IconButton(icon: "chevron.up", help: "Previous", id: "peek.prev") { step(-1) }
+            IconButton(icon: "chevron.up", help: "Previous (↑)", id: "peek.prev", tipAlignment: .topLeading) { step(-1) }
                 .disabled((position ?? 0) <= 0)
+            IconButton(icon: "chevron.down", help: "Next (↓)", id: "peek.next") { step(1) }
+                .disabled(position.map { $0 >= ids.count - 1 } ?? true)
             if let position {
                 Text("\(position + 1) of \(ids.count)").font(.mono(12)).foregroundStyle(Theme.ink3)
-                    .frame(minWidth: 52)
+                    .padding(.leading, 6)
                     .accessibilityIdentifier("peek.position")
             }
-            IconButton(icon: "chevron.down", help: "Next", id: "peek.next") { step(1) }
-                .disabled(position.map { $0 >= ids.count - 1 } ?? true)
+            Text(ui.screenTitle).font(.system(size: 12.5)).foregroundStyle(Theme.ink3).lineLimit(1)
+                .padding(.leading, 6)
+                .accessibilityIdentifier("peek.where")
+            Spacer(minLength: 8)
+            ItemActions(item: item)
+            Rectangle().fill(Theme.line).frame(width: 1, height: 16).padding(.horizontal, 6)
             IconButton(icon: "arrow.up.left.and.arrow.down.right", help: "Open as a page (⌘↵)", id: "peek.expand") { ui.expand() }
                 .keyboardShortcut(.return, modifiers: .command)
             IconButton(icon: "xmark", help: "Close (esc)", id: "peek.close", tipAlignment: .topTrailing) { close() }
         }
-        .padding(.leading, 14).padding(.trailing, 8)
+        .padding(.horizontal, 8)
         .frame(height: 44)
     }
 
@@ -96,46 +99,6 @@ struct PeekSheet: View {
     }
 
     func close() { withAnimation(Motion.snappy) { ui.selection = nil } }
-}
-
-/// Up to three of the owner's tags the on-device model thinks fit an Inbox item, as one-click chips. Never applied
-/// on its own; nothing shows where the model isn't available.
-struct TagSuggestions: View {
-    @Environment(NookModel.self) var model
-    let item: Item
-    @State var suggested: [String] = []
-
-    var body: some View {
-        let open = suggested.filter { !item.tags.contains($0) }
-        Group {
-            if !open.isEmpty {
-                HStack(spacing: 6) {
-                    Image(systemName: "sparkles").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.ink3)
-                    Text("Suggested").font(.system(size: 12)).foregroundStyle(Theme.ink3)
-                    ForEach(open, id: \.self) { tag in
-                        Button { model.setTags(item.id, item.tags + [tag]) } label: {
-                            Label("#\(tag)", systemImage: "plus").font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.cobalt)
-                                .padding(.horizontal, 7).frame(height: 22)
-                                .background(Theme.cobaltTint, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain).clickable()
-                        .help("Tag #\(tag)")
-                        .accessibilityIdentifier("peek.suggest.\(tag)")
-                    }
-                }
-                .transition(.opacity)
-            }
-        }
-        .task(id: item.id) {
-            suggested = []
-            let tags = model.snapshot.tags.map(\.name)
-            guard !tags.isEmpty else { return }
-            let text = [item.title, item.body, item.meta["siteName"]?.stringValue ?? ""].filter { !$0.isEmpty }.joined(separator: "\n\n")
-            let found = await AutoTitle.name(text, allowed: tags)?.tags ?? []
-            withAnimation(Motion.snappy) { suggested = found }
-        }
-    }
 }
 
 /// A 28pt square glyph button, as in the sheet bar.
@@ -193,12 +156,15 @@ struct IconButton: View {
     }
 
     /// Thin glyphs look bigger at the same box, so they get a smaller one.
-    var glyph: CGFloat { icon.hasPrefix("chevron") || icon == "xmark" ? 10 : 14 }
+    var glyph: CGFloat { icon.hasPrefix("chevron") || icon == "xmark" ? 10 : icon == "doc.on.doc" ? 12 : 14 }
 }
 
 extension Item {
     /// Saved (not a task) and still in the Inbox.
     var canMoveOut: Bool { inboxAt != nil && kind != .task }
+    var isMedia: Bool { kind == .image || kind == .video }
+    /// What Copy text copies: the title over the note.
+    var copyText: String { body.isEmpty ? title : "\(title)\n\n\(body)" }
 }
 
 // MARK: Full page
@@ -209,18 +175,24 @@ struct FullPage: View {
     let item: Item
 
     var body: some View {
-        ScrollView {
-            Group {
-                if item.isNoteLike {
-                    NoteDetail(note: item, page: true).frame(maxWidth: 860, alignment: .leading)
-                } else {
-                    DetailPanel(item: item).frame(maxWidth: 720, alignment: .leading)
+        Group {
+            if item.isMedia {
+                GeometryReader { geo in MediaDetail(item: item, size: geo.size, wide: geo.size.width >= 900) }
+            } else {
+                ScrollView {
+                    Group {
+                        if item.isNoteLike {
+                            NoteDetail(note: item, page: true).frame(maxWidth: 860, alignment: .leading)
+                        } else {
+                            DetailPanel(item: item).frame(maxWidth: 720, alignment: .leading)
+                        }
+                    }
+                    .padding(.horizontal, 40).padding(.top, 34).padding(.bottom, 60)
+                    .frame(maxWidth: .infinity)
                 }
             }
-            .padding(.horizontal, 40).padding(.top, 34).padding(.bottom, 60)
-            .frame(maxWidth: .infinity)
-            .id(item.id)
         }
+        .id(item.id)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("page")
     }

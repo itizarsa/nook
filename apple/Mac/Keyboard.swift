@@ -2,8 +2,8 @@ import AppKit
 import NookKit
 import SwiftUI
 
-/// Keys on a screen's rows: ↑↓ move the highlight (an open detail follows it), Space ticks a task, ⌫ deletes as the
-/// row menu does, ↵ opens. `ids` are the rows in screen order. Keys typed into a text field stay with the field.
+/// Keys on a screen's rows: ↑↓ move the highlight (an open detail follows it), Space ticks a task or shows an open image
+/// full size, E moves out of the Inbox, ⌫ deletes as the row menu does, ↵ opens. `ids` are the rows in screen order. Keys typed into a text field stay with the field.
 struct RowKeys: ViewModifier {
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
@@ -34,10 +34,12 @@ struct RowKeys: ViewModifier {
             }
             .onKeyPress(.space) {
                 act { item in
+                    if item.isMedia, ui.selection == item.id { ui.quickLook += 1 }
                     guard item.kind == .task else { return }
                     withAnimation(Motion.snappy) { model.toggleDone(item) }
                 }
             }
+            .onKeyPress(keys: ["e"], phases: .down) { $0.modifiers.isEmpty ? moveOut() : .ignored }
             // ⌫ reaches a view as the delete command, not as a key press.
             .onDeleteCommand { _ = remove() }
             .onPasteCommand(of: MediaDrop.types) { providers in
@@ -64,6 +66,25 @@ struct RowKeys: ViewModifier {
         return .handled
     }
 
+    /// E: the picked rows, else this one, out of the Inbox; the highlight takes the next row.
+    func moveOut() -> KeyPress.Result {
+        guard !editingText else { return .ignored }
+        if !ui.picked.isEmpty {
+            ui.moveOut(ui.pickedIDs(model).filter { model.item($0)?.canMoveOut == true }, model: model)
+            return .handled
+        }
+        guard let id = current, model.item(id)?.canMoveOut == true else { return .ignored }
+        let next = neighbour(id)
+        ui.moveOut([id], model: model)
+        if ui.screen == .inbox, let next { withAnimation(Motion.snappy) { highlight(next) } }
+        return .handled
+    }
+
+    /// The next row, else the one before.
+    func neighbour(_ id: String) -> String? {
+        ids.firstIndex(of: id).flatMap { i in ids.indices.contains(i + 1) ? ids[i + 1] : (i > 0 ? ids[i - 1] : nil) }
+    }
+
     func remove() -> KeyPress.Result {
         guard !editingText else { return .ignored }
         if !ui.picked.isEmpty {
@@ -71,8 +92,8 @@ struct RowKeys: ViewModifier {
             return .handled
         }
         guard let id = current else { return .ignored }
-        // Keep a highlight in the list: the next row, else the one before.
-        let next = ids.firstIndex(of: id).flatMap { i in ids.indices.contains(i + 1) ? ids[i + 1] : (i > 0 ? ids[i - 1] : nil) }
+        // Keep a highlight in the list.
+        let next = neighbour(id)
         withAnimation(Motion.snappy) {
             ui.delete(id, model: model)
             if let next { highlight(next) }

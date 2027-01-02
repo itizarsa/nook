@@ -30,42 +30,72 @@ struct DurationPicker: View {
     }
 }
 
-/// An item's `#tags` as removable chips, then a field that adds more (space or comma separated) on ↵.
+/// An item's `#tags` as removable chips, suggested ones as tinted `+ #tag` chips, then a field that adds more.
 struct TagEditor: View {
+    let item: Item
+    var size: CGFloat = 12
+    var suggested: [String] = []
+
+    var body: some View {
+        FlowLayout(spacing: 6, lineSpacing: 6) { TagChips(item: item, size: size, suggested: suggested) }
+    }
+}
+
+/// `TagEditor`'s chips and field without a container, so the task strip can flow them among its other chips.
+struct TagChips: View {
     @Environment(NookModel.self) var model
     @Environment(\.openTag) var openTag
     let item: Item
-    var size: CGFloat = 11.5
+    var size: CGFloat = 12
+    var suggested: [String] = []
+    /// The Add tag field's symbol.
+    var icon = "plus"
     @State var text = ""
+    @FocusState var adding: Bool
+
+    var height: CGFloat { (size * 2).rounded() }
 
     var body: some View {
-        FlowLayout(spacing: 6, lineSpacing: 6) {
-            ForEach(item.tags, id: \.self) { tag in
-                HStack(spacing: 4) {
-                    // Where the app can show a tag's items, the name opens them and the × removes the tag.
-                    if let openTag {
-                        Button { openTag(tag) } label: { Text("#\(tag)").contentShape(Rectangle()) }
-                            .buttonStyle(.plain).clickable()
-                            .accessibilityLabel("Show #\(tag)")
-                            .accessibilityIdentifier("tagchip.\(tag)")
-                        remove(tag) { Image(systemName: "xmark").font(.system(size: size * 0.7, weight: .bold)) }
-                    } else {
-                        remove(tag) {
-                            HStack(spacing: 4) {
-                                Text("#\(tag)")
-                                Image(systemName: "xmark").font(.system(size: size * 0.7, weight: .bold))
-                            }
-                        }
-                    }
+        ForEach(item.tags, id: \.self) { tag in
+            HStack(spacing: 5) {
+                // Where the app can show a tag's items, the name opens them and the × removes the tag.
+                if let openTag {
+                    Button { openTag(tag) } label: { Text("#\(tag)").contentShape(Rectangle()) }
+                        .buttonStyle(.plain).clickable()
+                        .accessibilityLabel("Show #\(tag)")
+                        .accessibilityIdentifier("tagchip.\(tag)")
+                    remove(tag) { cross }
+                } else {
+                    remove(tag) { HStack(spacing: 5) { Text("#\(tag)"); cross } }
                 }
-                .font(.system(size: size, weight: .medium)).foregroundStyle(Theme.ink2)
-                .padding(.horizontal, 6).padding(.vertical, 2)
-                .background(Theme.chip, in: RoundedRectangle(cornerRadius: 5))
             }
-            TextField("Add tag", text: $text)
+            .font(.system(size: size, weight: .medium)).foregroundStyle(Theme.ink2)
+            .padding(.horizontal, 7).frame(height: height)
+            .background(Theme.chip, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        }
+        ForEach(suggested.filter { !item.tags.contains($0) }, id: \.self) { tag in
+            Button { model.setTags(item.id, item.tags + [tag]) } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "plus").font(.system(size: size * 0.8, weight: .semibold))
+                    Text("#\(tag)")
+                }
+                .font(.system(size: size, weight: .medium)).foregroundStyle(Theme.cobalt)
+                .padding(.horizontal, 7).frame(height: height)
+                .background(Theme.cobaltTint, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).clickable()
+            .accessibilityLabel("Add suggested tag \(tag)")
+            .accessibilityIdentifier("peek.suggest.\(tag)")
+        }
+        HStack(spacing: 6) {
+            Image(systemName: icon).font(.system(size: size * 0.9, weight: .medium))
+                .foregroundStyle(adding ? Theme.cobalt : Theme.ink3)
+            TextField("Add tag", text: $text, prompt: Text("Add tag").foregroundStyle(Theme.ink3))
                 .textFieldStyle(.plain)
                 .font(.system(size: size))
                 .frame(width: size * 8)
+                .focused($adding)
                 #if os(iOS)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -73,7 +103,13 @@ struct TagEditor: View {
                 .onSubmit(add)
                 .accessibilityIdentifier("tags.add")
         }
+        // Flush with what is above it until there are chips to sit beside.
+        .padding(.leading, item.tags.isEmpty && suggested.isEmpty ? 0 : 6).frame(height: height)
+        .contentShape(Rectangle())
+        .onTapGesture { adding = true }
     }
+
+    var cross: some View { Image(systemName: "xmark").font(.system(size: size * 0.7, weight: .bold)) }
 
     func remove<Label: View>(_ tag: String, @ViewBuilder label: () -> Label) -> some View {
         Button { model.setTags(item.id, item.tags.filter { $0 != tag }) } label: { label().contentShape(Rectangle()) }
@@ -87,6 +123,7 @@ struct TagEditor: View {
         text = ""
         guard !new.isEmpty else { return }
         model.setTags(item.id, item.tags + new)
+        adding = true
     }
 }
 

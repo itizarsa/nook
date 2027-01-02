@@ -85,7 +85,7 @@ struct TaskDetailScreen: View {
                         toaster.show("Copied")
                     }
                     if item.inboxAt != nil {
-                        Button("Move out of Inbox", systemImage: "tray.and.arrow.up") { model.file(item.id); toaster.show("Moved out of Inbox") }
+                        Button("Move out of Inbox", systemImage: "archivebox") { model.file(item.id); toaster.show("Moved out of Inbox") }
                     }
                     // No confirmation: the toast's Undo brings it back.
                     Button("Delete", systemImage: "trash", role: .destructive) {

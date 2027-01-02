@@ -115,9 +115,12 @@ Done tasks fill the glyph with a check. During a drag on Tasks the glyph morphs 
   detail can use it as the Mac schedule row does.
 - **TagChip**: `#tag` on a `subtle` plate. Made from a tag, it is a button (`tagchip.<t>`) that opens that tag's items
   through the `openTag` environment action: the Mac's tag screen, the iPhone's pushed tag list.
-- **TagEditor**: `#tag` chips, then an "Add tag" field (`tags.add`). Where the app has `openTag`, the name opens the tag
-  (`tagchip.<t>`) and the × removes it (`tag.<t>`); without it the whole chip removes. Typed captures turn `#word` into
-  tags and drop them from the title.
+- **TagEditor**: `#tag` chips, suggested tags as cobalt `+ #tag` chips, then an "Add tag" field (`tags.add`). Where the
+  app has `openTag`, the name opens the tag (`tagchip.<t>`) and the × removes it (`tag.<t>`); without it the whole chip
+  removes. Typed captures turn `#word` into tags and drop them from the title.
+- **SourceCard**: what a link holds (`detail.preview`). An article shows its picture (200pt) and summary; an X post its
+  author and whole text, with "Start of a longer post" when X cut it. Its text can be selected, so it isn't a button. A
+  link with no preview has no card.
 - **SyncPill**: a small mono pill for sync trouble or work in flight: Signed out (amber), Sync failed (Do red),
   Offline · N, Syncing N, N pending. Nothing when synced or sync is off.
 - **MediaThumb**: an image item's picture, downsampled with ImageIO and cached in memory, drawn over the
@@ -168,13 +171,19 @@ Done tasks fill the glyph with a check. During a drag on Tasks the glyph morphs 
   a cobalt +, "Capture a thought, task or link", hints `#tag` `!do` and ⌘N. ↵ captures to the Inbox: `#tag` words
   become tags, a URL a link, `!do` a task in Do. Hidden on full pages and the Scratchpad.
 - **Peek sheet**: clicking an item on the Inbox, Tasks, Library or a tag screen opens it in a 720pt sheet over the
-  dimmed list. Its bar shows where it came from, ↑/↓ with "n of N", expand (⌘↵) to a full page, and close (esc or a
-  click on the dim). On the Inbox it offers up to three of the owner's tags as one-click chips when the on-device model
-  suggests them; it never applies a tag itself. There is no side panel.
-- **Detail**: in the peek or on a page; tags edit in place under the chips; a task's schedule row has a date picker and
-  a length menu; a link shows its site beside the kind chip, and the peek's bar (a page's top bar) carries glyph
-  buttons for Open in Browser (⌘O), Copy Link, Edit URL and Refresh preview (rewrites the item without `previewAt`, so
-  the server fetches it again).
+  dimmed list (images and videos 1040pt). Its bar holds only what every item has, in fixed places: ↑/↓ with "n of N" and
+  the screen on the left; Move out (Inbox only), Delete and ⋯ on the right, then expand (⌘↵) to a full page and close
+  (esc or a click on the dim). ⋯ holds Edit URL, Refresh preview (rewrites the item without `previewAt`, so the server
+  fetches it again), Copy text and Move to Notes. Move out (`E`) and Delete (`⌫`) open the next item, so a pass through
+  the Inbox needs no mouse. There is no side panel.
+- **Detail** (identity, then fields, then content, for every kind, in the peek and on a page; new kinds follow it):
+  title; a link's source row (favicon, address in cobalt, copy, "Open in browser" ⌘O); Tags and Note with labels in a
+  52pt column; then the `SourceCard`. On the Inbox the Tags row offers up to three of the owner's tags when the
+  on-device model suggests them; it never applies one itself.
+- **Image and video detail**: the picture on `canvas` at the left, a 320pt details column at the right, which stays put
+  however tall the picture is. A picture over 1.6 times as tall as it is wide fits the width and scrolls; any other fits
+  whole. Click, Space or "View full size" opens Quick Look. Under 900pt the details go above and the picture takes at
+  most 60% of the height.
 - **Deleting**: Delete (detail, right-click) and Clear act at once, no dialog. The toast's Undo and
   Edit ▸ Undo Delete (⌘Z) restore it.
 - **Tasks** (`matrix` in code and identifiers): one continuous 2×2 plane with axis labels (urgent → , important ↑) and a crosshair. The four quadrants

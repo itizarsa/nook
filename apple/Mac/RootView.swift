@@ -164,11 +164,7 @@ struct TopBar: View {
             if let id = ui.page, let item = model.item(id) {
                 backButton
                 Spacer(minLength: 0)
-                HStack(spacing: 2) {
-                    if item.kind == .link { LinkActions(item: item) }
-                    MoveOutButton(item: item)
-                    DeleteButton(item: item)
-                }
+                ItemActions(item: item)
                 Text("Edited \(model.editedText(item))").font(.mono(11.5)).foregroundStyle(Theme.ink3).lineLimit(1)
                     .accessibilityIdentifier("page.edited")
             } else {

@@ -456,7 +456,7 @@ struct NoteDetail: View {
             }
             EditableTitle(item: note, size: page ? 30 : 24).padding(.bottom, 10)
                 .accessibilityIdentifier("note.title")
-            TagEditor(item: note).id(note.id).padding(.bottom, 14)
+            SuggestedTags(item: note).padding(.bottom, 14)
             ClickToEdit(text: note.body, placeholder: "Start writing. Type @ to mention an item.", size: 14.5, minHeight: page ? 320 : 80, itemID: note.id,
                         save: { model.edit(note.id, title: note.title, body: $0) }) {
                 NoteBody(note: note)

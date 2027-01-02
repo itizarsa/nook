@@ -254,6 +254,19 @@ final class NookMacUITests: XCTestCase {
         waitUntilStill(file)
         file.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
         waitFor("count.saved", toBe: "3")
+        // The peek moves on to the next item, so a pass through the Inbox needs no reopening.
+        waitFor("peek.position", toBe: "3 of 3")
+    }
+
+    func testEMovesTheRowOutOfInbox() {
+        let saved = app.buttons["scope.saved"].firstMatch
+        require(saved)
+        saved.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        app.typeKey(.downArrow, modifierFlags: [])
+        app.typeKey("e", modifierFlags: [])
+        waitFor("count.saved", toBe: "3")
+        app.typeKey("z", modifierFlags: .command)
+        waitFor("count.saved", toBe: "4")
     }
 
     func testMoveAllSavedOutAndUndo() {
@@ -339,19 +352,21 @@ final class NookMacUITests: XCTestCase {
         waitFor("nav.matrix", toBe: "13")
     }
 
-    func testLinkPeekKeepsItsActionsInTheBar() {
+    func testLinkPeekKeepsLinkActionsByTheLink() {
         let saved = app.buttons["scope.saved"].firstMatch
         require(saved)
         saved.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
         app.descendants(matching: .any)["saved.Rules of Durable Objects"].firstMatch.click()
         require(app.descendants(matching: .any)["detail-panel"])
-        for id in ["detail.open", "detail.copy", "detail.preview.refresh", "detail.preview"] {
+        for id in ["detail.url", "detail.open", "detail.copy", "detail.file", "detail.delete"] {
             require(app.descendants(matching: .any)[id])
         }
-        let edit = app.buttons["detail.url.edit"].firstMatch
-        require(edit)
-        waitUntilStill(edit)
-        edit.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        let more = app.buttons["detail.more"].firstMatch
+        require(more)
+        waitUntilStill(more)
+        more.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        require(app.buttons["menu.Refresh preview"])
+        app.buttons["menu.Edit URL"].firstMatch.click()
         require(app.textFields["detail.url.field"])
     }
 

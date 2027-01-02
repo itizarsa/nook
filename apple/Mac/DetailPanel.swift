@@ -1,6 +1,4 @@
-import AVKit
 import NookKit
-import QuickLook
 import SwiftUI
 
 /// The selected day's note, edited on click. Type @ in it to link an item.
@@ -44,155 +42,161 @@ struct WeekStrip: View {
     }
 }
 
-/// An item's detail, in the peek sheet or as a full page: a task with its block and quadrant, or a link (site,
-/// Open), image (Quick Look viewer) or video (player). The title edits in place, the note on click. The caller
-/// scrolls and pads it.
+/// An item's detail, in the peek sheet or as a full page, always in one order: title, where it came from, tags, note,
+/// then what it holds. The title and note edit in place. The caller scrolls and pads it; images and videos have their
+/// own layout (`MediaDetail`).
 struct DetailPanel: View {
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
     let item: Item
 
-    @State var file: URL?
-    @State var image: NSImage?
-    @State var player: AVPlayer?
-    @State var loaded = false
-    @State var preview: URL?
-
     var body: some View {
-            VStack(alignment: .leading, spacing: 12) {
-                if item.kind == .image || item.kind == .video { media }
-                HStack(alignment: .top, spacing: 10) {
-                    if item.kind == .task { TaskCheck(item: item, size: 18) { model.toggleDone(item) }.padding(.top, 2) }
-                    EditableTitle(item: item).id(item.id)
-                        .accessibilityIdentifier("detail.title")
-                }
-                VStack(alignment: .leading, spacing: 12) {
-                if hasMeta {
-                HStack(spacing: 6) {
-                    if let b = model.block(for: item), let q = item.quadrant {
-                        TimeChip(text: "\(hourText(b.startMin))–\(hourText(b.endMin))", quadrant: q)
-                    }
-                    // The kind as a quiet label, not a chip, so it doesn't read as a tag.
-                    if item.kind != .task {
-                        Label(item.kind.rawValue.capitalized, systemImage: Theme.symbol(item.kind))
-                            .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink3).labelStyle(.titleAndIcon)
-                    }
-                }
-                }
-                TagEditor(item: item).id(item.id)
-                if item.kind == .link, let url = item.url { linkBody(url) }
-                ClickToEdit(text: item.linkNote, placeholder: item.kind == .text ? "Add text" : "Add a note",
-                            size: item.kind == .text ? 14 : 13.5, itemID: item.id, save: { model.edit(item.id, title: item.title, body: $0) }) {
-                    Text(mentionText(item.linkNote)).font(.system(size: item.kind == .text ? 14 : 13.5))
-                        .foregroundStyle(item.kind == .text ? Theme.ink : Theme.ink2).lineSpacing(4)
-                }
-                .id(item.id)
-                .accessibilityIdentifier(item.kind == .text ? "detail.text" : "detail.note")
-                if item.kind == .task {
-                    Rectangle().fill(Theme.line).frame(height: 1).padding(.vertical, 2)
-                    field("Quadrant") { QuadrantPicker(item: item) }
-                    field("Schedule") { ScheduleRow(item: item) }
-                }
-                }
-                // A task's rows line up with its title, past the checkbox.
-                .padding(.leading, item.kind == .task ? 28 : 0)
-                let backlinks = model.backlinks(item.id)
-                if !backlinks.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("MENTIONED IN").font(.system(size: 10.5, weight: .semibold)).tracking(0.6).foregroundStyle(Theme.ink3)
-                        ForEach(backlinks) { from in
-                            LinkedCard(title: from.day.map { "Day note · \($0)" } ?? from.title, sub: plainText(from.body), icon: "doc.text", color: Theme.ink2, id: from.id)
-                        }
-                    }
-                    .padding(.top, 14)
-                    .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
-                }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 10) {
+                if item.kind == .task { TaskCheck(item: item, size: 20) { model.toggleDone(item) }.padding(.top, 3) }
+                EditableTitle(item: item).id(item.id)
+                    .accessibilityIdentifier("detail.title")
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            if item.kind == .task { task } else { saved }
+            Backlinks(item: item)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("detail-panel")
-        .quickLookPreview($preview)
-        .task(id: item.id) { await loadMedia() }
+        .onChange(of: item.id, initial: true) { if ui.editingURL != item.id { ui.editingURL = nil } }
     }
 
-    /// No confirmation: the toast's Undo (or ⌘Z) brings it back. Closes the peek or page it was open in.
-    var hasMeta: Bool { item.kind != .task || model.block(for: item) != nil }
+    @ViewBuilder var saved: some View {
+        if let url = item.url {
+            Group {
+                if ui.editingURL == item.id { URLField(item: item, url: url) } else { SourceRow(item: item, url: url) }
+            }
+            .frame(minHeight: 28).padding(.top, 10)
+        }
+        VStack(alignment: .leading, spacing: 8) {
+            field("Tags") { SuggestedTags(item: item) }
+            field("Note") { ItemNote(item: item) }
+        }
+        .padding(.top, 14)
+        if item.kind == .link { SourceCard(item: item).padding(.top, 18) }
+    }
 
-    /// A labelled row of a task's controls.
+    /// A label in a fixed column, so tags and notes line up under each other.
     func field<Content: View>(_ label: String, @ViewBuilder _ content: () -> Content) -> some View {
-        HStack(spacing: 12) {
-            Text(label).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink3)
-                .frame(width: 64, alignment: .leading)
-            content()
-        }
-        .frame(minHeight: 28)
-    }
-
-    /// The preview and, while Edit URL is on, the URL field. Open, copy, edit and refresh are in the bar above.
-    func linkBody(_ url: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if ui.editingURL == item.id {
-                URLField(item: item, url: url)
-            }
-            LinkPreview(item: item)
+        HStack(alignment: .top, spacing: 0) {
+            Text(label).font(.system(size: 12.5)).foregroundStyle(Theme.ink3)
+                .frame(width: 52, height: 24, alignment: .leading)
+            content().frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
         }
     }
 
-    @ViewBuilder var media: some View {
-        let ratio = mediaRatio
-        Group {
-            if item.kind == .image, let image {
-                Image(nsImage: image).resizable().scaledToFit()
-                    .frame(maxWidth: .infinity)
-                    .contentShape(Rectangle())
-                    .clickable()
-                    .onTapGesture { preview = file }
-                    .help("Open in a viewer (Space)")
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityLabel("Open image")
-                    .accessibilityIdentifier("detail.image")
-            } else if item.kind == .video, let player {
-                VideoPlayer(player: player).aspectRatio(ratio ?? 16 / 9, contentMode: .fit)
-                    .accessibilityIdentifier("detail.video")
-            } else {
-                ZStack {
-                    if item.kind == .image { WhiteboardThumb().padding(18) } else { VideoThumb() }
-                    if !loaded {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Text("Not downloaded yet").font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.ink3)
-                            .padding(.horizontal, 9).padding(.vertical, 4).background(Theme.surface, in: Capsule())
-                            .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 10)
-                    }
+    var task: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TagEditor(item: item).id(item.id)
+            ItemNote(item: item)
+            QuadrantPicker(item: item)
+            ScheduleRow(item: item)
+        }
+        .padding(.top, 10)
+        // Lines up with the title, past the checkbox.
+        .padding(.leading, 30)
+    }
+}
+
+/// The owner's note on an item, edited on click.
+struct ItemNote: View {
+    @Environment(NookModel.self) var model
+    let item: Item
+
+    var body: some View {
+        ClickToEdit(text: item.linkNote, placeholder: "Add a note", size: 13.5, itemID: item.id,
+                    save: { model.edit(item.id, title: item.title, body: $0) }) {
+            Text(mentionText(item.linkNote)).font(.system(size: 13.5)).foregroundStyle(Theme.ink).lineSpacing(4)
+        }
+        .padding(.top, 1.5)
+        .id(item.id)
+        .accessibilityIdentifier("detail.note")
+    }
+}
+
+/// The notes and tasks that mention an item, under its detail.
+struct Backlinks: View {
+    @Environment(NookModel.self) var model
+    let item: Item
+
+    var body: some View {
+        let backlinks = model.backlinks(item.id)
+        if !backlinks.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("MENTIONED IN").font(.system(size: 10.5, weight: .semibold)).tracking(0.6).foregroundStyle(Theme.ink3)
+                ForEach(backlinks) { from in
+                    LinkedCard(title: from.day.map { "Day note · \($0)" } ?? from.title, sub: plainText(from.body), icon: "doc.text", color: Theme.ink2, id: from.id)
                 }
-                .frame(height: 180)
-                .accessibilityIdentifier("detail.media.placeholder")
             }
+            .padding(.top, 14)
+            .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
+            .padding(.top, 20)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.line, lineWidth: 0.75))
     }
+}
 
-    var mediaRatio: CGFloat? {
-        guard let w = item.meta["width"]?.numberValue, let h = item.meta["height"]?.numberValue, w > 0, h > 0 else { return nil }
-        return w / h
-    }
+/// Where a link came from: its favicon, its address (opens it), copy, and Open in browser at the trailing edge.
+struct SourceRow: View {
+    @Environment(UIState.self) var ui
+    let item: Item
+    let url: String
 
-    func loadMedia() async {
-        file = nil; image = nil; player = nil; loaded = false
-        if ui.editingURL != item.id { ui.editingURL = nil }
-        guard item.kind == .image || item.kind == .video else { loaded = true; return }
-        defer { loaded = true }
-        guard let src = await model.mediaFile(for: item) else { return }
-        let typed = typedMediaFile(src, mime: item.meta["mime"]?.stringValue, title: item.title)
-        file = typed
-        if item.kind == .image {
-            // Read off the main actor; NSImage is built here since older SDKs don't mark it Sendable.
-            let data = await Task.detached { try? Data(contentsOf: typed) }.value
-            image = data.flatMap(NSImage.init(data:))
-        } else {
-            player = AVPlayer(url: typed)
+    var body: some View {
+        let link = URL(string: url)
+        HStack(spacing: 8) {
+            SourceMark(item: item, source: RowMeta(item).source, size: 16)
+            Button { if let link { openExternally(link) } } label: {
+                Text(Address.short(url)).font(.system(size: 13)).foregroundStyle(Theme.cobalt)
+                    .lineLimit(1).truncationMode(.middle).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).clickable()
+            .disabled(link == nil)
+            .help(url)
+            .accessibilityIdentifier("detail.url")
+            IconButton(icon: "doc.on.doc", help: "Copy link", id: "detail.copy") { copyToPasteboard(url, ui: ui) }
+            Spacer(minLength: 8)
+            Button { if let link { openExternally(link) } } label: {
+                HStack(spacing: 7) {
+                    Text("Open in browser")
+                    Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .semibold))
+                }
+                .font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink)
+                .padding(.horizontal, 11).frame(height: 28)
+                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Theme.strongLine, lineWidth: 1))
+                .contentShape(Rectangle())
+                .fixedSize()
+            }
+            .buttonStyle(.plain).clickable()
+            .disabled(link == nil)
+            .help("Open in browser (⌘O)")
+            .accessibilityIdentifier("detail.open")
         }
+    }
+}
+
+/// `TagEditor` with, on the Inbox, up to three of the owner's tags the on-device model thinks fit. Never applied on
+/// its own; none show where the model isn't available.
+struct SuggestedTags: View {
+    @Environment(NookModel.self) var model
+    @Environment(UIState.self) var ui
+    let item: Item
+    @State var suggested: [String] = []
+
+    var body: some View {
+        TagEditor(item: item, suggested: suggested).id(item.id)
+            .task(id: item.id) {
+                suggested = []
+                let tags = model.snapshot.tags.map(\.name)
+                guard ui.screen == .inbox, !tags.isEmpty else { return }
+                let text = [item.title, item.body, item.host ?? "", String((item.sourceText ?? "").prefix(1500))].filter { !$0.isEmpty }.joined(separator: "\n\n")
+                let found = await AutoTitle.name(text, allowed: tags)?.tags ?? []
+                withAnimation(Motion.snappy) { suggested = found }
+            }
     }
 }
 
@@ -287,71 +291,52 @@ struct URLField: View {
     }
 }
 
-/// Open in browser, copy, edit URL and refresh preview for a link, as compact glyph buttons for the peek's bar and
-/// a full page's top bar.
-struct LinkActions: View {
-    @Environment(NookModel.self) var model
-    @Environment(UIState.self) var ui
-    let item: Item
-
-    var body: some View {
-        let url = item.url.flatMap(URL.init(string:))
-        HStack(spacing: 2) {
-            IconButton(icon: "safari", help: "Open in Browser (⌘O)", id: "detail.open") { if let url { openExternally(url) } }
-                .disabled(url == nil)
-            IconButton(icon: "link", help: "Copy Link", id: "detail.copy") { if let url { copyToPasteboard(url.absoluteString, ui: ui) } }
-                .disabled(url == nil)
-            IconButton(icon: "pencil", help: "Edit URL", id: "detail.url.edit") {
-                ui.editingURL = ui.editingURL == item.id ? nil : item.id
-            }
-            IconButton(icon: "arrow.clockwise", help: "Refresh preview", id: "detail.preview.refresh") {
-                model.refreshPreview(item.id)
-                ui.toast("Refreshing preview")
-            }
-        }
-    }
-}
-
-extension Item {
-    /// A link's site: its page's name, else the host.
-    var siteName: String? {
-        if let name = meta["siteName"]?.stringValue, !name.isEmpty { return name }
-        return url.flatMap(URL.init(string:))?.host()
-    }
-}
-
 @MainActor func copyToPasteboard(_ s: String, ui: UIState) {
     NSPasteboard.general.clearContents()
     NSPasteboard.general.setString(s, forType: .string)
     ui.toast("Copied")
 }
 
-/// Files a saved item out of the Inbox, in the peek's bar and a full page's top bar.
-struct MoveOutButton: View {
+/// The actions every item has, in the peek's bar and a full page's top bar: move out of the Inbox, delete, and the
+/// rarer ones behind ⋯. Link actions sit by the link.
+struct ItemActions: View {
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
     let item: Item
+    @State var anchor = ScreenAnchor.Holder()
 
     var body: some View {
-        if item.canMoveOut {
-            IconButton(icon: "tray.and.arrow.up", help: "Move out of Inbox", id: "detail.file") {
-                model.file(item.id)
-                ui.toast("Moved out of Inbox")
+        HStack(spacing: 2) {
+            // Only where the Inbox is being sorted; elsewhere it's in the menu, so the bar holds still.
+            if item.canMoveOut, ui.screen == .inbox {
+                IconButton(icon: "archivebox", help: "Move out of Inbox (E)", id: "detail.file") { ui.moveOut([item.id], model: model) }
             }
+            IconButton(icon: "trash", help: "Delete (⌫)", id: "detail.delete") {
+                withAnimation(Motion.snappy) { ui.delete(item.id, model: model) }
+            }
+            IconButton(icon: "ellipsis", help: "More", id: "detail.more") {
+                MenuPanel.shared.show(moreMenuSections(item, model: model, ui: ui), under: anchor)
+            }
+            .background(ScreenAnchor(holder: anchor))
         }
     }
 }
 
-/// Deletes the item (with Undo), at the end of the peek's and a page's actions.
-struct DeleteButton: View {
-    @Environment(NookModel.self) var model
-    @Environment(UIState.self) var ui
-    let item: Item
-
-    var body: some View {
-        IconButton(icon: "trash", help: "Delete", id: "detail.delete") {
-            let id = item.id
-            withAnimation(Motion.snappy) { ui.delete(id, model: model) }
-        }
+@MainActor func moreMenuSections(_ item: Item, model: NookModel, ui: UIState) -> [[MenuEntry]] {
+    var link: [MenuEntry] = []
+    if item.kind == .link {
+        link.append(MenuEntry(title: "Edit URL", icon: "pencil") { ui.editingURL = item.id })
+        link.append(MenuEntry(title: "Refresh preview", icon: "arrow.clockwise") {
+            model.refreshPreview(item.id)
+            ui.toast("Refreshing preview")
+        })
     }
+    var own = [MenuEntry(title: "Copy text", icon: "doc.on.doc") { copyToPasteboard(item.copyText, ui: ui) }]
+    if let kind = item.moveKind {
+        own.append(MenuEntry(title: moveLabel(kind), icon: kind == .note ? "doc.text" : "books.vertical") { ui.move(item.id, to: kind, model: model) })
+    }
+    if item.canMoveOut, ui.screen != .inbox {
+        own.append(MenuEntry(title: "Move out of Inbox", icon: "archivebox") { ui.moveOut([item.id], model: model) })
+    }
+    return [link, own]
 }

@@ -20,6 +20,9 @@ struct ItemDetailScreen: View {
     @State var player: AVPlayer?
     @State var loaded = false
     @State var viewer = false
+    /// The column's width and the screen's height, which size an image.
+    @State var width: CGFloat = 0
+    @State var screenHeight: CGFloat = 0
 
     var body: some View {
         // Reading the snapshot re-renders this screen after every write or sync.
@@ -35,15 +38,18 @@ struct ItemDetailScreen: View {
         let backlinks = model.backlinks(item.id)
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                if item.kind == .image || item.kind == .video { media(item) }
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(RowMeta(item).label.uppercased()).font(.mono(11, .semibold)).foregroundStyle(Theme.ink3).lineLimit(1)
-                    Text(item.title).font(.system(size: 24, weight: .bold)).tracking(-0.4).foregroundStyle(Theme.ink)
-                        .textSelection(.enabled)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier("detail.title")
+                Text(item.displayTitle).font(.system(size: 24, weight: .bold)).tracking(-0.4).foregroundStyle(Theme.ink)
+                    .textSelection(.enabled)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("detail.title")
+                if item.kind == .link, let url = item.url { sourceRow(item, url) } else {
+                    HStack(spacing: 14) {
+                        Text(item.kind.rawValue.capitalized).font(.system(size: 13.5))
+                        if let dimensions = item.dimensions { Text(dimensions).font(.mono(13)) }
+                    }
+                    .foregroundStyle(Theme.ink3)
                 }
-                if item.kind == .link, let url = item.url { linkActions(item, url) }
+                TagEditor(item: item, size: 13)
                 if item.kind == .text {
                     Text(item.body).font(.system(size: 16)).foregroundStyle(Theme.ink).lineSpacing(5)
                         .textSelection(.enabled)
@@ -51,15 +57,27 @@ struct ItemDetailScreen: View {
                         .padding(16)
                         .background(Theme.canvas, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .accessibilityIdentifier("detail.text")
-                } else if !item.body.isEmpty {
-                    Text(mentionText(item.body)).font(.system(size: 15)).foregroundStyle(Theme.ink2).lineSpacing(4)
+                } else if !item.linkNote.isEmpty {
+                    Text(mentionText(item.linkNote)).font(.system(size: 15)).foregroundStyle(Theme.ink).lineSpacing(4)
                         .textSelection(.enabled)
                         .accessibilityIdentifier("detail.note")
+                } else {
+                    Button("Add a note") { editing = true }
+                        .buttonStyle(.plain).font(.system(size: 15)).foregroundStyle(Theme.ink3)
+                        .accessibilityIdentifier("detail.note.add")
                 }
-                TagEditor(item: item, size: 13)
+                if item.kind == .link { SourceCard(item: item) }
+                if item.kind == .image || item.kind == .video { media(item) }
+                if item.kind == .image, let text = item.meta["text"]?.stringValue, !text.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Text in image").font(.system(size: 13)).foregroundStyle(Theme.ink3)
+                        Text(text).font(.system(size: 14)).foregroundStyle(Theme.ink2).lineSpacing(4).textSelection(.enabled)
+                            .accessibilityIdentifier("detail.source.text")
+                    }
+                }
                 if item.inboxAt != nil {
                     Button { model.file(item.id); toaster.show("Moved out of Inbox") } label: {
-                        Label("Move out of Inbox", systemImage: "tray.and.arrow.up")
+                        Label("Move out of Inbox", systemImage: "archivebox")
                             .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink2)
                             .padding(.horizontal, 14).frame(height: 36)
                             .background(Theme.subtle, in: Capsule())
@@ -73,9 +91,11 @@ struct ItemDetailScreen: View {
                     BacklinkList(backlinks: backlinks)
                 }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 32)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { screenHeight = $0 }
         .background(Theme.surface)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
@@ -93,7 +113,7 @@ struct ItemDetailScreen: View {
                         }
                     }
                     if item.inboxAt != nil {
-                        Button("Move out of Inbox", systemImage: "tray.and.arrow.up") { model.file(item.id); toaster.show("Moved out of Inbox") }
+                        Button("Move out of Inbox", systemImage: "archivebox") { model.file(item.id); toaster.show("Moved out of Inbox") }
                     }
                     if item.kind == .link {
                         Button("Edit URL", systemImage: "link") { newURL = item.url ?? ""; editingURL = true }
@@ -129,10 +149,21 @@ struct ItemDetailScreen: View {
 
     // MARK: Link
 
-    func linkActions(_ item: Item, _ url: String) -> some View {
+    /// The address (opens it), then Open and Share.
+    func sourceRow(_ item: Item, _ url: String) -> some View {
         let link = URL(string: url)
         return VStack(alignment: .leading, spacing: 12) {
-            LinkPreview(item: item)
+            Button { open(link) } label: {
+                HStack(spacing: 8) {
+                    SourceMark(item: item, source: RowMeta(item).source, size: 18)
+                    Text(Address.short(url, max: 44)).font(.system(size: 15)).foregroundStyle(Theme.cobalt).lineLimit(1).truncationMode(.middle)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(link == nil)
+            .accessibilityLabel(url)
+            .accessibilityIdentifier("detail.url")
             HStack(spacing: 8) {
                 Button { open(link) } label: {
                     Label("Open", systemImage: "safari").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
@@ -165,11 +196,14 @@ struct ItemDetailScreen: View {
     // MARK: Media
 
     @ViewBuilder func media(_ item: Item) -> some View {
-        let ratio = mediaRatio(item)
+        let ratio = item.mediaRatio
         Group {
             if item.kind == .image, let image {
-                Image(uiImage: image).resizable().scaledToFit()
+                // At most 55% of the screen, top first; the viewer has the rest.
+                Image(uiImage: image).resizable().scaledToFill()
                     .frame(maxWidth: .infinity)
+                    .frame(height: min(imageHeight(image), screenHeight * 0.55), alignment: .top)
+                    .clipped()
                     .contentShape(Rectangle())
                     .onTapGesture { viewer = true }
                     .accessibilityAddTraits(.isButton)
@@ -197,10 +231,7 @@ struct ItemDetailScreen: View {
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.line, lineWidth: 0.75))
     }
 
-    func mediaRatio(_ item: Item) -> CGFloat? {
-        guard let w = item.meta["width"]?.numberValue, let h = item.meta["height"]?.numberValue, w > 0, h > 0 else { return nil }
-        return w / h
-    }
+    func imageHeight(_ image: UIImage) -> CGFloat { width * image.size.height / max(image.size.width, 1) }
 
     func loadMedia(_ item: Item) async {
         guard item.kind == .image || item.kind == .video else { loaded = true; return }

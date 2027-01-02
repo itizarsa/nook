@@ -36,10 +36,17 @@ extension UIState {
 
     /// Files items out of the Inbox with one Undo.
     func moveOut(_ ids: [String], model: NookModel) {
-        let n = withAnimation(Motion.snappy) { model.file(ids) }
+        // On the Inbox the item leaves the list, so an open peek moves on. Other screens keep showing it.
+        let next = screen == .inbox ? peekAfter(ids, model: model) : selection
+        let advances = selection.map(ids.contains) ?? false
+        let n = withAnimation(Motion.snappy) {
+            let n = model.file(ids)
+            if n > 0, advances { selection = next; highlight = next ?? highlight }
+            return n
+        }
         clearPicked()
         guard n > 0 else { return }
-        toastFiled("Moved \(counted(n, "item")) out of Inbox", model: model)
+        toastFiled(ids.count == 1 ? "Moved out of Inbox" : "Moved \(counted(n, "item")) out of Inbox", model: model)
     }
 
     /// Every saved item out of the Inbox: the Saved header's button and the ⌘K command.
@@ -63,7 +70,7 @@ extension UIState {
     let inInbox = ids.filter { model.item($0)?.inboxAt != nil }
     var sections: [[MenuEntry]] = []
     if !inInbox.isEmpty {
-        sections.append([MenuEntry(title: "Move \(counted(inInbox.count, "Item")) out of Inbox", icon: "tray.and.arrow.up") {
+        sections.append([MenuEntry(title: "Move \(counted(inInbox.count, "Item")) out of Inbox", icon: "archivebox") {
             ui.moveOut(inInbox, model: model)
         }])
     }
@@ -89,7 +96,7 @@ struct SelectionBar: View {
                 .padding(.leading, 8)
             Text("selected").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink2)
             Spacer(minLength: 16)
-            IconButton(icon: "tray.and.arrow.up", help: "Move out of Inbox", id: "selection.moveOut") { ui.moveOut(inInbox, model: model) }
+            IconButton(icon: "archivebox", help: "Move out of Inbox", id: "selection.moveOut") { ui.moveOut(inInbox, model: model) }
                 .disabled(inInbox.isEmpty)
             IconButton(icon: "trash", help: "Delete", id: "selection.delete") { ui.delete(ids, model: model) }
             Rectangle().fill(Theme.line).frame(width: 1, height: 16).padding(.horizontal, 6)

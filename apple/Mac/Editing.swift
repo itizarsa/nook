@@ -6,26 +6,26 @@ import SwiftUI
 struct EditableTitle: View {
     @Environment(NookModel.self) var model
     let item: Item
-    var size: CGFloat = 17
+    var size: CGFloat = 20
     @State var text = ""
     @FocusState var focused: Bool
 
     var body: some View {
         TextField("Title", text: $text, axis: .vertical)
             .textFieldStyle(.plain)
-            .font(.system(size: size, weight: .semibold))
+            .font(.system(size: size, weight: .bold)).tracking(-0.2)
             .foregroundStyle(Theme.ink)
             .focused($focused)
             .onSubmit { save(); focused = false }
             .onChange(of: focused) { if !focused { save() } }
-            .onAppear { text = item.title }
-            .onChange(of: item.title) { if !focused { text = item.title } }
+            .onAppear { text = item.displayTitle }
+            .onChange(of: item.displayTitle) { if !focused { text = item.displayTitle } }
             .onDisappear { save() }
     }
 
     func save() {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if t.isEmpty { text = item.title } else if t != item.title { model.edit(item.id, title: t, body: item.body) }
+        if t.isEmpty { text = item.displayTitle } else if t != item.displayTitle { model.edit(item.id, title: t, body: item.body) }
     }
 }
 

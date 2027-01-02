@@ -124,7 +124,7 @@ struct InboxScreen: View {
                 .contentTransition(.numericText())
                 .accessibilityIdentifier("select.count")
             Spacer()
-            Button { moveOut(ids) } label: { Label("Move out", systemImage: "tray.and.arrow.up") }
+            Button { moveOut(ids) } label: { Label("Move out", systemImage: "archivebox") }
                 .accessibilityIdentifier("select.moveOut")
             Button(role: .destructive) { delete(ids) } label: { Label("Delete", systemImage: "trash") }
                 .tint(Theme.q(.do))

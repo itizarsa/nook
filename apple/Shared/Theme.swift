@@ -721,66 +721,6 @@ extension Item {
 
     /// The page's card image the server found for a link (`meta.image`).
     var previewImage: URL? { meta["image"]?.stringValue.flatMap(URL.init(string:)) }
-    var previewDescription: String? { meta["description"]?.stringValue.flatMap { $0.isEmpty ? nil : $0 } }
-}
-
-/// A link's page preview: card image and description, as the server fetched them.
-struct LinkPreview: View {
-    @Environment(\.openURL) var openURL
-    let item: Item
-    @State var hover = false
-
-    var url: URL? { item.url.flatMap(URL.init(string:)) }
-    /// The page's site name, else its host. The title is already above the card.
-    var host: String {
-        if let name = item.meta["siteName"]?.stringValue, !name.isEmpty { return name }
-        return url?.host()?.replacingOccurrences(of: "www.", with: "") ?? item.url ?? ""
-    }
-
-    /// A link card: the page's image when it has one, then its site and description. Opens the link.
-    var body: some View {
-        Button { if let url { openURL(url) } } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                if let image = item.previewImage {
-                    AsyncImage(url: image) { $0.resizable().scaledToFill() } placeholder: { Theme.subtle }
-                        .frame(maxWidth: .infinity)
-                        .aspectRatio(1.91, contentMode: .fit)
-                        .clipped()
-                    Rectangle().fill(Theme.line).frame(height: 1)
-                }
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 7) {
-                        AsyncImage(url: url.flatMap { URL(string: "\($0.scheme ?? "https")://\($0.host() ?? "")/favicon.ico") }) {
-                            $0.resizable().scaledToFit()
-                        } placeholder: {
-                            Image(systemName: "globe").font(.system(size: 11)).foregroundStyle(Theme.ink3)
-                        }
-                        .frame(width: 14, height: 14)
-                        .clipShape(RoundedRectangle(cornerRadius: 3))
-                        Text(host).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink3).lineLimit(1)
-                        Spacer(minLength: 0)
-                        Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(hover ? Theme.ink2 : Theme.ink3)
-                    }
-                    if let text = item.previewDescription {
-                        Text(text).font(.system(size: 13)).foregroundStyle(Theme.ink2).lineSpacing(2)
-                            .lineLimit(3).multilineTextAlignment(.leading)
-                    }
-                }
-                .padding(.horizontal, 14).padding(.vertical, 12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .background(hover ? Theme.subtle : Theme.surface)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(hover ? Theme.strongLine : Theme.line, lineWidth: 1))
-            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        }
-        .buttonStyle(.plain).clickable()
-        .onHover { hover = $0 }
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens the link")
-        .accessibilityIdentifier("detail.preview")
-    }
 }
 
 extension NookModel {
