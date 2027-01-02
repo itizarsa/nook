@@ -593,20 +593,19 @@ struct LibraryCard: View {
         VStack(alignment: .leading, spacing: 0) {
             // The column sets the width and the thumb is fixed height; the image fills an overlay, so a wide one
             // can't size the card.
-            Theme.subtle
-                .frame(maxWidth: .infinity).frame(height: 120)
+            Theme.chip
+                .frame(maxWidth: .infinity).frame(height: 140)
                 .overlay { thumb }
                 .clipped()
-            VStack(alignment: .leading, spacing: 2) {
-                if item.kind == .image || item.kind == .video || (item.kind == .link && item.previewImage != nil) {
-                    Text(item.title).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1)
-                }
+            // The title is always here, never in the picture's place.
+            VStack(alignment: .leading, spacing: 5) {
+                Text(item.displayTitle).font(.system(size: 13.5, weight: .medium)).foregroundStyle(Theme.ink)
+                    .lineLimit(2, reservesSpace: true).multilineTextAlignment(.leading)
                 SourceLine(item: item, showsNote: false)
                     .accessibilityIdentifier("library.meta")
             }
-            // Two lines' height for every kind, so a grid row's cards line up.
-            .frame(maxWidth: .infinity, minHeight: 33, alignment: .topLeading)
-            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 12)
         }
         .background(Theme.surface)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -619,20 +618,21 @@ struct LibraryCard: View {
 
     @ViewBuilder var thumb: some View {
         switch item.kind {
-        case .image: MediaThumb(item: item, maxSide: 260) { WhiteboardThumb().padding(18) }
+        case .image: MediaThumb(item: item, maxSide: 720) { WhiteboardThumb().padding(18) }
         case .video: VideoThumb()
         case .link where item.previewImage != nil:
             AsyncImage(url: item.previewImage) { image in
                 image.resizable().scaledToFill()
             } placeholder: { Theme.subtle }
         default:
-            VStack(alignment: .leading, spacing: 8) {
-                Image(systemName: Theme.symbol(item.kind)).font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(item.capturedByAgent ? Theme.live : Theme.cobalt)
-                Text(item.title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(3)
+            if let text = item.sourceText {
+                Text(text).font(.system(size: 13)).foregroundStyle(Theme.ink2).lineSpacing(3)
+                    .lineLimit(6).multilineTextAlignment(.leading)
+                    .padding(.horizontal, 12).padding(.vertical, 11)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            } else {
+                Image(systemName: "globe").font(.system(size: 22)).foregroundStyle(Theme.ink3)
             }
-            .padding(12)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
 }

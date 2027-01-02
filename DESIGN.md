@@ -198,7 +198,10 @@ Done tasks fill the glyph with a check. During a drag on Tasks the glyph morphs 
 - **Notes**: a grid of 168pt cards (title, four lines of text, up to two tags, backlink count, mono date), grouped Recent
   (this week, earlier this month, then by month) or By tag. A card opens the note as a full page, 860pt wide at most:
   title, tags, body, "Mentioned in" cards. "New note" in the top bar opens a blank one there. Text items list here too.
-- **Library**: kind segments (All, Links, Images, Videos) over a card grid.
+- **Library**: kind segments (All, Links, Images, Videos) over a card grid. A card's top (140pt) is the picture, else up
+  to six lines of the post or article, else a globe; its caption is always the title (two lines) and the `SourceLine`.
+  Lists for the Inbox and tags, a grid for the Library, and no switcher: the Inbox is for deciding, the Library for
+  recognising.
 - **Scratchpad**: one page, no list: a TextKit 2 editor (`LiveMarkdownEditor`, styled by `LiveMarkdown` in NookKit) on `surface`,
   820pt wide at most, focused on open. Markdown renders as you type (headings, bold, italic, strike, code, links, lists,
   checklists, quotes, fences) and its syntax shows, in ink-3, only on the lines the caret is on; clicking a `[ ]` ticks it.
