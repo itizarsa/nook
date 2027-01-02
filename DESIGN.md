@@ -96,7 +96,7 @@ Done tasks fill the glyph with a check. During a drag on Tasks the glyph morphs 
 
 ## Components
 
-- **TaskCheck / TaskRow**: glyph, title, meta (due, block, backlinks), trailing time chip and tag chip.
+- **TaskCheck / TaskRow**: glyph, title, meta (checklist progress, note, block, backlinks), trailing time chip and tag chip.
 - **SavedRow**: thumbnail (the picture, else a post author's initials, else a globe), title, `SourceLine`, then up to
   two tags and the saved date in mono. The iPhone's `PhoneSavedRow` is the same without tags.
 - **SourceLine**: where an item came from, then its note. One rule (`RowMeta`) for rows on both apps and Library cards:
@@ -113,7 +113,7 @@ Done tasks fill the glyph with a check. During a drag on Tasks the glyph morphs 
   is selected (`week.prev`, `week.next`, `week.today`).
 - **DurationPicker**: a block's length as a menu (15, 30, 45, 60, 90, 120 minutes). Shared so the iPhone task
   detail can use it as the Mac schedule row does.
-- **TagChip**: `#tag` on a `subtle` plate. Made from a tag, it is a button (`tagchip.<t>`) that opens that tag's items
+- **TagChip**: `#tag` on a `chip` plate. Made from a tag, it is a button (`tagchip.<t>`) that opens that tag's items
   through the `openTag` environment action: the Mac's tag screen, the iPhone's pushed tag list.
 - **TagEditor**: `#tag` chips, suggested tags as cobalt `+ #tag` chips, then an "Add tag" field (`tags.add`). Where the
   app has `openTag`, the name opens the tag (`tagchip.<t>`) and the × removes it (`tag.<t>`); without it the whole chip
@@ -184,6 +184,13 @@ Done tasks fill the glyph with a check. During a drag on Tasks the glyph morphs 
   however tall the picture is. A picture over 1.6 times as tall as it is wide fits the width and scrolls; any other fits
   whole. Click, Space or "View full size" opens Quick Look. Under 900pt the details go above and the picture takes at
   most 60% of the height.
+- **Task detail**: check, title, and the note rendered as any note, with working checkboxes; a line that only mentions an
+  item shows as its card. Under it a strip on `inspector` (`TaskStrip`): what's set is a filled chip showing its value,
+  what isn't is a quiet word. The quadrant chip (glyph, name, in its colour) drops a menu of the four with a check on the
+  current one and ⌘1–4, which also work while a task is open (Item ▸ Move to; Go's ⌘1–4 step aside until it closes).
+  Schedule drops Today at the next free slot, Tomorrow, Monday (each with the time it will use), a date and time picker,
+  and Length. Then tags, and Checklist, which adds `- [ ]` to the note; return starts the next item. Progress ("2 of 3
+  done") shows at the strip's end and on task rows. No deadlines, repeats or priorities: quadrant plus time covers them.
 - **Deleting**: Delete (detail, right-click) and Clear act at once, no dialog. The toast's Undo and
   Edit ▸ Undo Delete (⌘Z) restore it.
 - **Tasks** (`matrix` in code and identifiers): one continuous 2×2 plane with axis labels (urgent → , important ↑) and a crosshair. The four quadrants
@@ -251,9 +258,11 @@ Done tasks fill the glyph with a check. During a drag on Tasks the glyph morphs 
 - **Navigation**: one path per tab. A task row (Inbox, Tasks, Completed), a timeline block, an @mention chip, a
   backlink card and a search result all push the item on the tab on screen: a task its detail, a note its note
   screen, anything else its item screen.
-- **Task detail**: the check beside a title edited in place, the note under it (both save when focus leaves), the
-  quadrant as four glyph buttons, Scheduled (a date and time picker with clear, or Schedule for the next free half
-  hour), "Mentioned in" cards, and Copy Text, Move out of Inbox and Delete (with Undo) in the ⋯ menu.
+- **Task detail**: the check beside a title edited in place, then the note, rendered with working checkboxes until a tap
+  edits it. Right under the note, in the page rather than pinned to the foot, come the Mac strip's chips, wrapping:
+  quadrant menu, schedule (the same slots, or a sheet with a date, time and length), tags, Checklist or its progress.
+  "Mentioned in" cards follow. Copy Text, Move out of Inbox and
+  Delete (with Undo) are in the ⋯ menu.
 - **Today section** (All and To do scopes): a "TODAY · N blocks left" rule over one row naming the next block. Tap
   it to open the week nav and strip, the day's timeline trimmed to the hours in use, and the day note; the open state is
   remembered. Closed by default so To do stays on screen. Open, it ends in an "Add a task" row (a Do task blocked on
@@ -276,10 +285,10 @@ Done tasks fill the glyph with a check. During a drag on Tasks the glyph morphs 
   editor as the Mac on a `surface` card; the keyboard comes up when the tab opens.
 - **Shortcuts**: "Capture to Nook" (text, destination) runs in the app's process without opening it and captures
   through the same model as the capture bar; Siri phrases come from an `AppShortcutsProvider`. No extension.
-- **Library**: kind segments over rows. Library rows and Saved rows push an item screen: a link shows its
-  site, Open (Safari view) and Share; an image fills the width and opens a full-screen pinch-zoom viewer; a
-  video plays in AVKit; text shows in full, selectable. Each has the note, editable tags, "Mentioned in" (tap a card
-  to open it), Move out of Inbox, and Edit (title, note, tags), Edit URL and Refresh Preview (links), Move to Notes
+- **Library**: kind segments over rows. Library rows and Saved rows push an item screen: title,
+  source, tags, note, then content, as on the Mac. A link shows its address, Open (Safari view), Share and the
+  `SourceCard`; an image takes at most 55% of the screen and opens a full-screen pinch-zoom viewer; a video plays in
+  AVKit; text shows in full, selectable. Each has "Mentioned in" (tap a card to open it), Move out of Inbox, and Edit (title, note, tags), Edit URL and Refresh Preview (links), Move to Notes
   (text) and Delete (with Undo) in the ⋯ menu.
 - **Share Extension**: the capture bar as a compose card: title (prefilled with the page title or text), note,
   the same Inbox / Do / Plan / Today / Note pills (`DestinationPills`), then what is attached. Inbox saves each

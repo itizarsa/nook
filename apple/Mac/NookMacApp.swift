@@ -49,7 +49,7 @@ struct NookMacApp: App {
                 Button("Sync Now") { Task { await delegate.model.syncNow() } }
                     .keyboardShortcut("r", modifiers: .command)
             }
-            GoCommands(ui: delegate.ui)
+            GoCommands(model: delegate.model, ui: delegate.ui)
             ItemCommands(model: delegate.model, ui: delegate.ui)
         }
 
@@ -121,11 +121,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if d.bool(forKey: "nookNotesByTag") { ui.notesByTag = true }
         if let title = d.string(forKey: "nookPage") {
             let s = model.snapshot
-            ui.page = (s.inbox.todo + s.inbox.saved + s.library).first { $0.title == title }?.id
+            ui.page = (s.inbox.todo + s.inbox.saved + s.library + s.matrix.values.flatMap { $0 }).first { $0.title == title }?.id
         }
         if let title = d.string(forKey: "nookOpen") {
             let s = model.snapshot
-            ui.selection = (s.inbox.todo + s.inbox.saved + s.library).first { $0.title == title }?.id
+            ui.selection = (s.inbox.todo + s.inbox.saved + s.library + s.matrix.values.flatMap { $0 }).first { $0.title == title }?.id
         }
         if d.bool(forKey: "nookToday") { ui.todayExpanded = true }
         if let title = d.string(forKey: "nookSelect") {
@@ -195,6 +195,8 @@ final class UIState {
     var libraryKind: Kind?
     /// The link whose URL field is open, from the peek's Edit URL button.
     var editingURL: String?
+    /// A note to open for editing with this text: the task strip's Checklist button adds an empty item.
+    var noteDraft: (id: String, text: String)?
     /// Bumped by Space on an open image or video, which shows it in Quick Look.
     var quickLook = 0
     /// The tag the tag screen shows.
@@ -323,6 +325,12 @@ final class UIState {
         return list[i...].first { !ids.contains($0) } ?? list[..<i].last { !ids.contains($0) }
     }
 
+    /// The task open in the peek or on a page, whose quadrant ⌘1–4 set.
+    func openTask(_ model: NookModel) -> Item? {
+        guard !paletteOpen else { return nil }
+        return (page ?? selection).flatMap(model.item).flatMap { $0.kind == .task && $0.deletedAt == nil ? $0 : nil }
+    }
+
     /// Delete from a row's menu, the Item menu or ⌫: soft, with an Undo toast and ⌘Z. An open peek moves on.
     func delete(_ id: String, model: NookModel) {
         if selection == id {
@@ -333,6 +341,13 @@ final class UIState {
         if page == id { page = nil }
         model.delete(id)
         toastDeleted("Deleted", model: model)
+    }
+
+    /// Puts a task on today's next free half hour, if one is left.
+    func scheduleToday(_ id: String, model: NookModel) {
+        guard let at = model.freeSlot(on: Clock.now, now: Clock.now, for: id) else { return toast("No free half hour left today") }
+        model.schedule(id, at: at)
+        toast("Scheduled")
     }
 
     func move(_ id: String, to kind: Kind, model: NookModel) {

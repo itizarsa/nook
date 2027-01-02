@@ -38,7 +38,8 @@ struct PeekSheet: View {
                                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
                         }
                         .scrollBounceBehavior(.basedOnSize)
-                        .frame(height: min(max(contentHeight, 120), limit))
+                        .frame(height: min(max(contentHeight, 100), limit - (item.kind == .task ? 48 : 0)))
+                        if item.kind == .task { TaskStrip(item: item) }
                     }
                 }
                 .frame(width: width)
@@ -190,6 +191,7 @@ struct FullPage: View {
                     .padding(.horizontal, 40).padding(.top, 34).padding(.bottom, 60)
                     .frame(maxWidth: .infinity)
                 }
+                .safeAreaInset(edge: .bottom, spacing: 0) { if item.kind == .task { TaskStrip(item: item) } }
             }
         }
         .id(item.id)

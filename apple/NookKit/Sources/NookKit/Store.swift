@@ -75,9 +75,7 @@ public struct Store: Sendable {
         let date = dayString(now, calendar: calendar)
         let taken = try db.writer.read { try Queries.blocks($0, date: date) }
         let c = calendar.dateComponents([.hour, .minute], from: now)
-        var start = ((c.hour ?? 9) * 60 + (c.minute ?? 0) + 29) / 30 * 30
-        while let clash = taken.first(where: { $0.startMin < start + 30 && $0.endMin > start }) { start = (clash.endMin + 29) / 30 * 30 }
-        guard start + 30 <= 24 * 60 else { return }
+        guard let start = Block.freeStart(in: taken, from: (c.hour ?? 9) * 60 + (c.minute ?? 0)) else { return }
         try save(Block(date: date, startMin: start, endMin: start + 30, itemId: item.id, title: item.title))
     }
 
@@ -268,5 +266,14 @@ public struct Store: Sendable {
 
     public func pendingCount() throws -> Int {
         try db.writer.read { try Pending.fetchCount($0) }
+    }
+}
+
+extension Block {
+    /// The first half-hour mark from `from` (minutes after midnight) with `minutes` free of `taken`; nil when the day has none.
+    public static func freeStart(in taken: [Block], from: Int, minutes: Int = 30) -> Int? {
+        var start = (from + 29) / 30 * 30
+        while let clash = taken.first(where: { $0.startMin < start + minutes && $0.endMin > start }) { start = (clash.endMin + 29) / 30 * 30 }
+        return start + minutes <= 24 * 60 ? start : nil
     }
 }

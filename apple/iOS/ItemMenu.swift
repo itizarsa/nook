@@ -130,7 +130,11 @@ struct RowMenuCard: View {
 
     @ViewBuilder var schedule: some View {
         back("Schedule")
-        row("Today, next free half hour") { model.schedule(item.id, at: nextHalfHour()); toaster.show("Scheduled") }
+        row("Today, next free half hour") {
+            guard let at = model.freeSlot(on: Clock.now, now: Clock.now, for: item.id) else { return toaster.show("No free half hour left today") }
+            model.schedule(item.id, at: at)
+            toaster.show("Scheduled")
+        }
         row("Tomorrow at 09:00") {
             let cal = model.calendar
             let tomorrow = cal.date(byAdding: .day, value: 1, to: Date()).flatMap { cal.date(bySettingHour: 9, minute: 0, second: 0, of: $0) }
@@ -139,7 +143,7 @@ struct RowMenuCard: View {
         }
         // Any date and time: the task's detail, with its date picker.
         row("Pick date & time…") {
-            if model.snapshot.scheduled[item.id] == nil { model.schedule(item.id, at: nextHalfHour(calendar: model.calendar)) }
+            router.pickDate = item.id
             router.open(item.id)
         }
         if model.snapshot.scheduled[item.id] != nil {
@@ -198,11 +202,4 @@ struct RowMenuItemStyle: ButtonStyle {
             .padding(.horizontal, 6)
             .contentShape(Rectangle())
     }
-}
-
-/// The next half hour from now.
-func nextHalfHour(_ now: Date = Date(), calendar: Calendar = .current) -> Date {
-    let c = calendar.dateComponents([.hour, .minute], from: now)
-    let start = ((c.hour ?? 9) * 60 + (c.minute ?? 0) + 29) / 30 * 30
-    return calendar.startOfDay(for: now).addingTimeInterval(TimeInterval(start * 60))
 }

@@ -256,6 +256,16 @@ public final class NookModel {
         perform { try $0.schedule(id, at: start, minutes: minutes, calendar: calendar) }
     }
 
+    /// The next free start for a task on `day`: from `now` today, from 09:00 on any other day. The task's own blocks
+    /// don't count, since scheduling replaces them.
+    public func freeSlot(on day: Date, now: Date = Date(), minutes: Int = 30, for id: String) -> Date? {
+        let taken = ((try? db.writer.read { [calendar] in try Queries.blocks($0, date: dayString(day, calendar: calendar)) }) ?? []).filter { $0.itemId != id }
+        let c = calendar.dateComponents([.hour, .minute], from: now)
+        let from = calendar.isDate(day, inSameDayAs: now) ? (c.hour ?? 9) * 60 + (c.minute ?? 0) : 9 * 60
+        return Block.freeStart(in: taken, from: from, minutes: minutes)
+            .flatMap { calendar.date(bySettingHour: $0 / 60, minute: $0 % 60, second: 0, of: day) }
+    }
+
     /// Creates a blank note and returns its id.
     public func newNote() -> String? {
         var id: String?

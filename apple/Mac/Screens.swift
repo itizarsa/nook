@@ -258,8 +258,7 @@ struct MatrixTaskRow: View {
 
     var meta: String {
         if let b = model.snapshot.scheduled[task.id] { return scheduleText(b, calendar: model.calendar) }
-        let sub = plainText(task.subtitle)
-        return sub == task.title ? "" : sub
+        return task.checklistText ?? model.taskNote(task)
     }
 }
 

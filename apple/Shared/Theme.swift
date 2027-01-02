@@ -735,11 +735,24 @@ extension NookModel {
     /// Today's block for a task, if one points at it.
     func block(for item: Item) -> Block? { snapshot.blocks.first { $0.itemId == item.id } }
 
-    /// The second line of a task row: its own note, else when it's blocked; plus backlinks.
+    /// The first words of a task's note, past any checklist.
+    func taskNote(_ item: Item) -> String {
+        for block in NoteMarkdown.blocks(item.body) {
+            switch block {
+            case .paragraph(let text), .heading(let text, _), .bullet(let text, _), .numbered(let text, _, _):
+                let text = plainText(text)
+                return text == item.title ? "" : text
+            case .check, .code: continue
+            }
+        }
+        return ""
+    }
+
+    /// The second line of a task row: its checklist's progress and its own note, else when it's blocked; plus backlinks.
     func taskMeta(_ item: Item) -> String {
         var parts: [String] = []
-        let sub = plainText(item.subtitle)
-        let note = sub == item.title ? "" : sub
+        if let progress = item.checklistText { parts.append(progress) }
+        let note = taskNote(item)
         if !note.isEmpty { parts.append(note) }
         else if let b = block(for: item) { parts.append("Blocked \(hourText(b.startMin))–\(hourText(b.endMin))") }
         let n = backlinks(item.id).count

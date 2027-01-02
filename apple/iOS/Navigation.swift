@@ -24,6 +24,9 @@ final class Router {
         Binding(get: { self.paths[tab] ?? [] }, set: { self.paths[tab] = $0 })
     }
 
+    /// The task whose detail opens with its date picker up.
+    var pickDate: String?
+
     func open(_ id: String, edit: Bool = false) {
         paths[tab, default: []].append(ItemRoute(id: id, edit: edit))
     }

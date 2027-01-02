@@ -120,19 +120,33 @@ extension View {
 
 /// The Go menu: ⌘1–5 switch screens, ⌘[ goes back from a full page.
 struct GoCommands: Commands {
+    let model: NookModel
     let ui: UIState
 
     var body: some Commands {
-        CommandMenu("Go") {
-            ForEach(Array(UIState.Screen.main.enumerated()), id: \.element) { i, screen in
-                Button(screen.title) { withAnimation(Motion.snappy) { ui.screen = screen } }
-                    .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")), modifiers: .command)
-            }
-            Divider()
-            Button("Back") { ui.back() }
-                .keyboardShortcut("[", modifiers: .command)
-        }
+        CommandMenu("Go") { GoCommandsMenu(model: model, ui: ui) }
     }
+}
+
+/// A view so the shortcuts follow what is open: ⌘1–4 belong to an open task's quadrants (Item ▸ Move to).
+struct GoCommandsMenu: View {
+    let model: NookModel
+    let ui: UIState
+
+    var body: some View {
+        let task = ui.openTask(model) != nil
+        ForEach(Array(UIState.Screen.main.enumerated()), id: \.element) { i, screen in
+            Button(screen.title) { withAnimation(Motion.snappy) { ui.screen = screen } }
+                .keyboardShortcut(task && i < Quadrant.allCases.count ? nil : .digit(i + 1))
+        }
+        Divider()
+        Button("Back") { ui.back() }
+            .keyboardShortcut("[", modifiers: .command)
+    }
+}
+
+extension KeyboardShortcut {
+    static func digit(_ n: Int) -> KeyboardShortcut { KeyboardShortcut(KeyEquivalent(Character("\(n)")), modifiers: .command) }
 }
 
 /// The Item menu: the row menu's actions on the open or highlighted item (`UIState.target`).
@@ -162,8 +176,10 @@ struct ItemCommandsMenu: View {
             .keyboardShortcut("d", modifiers: .command)
             .disabled(task == nil)
         Menu("Move to") {
-            ForEach(Quadrant.allCases, id: \.self) { q in
+            let open = ui.openTask(model) != nil
+            ForEach(Array(Quadrant.allCases.enumerated()), id: \.element) { i, q in
                 Button(q.name) { if let task { withAnimation(Motion.land) { model.setQuadrant(task.id, q) } } }
+                    .keyboardShortcut(open ? .digit(i + 1) : nil)
                     .disabled(task?.quadrant == q)
             }
         }
@@ -171,8 +187,7 @@ struct ItemCommandsMenu: View {
         Menu("Schedule") {
             Button("Today, Next Free Half Hour") {
                 guard let task else { return }
-                model.schedule(task.id, at: nextHalfHour(calendar: model.calendar))
-                ui.toast("Scheduled")
+                ui.scheduleToday(task.id, model: model)
             }
             Button("Tomorrow at 09:00") {
                 guard let task else { return }

@@ -90,6 +90,43 @@ public enum NoteMarkdown {
         return lines.joined(separator: "\n")
     }
 
+    /// How many of a body's checkboxes are ticked; nil without any.
+    public static func progress(_ body: String) -> (done: Int, total: Int)? {
+        let boxes = blocks(body).compactMap { if case .check(_, let on, _, _) = $0 { on } else { nil } }
+        return boxes.isEmpty ? nil : (boxes.filter { $0 }.count, boxes.count)
+    }
+
+    /// `body` with an empty checkbox on a new last line, where the Checklist button starts.
+    public static func addingCheck(_ body: String) -> String {
+        let text = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (text.isEmpty ? "" : text + "\n\n") + "- [ ] "
+    }
+
+    /// Return typed in a list, `caret` characters in: the next item's marker on a new line, or, on an item with no text,
+    /// the marker gone and the list over. Nil outside a list.
+    public static func continueList(_ body: String, at caret: Int) -> (body: String, caret: Int)? {
+        let chars = Array(body)
+        guard (0...chars.count).contains(caret) else { return nil }
+        let start = (chars[..<caret].lastIndex(of: "\n") ?? -1) + 1
+        let end = chars[caret...].firstIndex(of: "\n") ?? chars.count
+        guard let m = String(chars[start..<caret]).wholeMatch(of: /([ \t]*)([-*•]|[0-9]{1,3}[.)]) (\[[ xX]\] ?)?(.*)/) else { return nil }
+        if m.4.allSatisfy(\.isWhitespace), chars[caret..<end].allSatisfy(\.isWhitespace) {
+            return (String(chars[..<start]) + String(chars[end...]), start)
+        }
+        var marker = String(m.2)
+        if let n = Int(marker.dropLast()) { marker = "\(n + 1)\(marker.last!)" }
+        let insert = "\n\(m.1)\(marker) " + (m.3 == nil ? "" : "[ ] ")
+        return (String(chars[..<caret]) + insert + String(chars[caret...]), caret + insert.count)
+    }
+
+    /// Where one newline was typed to turn `old` into `new`, for editors that only report the change.
+    public static func typedNewline(from old: String, to new: String) -> Int? {
+        let (a, b) = (Array(old), Array(new))
+        guard b.count == a.count + 1 else { return nil }
+        let i = zip(a, b).prefix { $0 == $1 }.count
+        return b[i] == "\n" && a[i...] == b[(i + 1)...] ? i : nil
+    }
+
     /// Splits inline text into plain runs, mentions, markdown links and bare URLs.
     public static func inlines(_ text: String) -> [Inline] {
         var out: [Inline] = []

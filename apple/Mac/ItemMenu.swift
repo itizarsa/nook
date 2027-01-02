@@ -8,8 +8,10 @@ struct MenuEntry: Identifiable {
     let title: String
     let icon: String
     var shortcut: String?
-    var tint: Color?
     var destructive = false
+    /// Drawn as the quadrant's glyph in place of `icon`.
+    var quadrant: Quadrant?
+    var checked = false
     let run: () -> Void
 }
 
@@ -34,13 +36,13 @@ struct MenuEntry: Identifiable {
         sections.append([MenuEntry(title: item.isDone ? "Mark as Not Done" : "Mark as Done",
                                    icon: item.isDone ? "circle" : "checkmark.circle", shortcut: "⌘D") { model.toggleDone(item) }])
         sections.append(Quadrant.allCases.filter { $0 != item.quadrant }.map { q in
-            MenuEntry(title: "Move to \(q.name)", icon: "circle.fill", tint: Theme.q(q)) {
+            MenuEntry(title: "Move to \(q.name)", icon: "circle", quadrant: q) {
                 withAnimation(Motion.land) { model.setQuadrant(item.id, q) }
             }
         })
         var schedule = [
             MenuEntry(title: "Schedule Next Free Half Hour", icon: "clock") {
-                model.schedule(item.id, at: nextHalfHour(calendar: model.calendar)); ui.toast("Scheduled")
+                ui.scheduleToday(item.id, model: model)
             },
             MenuEntry(title: "Schedule Tomorrow at 09:00", icon: "sunrise") {
                 let cal = model.calendar
@@ -282,12 +284,21 @@ struct MenuRow: View {
         let color = entry.destructive ? Theme.q(.do) : Theme.ink
         Button(action: action) {
             HStack(spacing: 9) {
-                Image(systemName: entry.icon)
-                    .font(.system(size: entry.tint == nil ? 12.5 : 8, weight: .medium))
-                    .foregroundStyle(entry.tint ?? (entry.destructive ? color : Theme.ink2))
-                    .frame(width: 16)
-                Text(entry.title).font(.system(size: 13)).foregroundStyle(color)
+                Group {
+                    if let q = entry.quadrant {
+                        QuadrantGlyph(quadrant: q, size: 13)
+                    } else {
+                        Image(systemName: entry.icon).font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(entry.destructive ? color : Theme.ink2)
+                    }
+                }
+                .frame(width: 16)
+                Text(entry.title).font(.system(size: 13, weight: entry.checked ? .semibold : .regular)).foregroundStyle(color)
                 Spacer(minLength: 18)
+                if entry.checked {
+                    Image(systemName: "checkmark").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Theme.cobalt)
+                        .accessibilityLabel("Current")
+                }
                 if let shortcut = entry.shortcut {
                     Text(shortcut).font(.mono(11)).foregroundStyle(Theme.ink3)
                 }

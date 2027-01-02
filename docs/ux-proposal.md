@@ -196,7 +196,7 @@ I'd follow Things for calm, and TickTick for keeping set values visible in one s
 - **Schedule menu:** Today at the next free slot, Tomorrow, Monday, a picker, and length. Each row shows the time it will use. "Add to plan" becomes "Schedule" everywhere.
 - **Checklist** inserts `- [ ]` in the note. It needs no new data. Progress shows in the footer and on task rows, in place of the raw text there now.
 
-This adds one click to change quadrant. Dragging, the row menu and the number keys all remain, and changing it is rarer than reading the task. On iPhone the strip sits above the keyboard.
+This adds one click to change quadrant. Dragging, the row menu and the number keys all remain, and changing it is rarer than reading the task. On iPhone the same chips sit in the page, right under the note.
 
 Skipped on purpose: deadlines, repeats, priorities and subtasks. Quadrant plus time block already covers priority and date.
 

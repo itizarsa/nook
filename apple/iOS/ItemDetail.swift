@@ -58,9 +58,15 @@ struct ItemDetailScreen: View {
                         .background(Theme.canvas, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .accessibilityIdentifier("detail.text")
                 } else if !item.linkNote.isEmpty {
-                    Text(mentionText(item.linkNote)).font(.system(size: 15)).foregroundStyle(Theme.ink).lineSpacing(4)
-                        .textSelection(.enabled)
-                        .accessibilityIdentifier("detail.note")
+                    Group {
+                        if item.linkNote == item.body.trimmingCharacters(in: .whitespacesAndNewlines) {
+                            NoteBody(note: item, cards: true).padding(.bottom, -10)
+                        } else {
+                            Text(mentionText(item.linkNote)).font(.system(size: 15)).foregroundStyle(Theme.ink).lineSpacing(4)
+                        }
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("detail.note")
                 } else {
                     Button("Add a note") { editing = true }
                         .buttonStyle(.plain).font(.system(size: 15)).foregroundStyle(Theme.ink3)

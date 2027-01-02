@@ -1,11 +1,12 @@
 import NookKit
 import SwiftUI
 
-/// A pushed task, as the Mac's detail panel shows it: tick, title and note (edited in place, saved when focus
-/// leaves), quadrant, a date and time on the plan, and what mentions it.
+/// A pushed task, as the Mac's peek shows it: tick, title and note (edited in place, saved when focus leaves), the strip
+/// with its quadrant, schedule, tags and checklist right under the note, and what mentions it.
 struct TaskDetailScreen: View {
     @Environment(NookModel.self) var model
     @Environment(Toaster.self) var toaster
+    @Environment(Router.self) var router
     @Environment(\.dismiss) var dismiss
     let id: String
 
@@ -14,6 +15,8 @@ struct TaskDetailScreen: View {
     @State var picker = MentionPicker()
     @State var selection: TextSelection?
     @State var loaded = false
+    /// The note is a field rather than rendered text.
+    @State var writing = false
     @FocusState var field: Field?
 
     enum Field { case title, note }
@@ -43,23 +46,14 @@ struct TaskDetailScreen: View {
                         .onSubmit { field = nil }
                         .accessibilityIdentifier("detail.title")
                 }
-                TextField("Add a note", text: $note, selection: $selection, axis: .vertical)
-                    .font(.system(size: 15)).foregroundStyle(Theme.ink2).lineSpacing(4)
-                    .lineLimit(1...12)
-                    .focused($field, equals: .note)
-                    .accessibilityIdentifier("detail.note")
-                    .mentionPicker(picker, text: $note, selection: $selection, excluding: item.id)
-                if !item.tags.isEmpty {
-                    FlowLayout(spacing: 6, lineSpacing: 6) { ForEach(item.tags, id: \.self) { TagChip(tag: $0) } }
+                noteView(item)
+                PhoneTaskStrip(item: item) {
+                    note = NoteMarkdown.addingCheck(note)
+                    selection = TextSelection(insertionPoint: note.endIndex)
+                    write()
                 }
-                VStack(alignment: .leading, spacing: 8) {
-                    label("Quadrant")
-                    PhoneQuadrantPicker(item: item)
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    label("Scheduled")
-                    PhoneScheduleRow(item: item)
-                }
+                // A rendered note ends in space of its own.
+                .padding(.top, note.isEmpty ? 8 : 0)
                 if !backlinks.isEmpty {
                     Rectangle().fill(Theme.line).frame(height: 1).padding(.top, 4)
                     GroupLabel(title: "Mentioned in", count: backlinks.count, id: "detail.backlinks")
@@ -107,88 +101,210 @@ struct TaskDetailScreen: View {
             loaded = true
         }
         // Saves when focus leaves a field, and when the screen goes.
-        .onChange(of: field) { old, _ in if old != nil { save() } }
+        .onChange(of: field) { old, new in
+            if old != nil { save() }
+            if new != .note, old == .note { writing = false }
+        }
+        // A tick in the rendered note, or a sync, changes the body under the field.
+        .onChange(of: item.body) { if !writing { note = item.body } }
         .onDisappear { save() }
+        // One element for the screen, so its parts keep their own identifiers.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("taskDetail")
     }
 
-    func label(_ text: String) -> some View {
-        Text(text.uppercased()).font(.mono(11, .semibold)).foregroundStyle(Theme.ink3)
+    /// Rendered with working checkboxes until it's tapped.
+    @ViewBuilder func noteView(_ item: Item) -> some View {
+        if writing {
+            TextField("Add a note", text: $note, selection: $selection, axis: .vertical)
+                .font(.system(size: 15)).foregroundStyle(Theme.ink).lineSpacing(4)
+                .focused($field, equals: .note)
+                .accessibilityIdentifier("detail.note")
+                .onChange(of: note) { old, new in continueList(old, new) }
+                .mentionPicker(picker, text: $note, selection: $selection, excluding: item.id)
+        } else {
+            Group {
+                if note.isEmpty {
+                    Text("Add a note").font(.system(size: 15)).foregroundStyle(Theme.ink3)
+                } else {
+                    NoteBody(note: item, cards: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture { write() }
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(note.isEmpty ? .isButton : [])
+            .accessibilityIdentifier("detail.note")
+        }
+    }
+
+    func write() {
+        writing = true
+        Task { @MainActor in field = .note }
+    }
+
+    /// Return in a list starts the next item, or ends the list on an empty one.
+    func continueList(_ old: String, _ new: String) {
+        guard let at = NoteMarkdown.typedNewline(from: old, to: new), let next = NoteMarkdown.continueList(old, at: at) else { return }
+        note = next.body
+        selection = TextSelection(insertionPoint: note.index(note.startIndex, offsetBy: next.caret))
     }
 
     func save() {
         guard loaded, let item = model.item(id), item.deletedAt == nil else { return }
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let n = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        // A checklist item left empty isn't worth keeping.
+        let n = (note.hasSuffix("- [ ] ") ? String(note.dropLast(6)) : note).trimmingCharacters(in: .whitespacesAndNewlines)
+        if n != note, field != .note { note = n }
         guard !t.isEmpty else { title = item.title; return }
         if t != item.title || n != item.body { model.edit(item.id, title: t, body: n) }
     }
 }
 
-/// Four quadrant buttons, the selected one tinted.
-struct PhoneQuadrantPicker: View {
+/// The task's quadrant, schedule, tags and checklist in one strip, as on the Mac. What's set is a filled chip. Chips
+/// wrap, so nothing set is out of sight.
+struct PhoneTaskStrip: View {
     @Environment(NookModel.self) var model
+    @Environment(Router.self) var router
+    @Environment(Toaster.self) var toaster
     let item: Item
+    let addCheck: () -> Void
+    @State var picking = false
 
     var body: some View {
-        HStack(spacing: 6) {
-            ForEach(Quadrant.allCases, id: \.self) { q in
-                let on = item.quadrant == q
-                Button { withAnimation(Motion.land) { model.setQuadrant(item.id, q) } } label: {
-                    VStack(spacing: 5) {
-                        QuadrantGlyph(quadrant: q, size: 15)
-                        Text(q.name).font(.system(size: 13, weight: on ? .semibold : .medium)).foregroundStyle(on ? Theme.q(q) : Theme.ink2)
+        FlowLayout(spacing: 8, lineSpacing: 8) {
+            quadrant
+            schedule
+            TagChips(item: item, size: 14, chipHeight: 34, icon: "tag").id(item.id)
+            if let progress = item.checklistText {
+                Text(progress).font(.system(size: 14)).monospacedDigit().foregroundStyle(Theme.ink3)
+                    .padding(.horizontal, 4)
+                    .accessibilityIdentifier("detail.progress")
+            } else {
+                Button(action: addCheck) { quiet("Checklist", "checklist") }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("detail.checklist")
+            }
+        }
+        .sheet(isPresented: $picking) { picker }
+        // The row menu's "Pick date & time…" lands here.
+        .onAppear { if router.pickDate == item.id { router.pickDate = nil; picking = true } }
+        .sensoryFeedback(.selection, trigger: item.quadrant)
+    }
+
+    func quiet(_ title: String, _ icon: String) -> some View {
+        HStack(spacing: 6) { Image(systemName: icon).font(.system(size: 13, weight: .medium)); Text(title) }
+            .font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.ink2)
+            .padding(.horizontal, 8).frame(height: 34)
+            .contentShape(Rectangle())
+    }
+
+    var quadrant: some View {
+        let q = item.quadrant ?? .drop
+        return Menu {
+            Picker("Quadrant", selection: Binding(get: { q }, set: { new in withAnimation(Motion.land) { model.setQuadrant(item.id, new) } })) {
+                ForEach(Quadrant.allCases, id: \.self) { Text($0.name).tag($0) }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                QuadrantGlyph(quadrant: q, size: 15)
+                Text(q.name)
+                Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
+            }
+            .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.q(q))
+            .padding(.horizontal, 11).frame(height: 34)
+            .background(Theme.qTint(q), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .accessibilityLabel(q.name)
+        .accessibilityHint("Moves the task to another quadrant")
+        .accessibilityIdentifier("detail.quadrant")
+    }
+
+    @ViewBuilder var schedule: some View {
+        if let block = model.snapshot.scheduled[item.id] {
+            HStack(spacing: 2) {
+                Button { picking = true } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: "calendar").font(.system(size: 13, weight: .medium))
+                        Text(dayName(block))
+                        Text("\(hourText(block.startMin))–\(hourText(block.endMin))").font(.mono(13, .medium))
                     }
-                    .frame(maxWidth: .infinity).frame(height: 54)
-                    .background(on ? Theme.qTint(q) : Theme.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(on ? Theme.q(q).opacity(0.45) : Theme.line, lineWidth: on ? 1.2 : 0.75))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
-                .accessibilityIdentifier("detail.quadrant.\(q.rawValue)")
-            }
-        }
-        .sensoryFeedback(.selection, trigger: item.quadrant)
-    }
-}
-
-/// The task's next block as a date and time, or a button that puts it on today's plan at the next free half hour.
-struct PhoneScheduleRow: View {
-    @Environment(NookModel.self) var model
-    let item: Item
-
-    var body: some View {
-        if let block = model.snapshot.scheduled[item.id] {
-            HStack(spacing: 8) {
-                DatePicker("Scheduled", selection: Binding(
-                    get: { blockStart(block, calendar: model.calendar) },
-                    set: { model.schedule(item.id, at: $0, minutes: block.endMin - block.startMin) }),
-                           displayedComponents: [.date, .hourAndMinute])
-                    .labelsHidden()
-                    .datePickerStyle(.compact)
-                    .accessibilityIdentifier("detail.schedule.date")
-                Spacer(minLength: 0)
+                .accessibilityIdentifier("detail.schedule.set")
                 Button { model.schedule(item.id, at: nil) } label: {
-                    Image(systemName: "xmark.circle.fill").font(.system(size: 20)).foregroundStyle(Theme.ink3)
-                        .frame(width: 44, height: 44)
+                    Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.ink2)
+                        .frame(width: 32, height: 34).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear schedule")
                 .accessibilityIdentifier("detail.schedule.clear")
             }
+            .font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.ink)
+            .padding(.leading, 11).frame(height: 34)
+            .background(Theme.chip, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         } else {
-            Button { model.schedule(item.id, at: nextHalfHour(calendar: model.calendar)) } label: {
-                Label("Schedule", systemImage: "calendar")
-                    .font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.ink2)
-                    .padding(.horizontal, 14).frame(height: 36)
-                    .background(Theme.subtle, in: Capsule())
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint("Puts it on today's plan at the next free half hour, then pick the date and time")
-            .accessibilityIdentifier("detail.schedule")
+            Menu {
+                ForEach(slots, id: \.0) { title, at in
+                    Button("\(title), \(at.formatted(date: .omitted, time: .shortened))") { model.schedule(item.id, at: at) }
+                }
+                Divider()
+                Button("Pick a date and time", systemImage: "calendar.badge.clock") { picking = true }
+            } label: { quiet("Schedule", "calendar") }
+                .accessibilityIdentifier("detail.schedule")
         }
+    }
+
+    var slots: [(String, Date)] {
+        let cal = model.calendar, now = Clock.now
+        let tomorrow = cal.date(byAdding: .day, value: 1, to: now) ?? now
+        let monday = cal.nextDate(after: now, matching: DateComponents(weekday: 2), matchingPolicy: .nextTime) ?? now
+        var days = [("Today", now), ("Tomorrow", tomorrow)]
+        if !cal.isDate(monday, inSameDayAs: tomorrow) { days.append(("Monday", monday)) }
+        return days.compactMap { title, day in model.freeSlot(on: day, now: now, for: item.id).map { (title, $0) } }
+    }
+
+    func dayName(_ block: Block) -> String {
+        let date = blockStart(block, calendar: model.calendar)
+        if model.calendar.isDate(date, inSameDayAs: Clock.now) { return "Today" }
+        if model.calendar.isDateInTomorrow(date) { return "Tomorrow" }
+        return date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+    }
+
+    var picker: some View {
+        let block = model.snapshot.scheduled[item.id]
+        let minutes = block.map { $0.endMin - $0.startMin } ?? 30
+        let start = block.map { blockStart($0, calendar: model.calendar) } ?? model.freeSlot(on: Clock.now, now: Clock.now, for: item.id) ?? Clock.now
+        return NavigationStack {
+            VStack(spacing: 8) {
+                DatePicker("Date and time", selection: Binding(get: { start }, set: { model.schedule(item.id, at: $0, minutes: minutes) }),
+                           displayedComponents: [.date, .hourAndMinute])
+                    .datePickerStyle(.graphical).labelsHidden()
+                    .accessibilityIdentifier("detail.schedule.date")
+                HStack {
+                    Text("Length").font(.system(size: 16))
+                    Spacer()
+                    DurationPicker(minutes: minutes) { model.schedule(item.id, at: start, minutes: $0) }
+                }
+                .padding(.horizontal, 8)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16)
+            .navigationTitle("Schedule").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        if block == nil { model.schedule(item.id, at: start, minutes: minutes) }
+                        picking = false
+                    }
+                    .accessibilityIdentifier("detail.schedule.done")
+                }
+            }
+        }
+        .presentationDetents([.height(560), .large])
+        .tint(Theme.cobalt)
     }
 }
 

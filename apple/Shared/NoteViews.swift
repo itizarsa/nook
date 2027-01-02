@@ -168,12 +168,40 @@ struct BacklinkCard: View {
     }
 }
 
+/// An item linked from a task's note: its thumbnail, title and source. Opens the item.
+struct MentionCard: View {
+    @Environment(\.openURL) var openURL
+    let item: Item
+
+    var body: some View {
+        Button { if let url = URL(string: "nook://item/\(item.id)") { openURL(url) } } label: {
+            HStack(spacing: 10) {
+                KindThumb(item: item, width: 32, height: 32)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.displayTitle).font(.system(size: 13.5, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1)
+                    SourceLine(item: item, showsNote: false)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10).padding(.vertical, 9)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).clickable()
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("linked.\(item.title)")
+    }
+}
+
 /// A note body (`NoteMarkdown`): headings, paragraphs with mentions, links and inline images, bullet and numbered
 /// lists and checklists nested by indent, and code lines.
 struct NoteBody: View {
     @Environment(NookModel.self) var model
     let note: Item
     var compact = false
+    /// Inside a task's or a saved item's detail: a line that only mentions an item shows as its card.
+    var cards = false
 
     var body: some View {
         let size: CGFloat = compact ? 14 : 14.5
@@ -181,6 +209,8 @@ struct NoteBody: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(NoteMarkdown.blocks(note.body).enumerated()), id: \.offset) { i, block in
                 switch block {
+                case .paragraph(let text) where cards && mentioned(text) != nil:
+                    if let item = mentioned(text) { MentionCard(item: item).padding(.top, 4).padding(.bottom, 8) }
                 case .paragraph(let text):
                     MentionFlow(text, size: size).padding(.bottom, compact ? 12 : 16)
                 case .heading(let text, let level):
@@ -215,6 +245,13 @@ struct NoteBody: View {
         }
     }
 
+    /// The item a paragraph mentions when that is all it holds.
+    func mentioned(_ text: String) -> Item? {
+        let parts = NoteMarkdown.inlines(text.trimmingCharacters(in: .whitespaces))
+        guard parts.count == 1, case .mention(_, let id) = parts[0], let item = model.item(id), item.kind != .image else { return nil }
+        return item
+    }
+
     func listRow<Marker: View, Body: View>(depth: Int, indent: CGFloat, @ViewBuilder marker: () -> Marker,
                                            @ViewBuilder text: () -> Body) -> some View {
         HStack(alignment: .top, spacing: 7) {
@@ -227,6 +264,11 @@ struct NoteBody: View {
     func toggle(_ line: Int) {
         withAnimation(Motion.snappy) { model.updateBody(note.id, NoteMarkdown.toggle(note.body, line: line)) }
     }
+}
+
+extension Item {
+    /// "2 of 3 done", for a note with a checklist.
+    var checklistText: String? { NoteMarkdown.progress(body).map { "\($0.done) of \($0.total) done" } }
 }
 
 extension NookModel {

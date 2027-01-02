@@ -47,13 +47,16 @@ struct TagChips: View {
     @Environment(\.openTag) var openTag
     let item: Item
     var size: CGFloat = 12
+    /// Taller chips, to match the ones beside them.
+    var chipHeight: CGFloat?
     var suggested: [String] = []
     /// The Add tag field's symbol.
     var icon = "plus"
     @State var text = ""
     @FocusState var adding: Bool
 
-    var height: CGFloat { (size * 2).rounded() }
+    var height: CGFloat { chipHeight ?? (size * 2).rounded() }
+    var radius: CGFloat { chipHeight == nil ? 6 : 8 }
 
     var body: some View {
         ForEach(item.tags, id: \.self) { tag in
@@ -71,7 +74,7 @@ struct TagChips: View {
             }
             .font(.system(size: size, weight: .medium)).foregroundStyle(Theme.ink2)
             .padding(.horizontal, 7).frame(height: height)
-            .background(Theme.chip, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .background(Theme.chip, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
         }
         ForEach(suggested.filter { !item.tags.contains($0) }, id: \.self) { tag in
             Button { model.setTags(item.id, item.tags + [tag]) } label: {
@@ -81,7 +84,7 @@ struct TagChips: View {
                 }
                 .font(.system(size: size, weight: .medium)).foregroundStyle(Theme.cobalt)
                 .padding(.horizontal, 7).frame(height: height)
-                .background(Theme.cobaltTint, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .background(Theme.cobaltTint, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain).clickable()
@@ -94,7 +97,7 @@ struct TagChips: View {
             TextField("Add tag", text: $text, prompt: Text("Add tag").foregroundStyle(Theme.ink3))
                 .textFieldStyle(.plain)
                 .font(.system(size: size))
-                .frame(width: size * 8)
+                .frame(width: size * (adding || !text.isEmpty ? 8 : 4))
                 .focused($adding)
                 #if os(iOS)
                 .textInputAutocapitalization(.never)

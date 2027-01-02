@@ -90,28 +90,30 @@ struct DetailPanel: View {
         }
     }
 
+    /// Only the note: the quadrant, schedule and tags are in the strip under it (`TaskStrip`).
     var task: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            TagEditor(item: item).id(item.id)
-            ItemNote(item: item)
-            QuadrantPicker(item: item)
-            ScheduleRow(item: item)
-        }
-        .padding(.top, 10)
-        // Lines up with the title, past the checkbox.
-        .padding(.leading, 30)
+        ItemNote(item: item)
+            .padding(.top, 8)
+            // Lines up with the title, past the checkbox.
+            .padding(.leading, 30)
     }
 }
 
-/// The owner's note on an item, edited on click.
+/// The owner's note on an item, edited on click. Rendered as any note is, checkboxes and all.
 struct ItemNote: View {
     @Environment(NookModel.self) var model
+    @Environment(UIState.self) var ui
     let item: Item
 
     var body: some View {
-        ClickToEdit(text: item.linkNote, placeholder: "Add a note", size: 13.5, itemID: item.id,
+        ClickToEdit(text: item.linkNote, placeholder: "Add a note", size: 14, itemID: item.id,
+                    request: Binding(get: { ui.noteDraft?.id == item.id ? ui.noteDraft?.text : nil }, set: { _ in ui.noteDraft = nil }),
                     save: { model.edit(item.id, title: item.title, body: $0) }) {
-            Text(mentionText(item.linkNote)).font(.system(size: 13.5)).foregroundStyle(Theme.ink).lineSpacing(4)
+            if item.linkNote == item.body.trimmingCharacters(in: .whitespacesAndNewlines) {
+                NoteBody(note: item, compact: true, cards: true).padding(.bottom, -8)
+            } else {
+                Text(mentionText(item.linkNote)).font(.system(size: 14)).foregroundStyle(Theme.ink).lineSpacing(4)
+            }
         }
         .padding(.top, 1.5)
         .id(item.id)
@@ -197,32 +199,6 @@ struct SuggestedTags: View {
                 let found = await AutoTitle.name(text, allowed: tags)?.tags ?? []
                 withAnimation(Motion.snappy) { suggested = found }
             }
-    }
-}
-
-/// Four glyph buttons that move a task between quadrants.
-struct QuadrantPicker: View {
-    @Environment(NookModel.self) var model
-    let item: Item
-    var body: some View {
-        HStack(spacing: 6) {
-            ForEach(Quadrant.allCases, id: \.self) { q in
-                let on = item.quadrant == q
-                Button { withAnimation(Motion.land) { model.setQuadrant(item.id, q) } } label: {
-                    HStack(spacing: 5) {
-                        QuadrantGlyph(quadrant: q, size: 11)
-                        Text(q.name).font(.system(size: 12, weight: on ? .semibold : .medium)).foregroundStyle(on ? Theme.q(q) : Theme.ink2)
-                    }
-                    .padding(.horizontal, 9).frame(height: 26)
-                    .background(on ? Theme.qTint(q) : Theme.surface, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(on ? Theme.q(q).opacity(0.4) : Theme.line, lineWidth: 0.75))
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).clickable()
-                .accessibilityAddTraits(on ? .isSelected : [])
-                .accessibilityIdentifier("detail.quadrant.\(q.rawValue)")
-            }
-        }
     }
 }
 

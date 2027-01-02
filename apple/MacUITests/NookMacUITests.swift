@@ -143,7 +143,9 @@ final class NookMacUITests: XCTestCase {
         let schedule = app.buttons["detail.schedule"].firstMatch
         require(schedule)
         schedule.click()
-        require(app.descendants(matching: .any)["detail.schedule.date"])
+        require(app.buttons["menu.Pick a date and time"])
+        app.buttons["menu.Tomorrow"].firstMatch.click()
+        require(app.buttons["detail.schedule.clear"])
     }
 
     func testMatrixAddsTaskInQuadrant() {
@@ -181,17 +183,24 @@ final class NookMacUITests: XCTestCase {
     }
 
     // macOS 27's XCUITest can't synthesize a drag that SwiftUI's DragGesture picks up, so this moves the task with
-    // the peek's quadrant picker, which lands in the same `setQuadrant`.
+    // the strip's quadrant menu, which lands in the same `setQuadrant`.
     func testMovingATaskToAnotherQuadrant() {
         app.buttons["nav.matrix"].firstMatch.click()
         let row = app.descendants(matching: .any)["matrix.task.Pay electricity bill"].firstMatch
         require(row)
         row.click()
-        let delegate = app.buttons["detail.quadrant.delegate"].firstMatch
+        let quadrant = app.buttons["detail.quadrant"].firstMatch
+        require(quadrant)
+        quadrant.click()
+        let delegate = app.buttons["menu.Delegate"].firstMatch
         require(delegate)
         delegate.click()
         waitFor("matrix.count.do", toBe: "2")
         waitFor("matrix.count.delegate", toBe: "3")
+        // While a task is open ⌘1–4 are its quadrants, not the Go menu's screens.
+        app.typeKey("1", modifierFlags: .command)
+        waitFor("matrix.count.do", toBe: "3")
+        waitFor("matrix.count.delegate", toBe: "2")
     }
 
     func testNotesRenderMarkdownAndBacklinks() {
@@ -410,6 +419,9 @@ final class NookMacUITests: XCTestCase {
         app.menuBars.menuBarItems["Item"].click()
         app.menuItems["Mark as Done"].firstMatch.click()
         waitFor("nav.matrix", toBe: "13")
+        // An open task takes ⌘1–4, so close it first.
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(app.descendants(matching: .any)["peek"].waitForNonExistence(timeout: 5))
         app.typeKey("4", modifierFlags: .command)
         require(app.descendants(matching: .any)["notes"])
         app.typeKey("1", modifierFlags: .command)

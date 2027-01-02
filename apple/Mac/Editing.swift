@@ -39,6 +39,8 @@ struct ClickToEdit<Rendered: View>: View {
     var minHeight: CGFloat = 0
     /// The item being edited, left out of its own mention suggestions.
     var itemID: String? = nil
+    /// Text to start editing with, caret at its end: the Checklist button's new item. Cleared once taken.
+    var request: Binding<String?> = .constant(nil)
     let save: (String) -> Void
     @ViewBuilder let rendered: Rendered
     @State var editing = false
@@ -58,6 +60,7 @@ struct ClickToEdit<Rendered: View>: View {
                     .frame(minHeight: max(size * 6, minHeight), alignment: .topLeading)
                     .padding(.horizontal, -5)
                     .focused($focused)
+                    .onKeyPress(.return) { continueList() }
                     .onExitCommand { if picker.isShown { picker.dismiss() } else { focused = false } }
                     .mentionPicker(picker, text: $draft, selection: $selection, excluding: itemID)
                     .onChange(of: focused) { if !focused { finish() } }
@@ -77,26 +80,35 @@ struct ClickToEdit<Rendered: View>: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .onChange(of: request.wrappedValue, initial: true) { _, new in
+            guard let new else { return }
+            request.wrappedValue = nil
+            start(with: new)
+        }
     }
 
-    func start() {
-        draft = text
-        selection = nil
+    func start(with new: String? = nil) {
+        draft = new ?? text
+        selection = new.map { TextSelection(insertionPoint: $0.endIndex) }
         editing = true
         DispatchQueue.main.async { focused = true }
     }
 
+    /// Return in a list starts the next item, or ends the list on an empty one.
+    func continueList() -> KeyPress.Result {
+        guard !picker.isShown, case .selection(let range)? = selection?.indices, range.isEmpty, range.lowerBound <= draft.endIndex,
+              let next = NoteMarkdown.continueList(draft, at: draft.distance(from: draft.startIndex, to: range.lowerBound)) else { return .ignored }
+        draft = next.body
+        selection = TextSelection(insertionPoint: draft.index(draft.startIndex, offsetBy: next.caret))
+        return .handled
+    }
+
     func finish() {
         editing = false
+        // A checklist item left empty isn't worth keeping.
+        if draft.hasSuffix("- [ ] ") { draft = String(draft.dropLast(6)).trimmingCharacters(in: .whitespacesAndNewlines) }
         if draft != text { save(draft) }
     }
-}
-
-/// The next half hour from now, as the Today pill picks.
-func nextHalfHour(_ now: Date = Date(), calendar: Calendar = .current) -> Date {
-    let c = calendar.dateComponents([.hour, .minute], from: now)
-    let start = ((c.hour ?? 9) * 60 + (c.minute ?? 0) + 29) / 30 * 30
-    return calendar.startOfDay(for: now).addingTimeInterval(TimeInterval(start * 60))
 }
 
 /// A block's start as a date.
@@ -112,49 +124,6 @@ func scheduleText(_ block: Block, calendar: Calendar = .current) -> String {
     if calendar.isDateInToday(date) { return "\(hourText(block.startMin))–\(hourText(block.endMin))" }
     if calendar.isDateInTomorrow(date) { return "Tomorrow \(hourText(block.startMin))" }
     return "\(date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))) \(hourText(block.startMin))"
-}
-
-/// A task's date and time on the plan: a picker when scheduled, else a Schedule button.
-struct ScheduleRow: View {
-    @Environment(NookModel.self) var model
-    let item: Item
-
-    var body: some View {
-        let block = model.snapshot.scheduled[item.id]
-        HStack(spacing: 8) {
-            if let block {
-                Image(systemName: "calendar").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink3)
-                DatePicker("Scheduled", selection: Binding(
-                    get: { startDate(block, calendar: model.calendar) },
-                    set: { model.schedule(item.id, at: $0, minutes: block.endMin - block.startMin) }),
-                           displayedComponents: [.date, .hourAndMinute])
-                    .labelsHidden().datePickerStyle(.compact)
-                    .accessibilityIdentifier("detail.schedule.date")
-                DurationPicker(minutes: block.endMin - block.startMin) {
-                    model.schedule(item.id, at: startDate(block, calendar: model.calendar), minutes: $0)
-                }
-                Button { model.schedule(item.id, at: nil) } label: {
-                    Image(systemName: "xmark.circle.fill").font(.system(size: 13)).foregroundStyle(Theme.ink3)
-                }
-                .buttonStyle(.plain).clickable()
-                .help("Clear schedule")
-                .accessibilityLabel("Clear schedule")
-                .accessibilityIdentifier("detail.schedule.clear")
-            } else {
-                Button { model.schedule(item.id, at: nextHalfHour(calendar: model.calendar)) } label: {
-                    Label("Add to plan", systemImage: "calendar")
-                        .font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink2)
-                        .padding(.horizontal, 9).frame(height: 26)
-                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Theme.line, lineWidth: 0.75))
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).clickable()
-                .help("Put it on today's plan at the next free half hour, then change the date and time")
-                .accessibilityIdentifier("detail.schedule")
-            }
-        }
-    }
 }
 
 /// An inline field that adds an item on ↵: a quadrant's task, or a task on the selected day.
