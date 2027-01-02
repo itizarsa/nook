@@ -57,6 +57,7 @@ public final class NookModel {
     @ObservationIgnored let networking: Bool
     @ObservationIgnored let captures: PendingCaptures?
     @ObservationIgnored let media: LocalMedia?
+    @ObservationIgnored let tagFile: TagFile?
     @ObservationIgnored var oauth: OAuthClient
     @ObservationIgnored var engine: SyncEngine?
     @ObservationIgnored var client: APIClient?
@@ -66,19 +67,22 @@ public final class NookModel {
     @ObservationIgnored var dayObserver: (any NSObjectProtocol)?
 
     /// `networking: false` keeps sync and sign-in off the network (UI tests).
-    /// `captures` are shares from the Share Extension; `media` keeps their files until sync uploads them.
+    /// `captures` are shares from the Share Extension; `media` keeps their files until sync uploads them; `tagFile`
+    /// gives the extension the owner's tags.
     public init(db: AppDatabase, settings: SyncSettings, networking: Bool = true, now: Date = Date(),
-                captures: PendingCaptures? = nil, media: LocalMedia? = nil) {
+                captures: PendingCaptures? = nil, media: LocalMedia? = nil, tagFile: TagFile? = nil) {
         self.db = db
         self.store = Store(db)
         self.settings = settings
         self.networking = networking
         self.captures = captures
         self.media = media
+        self.tagFile = tagFile
         self.oauth = OAuthClient(server: settings.serverURL, store: settings.secrets)
         self.selectedDate = now
         self.today = now
         observe()
+        writeTagFile()
         dayObserver = NotificationCenter.default.addObserver(forName: .NSCalendarDayChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.dayChanged() }
         }
@@ -113,7 +117,7 @@ public final class NookModel {
                 }
                 if args.contains("-uitestCaptures") { try SampleData.captures(into: captures) }
                 return NookModel(db: db, settings: SyncSettings(secrets: secrets, defaults: defaults), networking: false,
-                                 captures: captures, media: media)
+                                 captures: captures, media: media, tagFile: args.contains("-uitestGallery") ? .shared() : nil)
             }
             let db = try AppDatabase.onDisk()
             if seedIfEmpty, try SampleData.isEmpty(db) { try SampleData.load(into: db) }
@@ -123,7 +127,7 @@ public final class NookModel {
             #else
             let captures = PendingCaptures.shared()
             #endif
-            return NookModel(db: db, settings: SyncSettings(secrets: systemSecretStore()), captures: captures, media: captures == nil ? nil : try LocalMedia.onDisk())
+            return NookModel(db: db, settings: SyncSettings(secrets: systemSecretStore()), captures: captures, media: captures == nil ? nil : try LocalMedia.onDisk(), tagFile: .shared())
         } catch {
             fatalError("Could not open the Nook database: \(error)")
         }
@@ -178,8 +182,19 @@ public final class NookModel {
         cancellable = observation.start(in: db.writer, scheduling: .immediate, onError: { error in
             print("Nook observation failed: \(error)")
         }, onChange: { [weak self] snapshot in
-            MainActor.assumeIsolated { self?.snapshot = snapshot }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let changed = self.snapshot.tags != snapshot.tags
+                self.snapshot = snapshot
+                if changed { self.writeTagFile() }
+            }
         })
+    }
+
+    /// Keeps the Share Extension's tags current.
+    func writeTagFile() {
+        guard let tagFile, let entries = try? db.writer.read({ try Queries.tagEntries($0) }) else { return }
+        tagFile.write(entries)
     }
 
     // MARK: Writes

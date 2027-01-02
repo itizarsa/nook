@@ -76,6 +76,13 @@ final class ShareModel {
     var title = ""
     var note = ""
     var destination = CaptureDestination.inbox
+    var tags: [String] = []
+    /// What's typed in the tag field but not yet a tag.
+    var typedTag = ""
+    /// The app's tags, most recently used first.
+    let known = TagFile.shared()?.read() ?? []
+    /// Known tags named in what was shared, offered first.
+    var suggested: [String] = []
     let captures = PendingCaptures.shared()
     let finish: (Bool) -> Void
 
@@ -99,14 +106,41 @@ final class ShareModel {
         let links = Set(drafts.compactMap(\.url))
         drafts.removeAll { $0.kind == .text && links.contains($0.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "") }
         title = drafts.first?.suggestedTitle ?? ""
+        let words = Set(drafts.flatMap { [$0.title, $0.text].compactMap { $0 } }.joined(separator: " ").lowercased()
+            .split { !$0.isLetter && !$0.isNumber && $0 != "-" && $0 != "_" }.map(String.init))
+        suggested = Array(known.map(\.name).filter { words.contains($0.lowercased()) }.prefix(3))
         phase = drafts.isEmpty ? .failed("Nook can't save this.") : .ready
+    }
+
+    /// The chips under the tag field: suggested, then recent, narrowed by what's typed.
+    var choices: [String] {
+        let names = TagFile.choices(known, typed: typedTag, picked: tags, limit: 24)
+        return suggested.filter(names.contains) + names.filter { !suggested.contains($0) }
+    }
+
+    func add(_ tag: String) {
+        tags = Tags.clean(tags + [tag])
+        typedTag = ""
+    }
+
+    /// Return in the tag field: what's typed becomes one tag a word.
+    func addTyped() {
+        tags = Tags.clean(tags + typedTag.split { $0 == " " || $0 == "," }.map(String.init))
+        typedTag = ""
     }
 
     func save() {
         guard let captures, phase == .ready else { return }
+        addTyped()
         do {
             let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
-            let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+            var title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+            // `#word` typed in the title is a tag, as in the app. A title nobody touched keeps its own `#`.
+            if title != drafts[0].suggestedTitle {
+                let parsed = Tags.parse(title)
+                title = parsed.title
+                tags = Tags.clean(tags + parsed.tags)
+            }
             // Do, Plan and Today make one task that mentions every attachment, Note one note (shared text is its
             // body); Inbox saves each as it is.
             let task = destination == .inbox ? nil
@@ -115,7 +149,8 @@ final class ShareModel {
                 // In the Inbox the typed title names the first item (the only one, for almost every share).
                 let itemTitle = task == nil && i == 0 && !title.isEmpty ? title : d.title
                 try captures.add(PendingCapture(kind: d.kind, title: itemTitle, text: d.text, url: d.url,
-                                                note: note.isEmpty ? nil : note, mime: d.mime, task: task), media: d.file)
+                                                note: note.isEmpty ? nil : note, mime: d.mime, task: task,
+                                                tags: tags.isEmpty ? nil : tags), media: d.file)
             }
             phase = .uploading
             Task {
@@ -213,7 +248,7 @@ struct ShareView: View {
     @Bindable var model: ShareModel
     @FocusState var focus: Field?
 
-    enum Field { case title, note }
+    enum Field { case title, note, tags }
 
     var ready: Bool { [.ready, .uploading, .saved].contains(model.phase) }
 
@@ -235,6 +270,10 @@ struct ShareView: View {
                             .accessibilityIdentifier("share.note")
                     }
                     .listRowBackground(Theme.surface)
+
+                    Section { tagField }
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Theme.surface)
 
                     Section {
                         DestinationPills(selection: $model.destination, idPrefix: "share")
@@ -308,6 +347,65 @@ struct ShareView: View {
             }
         }
         .tint(Theme.cobalt)
+    }
+
+    /// The picked tags and a field, over a scrolling row of chips to pick from. Typing narrows the row; return makes a
+    /// new tag.
+    @ViewBuilder var tagField: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "tag").font(.system(size: 14)).foregroundStyle(Theme.ink3).accessibilityHidden(true)
+            FlowLayout(spacing: 6, lineSpacing: 6) {
+                ForEach(model.tags, id: \.self) { tag in
+                    Button { model.tags.removeAll { $0 == tag } } label: {
+                        HStack(spacing: 5) {
+                            Text("#\(tag)")
+                            Image(systemName: "xmark").font(.system(size: 9.5, weight: .bold))
+                        }
+                        .font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 10).frame(height: 30)
+                        .background(Theme.chip, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Remove tag \(tag)")
+                    .accessibilityIdentifier("share.tag.\(tag)")
+                }
+                TextField("Add tags", text: $model.typedTag)
+                    .font(.system(size: 15)).foregroundStyle(Theme.ink)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .submitLabel(.done)
+                    .focused($focus, equals: .tags)
+                    .onSubmit { model.addTyped(); focus = .tags }
+                    .frame(width: 130, height: 30)
+                    .accessibilityIdentifier("share.tags")
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { focus = .tags }
+        let choices = model.choices
+        if !choices.isEmpty {
+            ScrollView(.horizontal) {
+                HStack(spacing: 7) {
+                    ForEach(choices, id: \.self) { tag in
+                        let suggested = model.suggested.contains(tag)
+                        Button { withAnimation(Motion.snappy) { model.add(tag) } } label: {
+                            HStack(spacing: 5) {
+                                if suggested { Image(systemName: "plus").font(.system(size: 11, weight: .semibold)) }
+                                Text("#\(tag)")
+                            }
+                            .font(.system(size: 14, weight: .medium)).foregroundStyle(suggested ? Theme.cobalt : Theme.ink2)
+                            .padding(.horizontal, 10).frame(height: 32)
+                            .background(suggested ? Theme.cobaltTint : Theme.chip, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Add tag \(tag)")
+                        .accessibilityIdentifier("share.choice.\(tag)")
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            .scrollIndicators(.never)
+            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 10, trailing: 0))
+        }
     }
 
     var hint: String {

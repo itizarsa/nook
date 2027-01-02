@@ -29,7 +29,7 @@ Everything the owner and their agents capture lands in ONE inbox. Notes, tasks, 
 ## Operating Context
 
 - Mac: a floating capture bar on list screens (⌘N), ⌘K to find anything or create a note, a capture panel with destination pills that the global ⌘⇧Space opens over any app like a launcher (also in the File menu). No menu bar item. Images, videos and links dropped or pasted onto the window or the capture panel take the Share Extension's path (kept as full copies, sent to the panel's destination). On-device titles for untitled notes and tag suggestions on Inbox items come from Apple's Foundation Models where the Mac has them; nothing goes over the network.
-- iPhone: Share Extension (images, videos, links, text kept as full copies, with an optional note; sent to the Inbox, a Do, Plan or Today task, or a Note filed in Notes), Shortcuts ("Capture to Nook" with a
+- iPhone: Share Extension (images, videos, links, text kept as full copies, with an optional note and tags; sent to the Inbox, a Do, Plan or Today task, or a Note filed in Notes), Shortcuts ("Capture to Nook" with a
   destination, an App Intent in the app itself, so no second extension), dictation from the capture bar's mic. The extension works offline: it leaves each share in the App Group and the app files it into the Inbox and uploads the media.
 - Agents (local and on a remote EC2 devbox) connect over MCP to capture, search and read items.
 

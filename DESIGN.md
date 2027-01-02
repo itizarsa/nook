@@ -291,6 +291,9 @@ Done tasks fill the glyph with a check. During a drag on Tasks the glyph morphs 
   AVKit; text shows in full, selectable. Each has "Mentioned in" (tap a card to open it), Move out of Inbox, and Edit (title, note, tags), Edit URL and Refresh Preview (links), Move to Notes
   (text) and Delete (with Undo) in the ⋯ menu.
 - **Share Extension**: the capture bar as a compose card: title (prefilled with the page title or text), note,
+  tags (`share.tags`: a field over a scrolling row of chips, tags named in the share first, then recently used; typing
+  narrows it, return makes a new tag, and `#word` typed in the title works too; for a task or note they go on it, not on
+  its attachments),
   the same Inbox / Do / Plan / Today / Note pills (`DestinationPills`), then what is attached. Inbox saves each
   attachment; Do, Plan and Today make one task that @mentions each attachment, kept in the Library. Note makes one
   note filed in Notes: shared text becomes its body, links and media are kept in the Library and @mentioned

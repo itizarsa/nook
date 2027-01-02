@@ -272,4 +272,37 @@ struct PendingCapturesTests {
         #expect(task.kind == .task && task.quadrant == .do && task.title == "https://example.com/a" && task.body.contains("nook://item/\(link.id)"))
         #expect(try store.item(image.id)?.inboxAt != nil)
     }
+
+    @Test func tagsGoOnTheItemOrItsTask() throws {
+        try captures.add(PendingCapture(kind: .link, title: "A", url: "https://example.com/a", tags: ["reading", "#Reading", "home"]))
+        let task = PendingCapture.TaskTarget(title: "Read it #later", destination: .do)
+        try captures.add(PendingCapture(id: "b", kind: .link, title: "B", url: "https://example.com/b", task: task, tags: ["reading"]))
+        let note = PendingCapture.TaskTarget(title: "Quotes", destination: .note)
+        try captures.add(PendingCapture(kind: .text, text: "Words", task: note, tags: ["books"]))
+        let stored = captures.ingest(into: store, media: media)
+        #expect(stored.first { $0.title == "A" }?.tags == ["reading", "home"])
+        #expect(try store.item(task.id)?.tags == ["later", "reading"])
+        #expect(try store.item("b")?.tags == [], "the attachment doesn't repeat its task's tags")
+        #expect(try store.item(note.id)?.tags == ["books"])
+    }
+
+    @Test func capturesWrittenBeforeTagsStillDecode() throws {
+        let old = #"{"id":"x","kind":"link","url":"https://example.com","createdAt":1}"#
+        #expect(try JSONDecoder().decode(PendingCapture.self, from: Data(old.utf8)).tags == nil)
+    }
+
+    @Test func tagFileOffersRecentTagsFirst() throws {
+        let file = TagFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("tags-\(newID()).json"))
+        #expect(file.read() == [])
+        for (title, tag, at) in [("a", "bread", 1), ("b", "testing", 3), ("c", "bread", 2)] as [(String, String, Millis)] {
+            var item = Item(kind: .note, title: title, createdAt: at, updatedAt: at)
+            item.tags = [tag]
+            try db.writer.write { try item.save($0) }
+        }
+        file.write(try db.writer.read { try Queries.tagEntries($0) })
+        let tags = file.read()
+        #expect(tags == [.init(name: "testing", count: 1, lastUsed: 3), .init(name: "bread", count: 2, lastUsed: 2)])
+        #expect(TagFile.choices(tags, typed: "", picked: ["Testing"]) == ["bread"])
+        #expect(TagFile.choices(tags, typed: "#tes", picked: []) == ["testing"])
+    }
 }

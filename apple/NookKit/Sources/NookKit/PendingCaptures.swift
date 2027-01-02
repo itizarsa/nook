@@ -31,6 +31,9 @@ public struct PendingCapture: Codable, Hashable, Sendable {
     /// note) mentions it; shared text sent to Note becomes the note's body. Nil (and absent from files written by
     /// v0.2.1) keeps a plain Inbox item.
     public var task: TaskTarget?
+    /// Tags picked in the share sheet, without `#`. On the item, or on the task or note when there is one. Absent from
+    /// files written before the sheet had tags.
+    public var tags: [String]?
 
     /// The task (or, for Note, the note) a share becomes. Every capture from one share names the same target, so it
     /// is made once and mentions each of them.
@@ -48,7 +51,7 @@ public struct PendingCapture: Codable, Hashable, Sendable {
 
     public init(id: String = newID(), kind: Kind, title: String? = nil, text: String? = nil, url: String? = nil,
                 note: String? = nil, mediaFile: String? = nil, mime: String? = nil, createdAt: Millis = nowMillis(),
-                task: TaskTarget? = nil) {
+                task: TaskTarget? = nil, tags: [String]? = nil) {
         self.id = id
         self.kind = kind
         self.title = title
@@ -59,6 +62,7 @@ public struct PendingCapture: Codable, Hashable, Sendable {
         self.mime = mime
         self.createdAt = createdAt
         self.task = task
+        self.tags = tags
     }
 
     /// The title its item gets when none was typed: the page title or URL, the text's first line, or the
@@ -148,13 +152,13 @@ public struct PendingCaptures: Sendable {
                 if let target = capture.task, target.destination == .note, capture.kind == .text {
                     // Shared text sent to Note is the note's body, not an item of its own.
                     stored.append(try Self.add(Self.item(for: capture, mediaURL: nil).body, fallbackTitle: capture.suggestedTitle,
-                                               note: capture.note, to: target, store: store, now: now, calendar: calendar))
+                                               note: capture.note, tags: capture.tags, to: target, store: store, now: now, calendar: calendar))
                 } else if try store.item(capture.id) == nil {
                     if let src = mediaURL(capture) { try media.copy(src, for: capture.id) }
                     let item = Self.item(for: capture, mediaURL: mediaURL(capture))
                     // The task first: if the app dies before the item is stored, the next run finds the mention
                     // already there and only stores the item.
-                    if let target = capture.task { stored.append(try Self.attach(item, note: capture.note, to: target, store: store, now: now, calendar: calendar)) }
+                    if let target = capture.task { stored.append(try Self.attach(item, note: capture.note, tags: capture.tags, to: target, store: store, now: now, calendar: calendar)) }
                     stored.append(try store.save(item))
                 }
                 if !keep { remove(capture.id) }
@@ -167,16 +171,16 @@ public struct PendingCaptures: Sendable {
 
     /// Makes the share's task (or note, for Note), set up as the capture bar sets one up for the same pill, or adds
     /// the mention of `item` to the one another capture of the share already made.
-    static func attach(_ item: Item, note: String?, to target: PendingCapture.TaskTarget, store: Store, now: Date, calendar: Calendar) throws -> Item {
+    static func attach(_ item: Item, note: String?, tags: [String]? = nil, to target: PendingCapture.TaskTarget, store: Store, now: Date, calendar: Calendar) throws -> Item {
         // The server derives this link from the body on push; keep it locally now so the backlink shows offline.
         try store.db.writer.write { try MentionLink(fromId: target.id, toId: item.id).save($0) }
         let mention = Mentions.token(title: item.title, id: item.id)
-        return try add(mention, fallbackTitle: item.title, note: note, to: target, store: store, now: now, calendar: calendar)
+        return try add(mention, fallbackTitle: item.title, note: note, tags: tags, to: target, store: store, now: now, calendar: calendar)
     }
 
     /// Adds `piece` (a mention, or shared text for a note) to the share's task or note, making it first if needed.
     /// Mentions stack one per line; anything else gets its own paragraph. A piece already there is not added again.
-    static func add(_ piece: String, fallbackTitle: String, note: String?, to target: PendingCapture.TaskTarget,
+    static func add(_ piece: String, fallbackTitle: String, note: String?, tags: [String]?, to target: PendingCapture.TaskTarget,
                     store: Store, now: Date, calendar: Calendar) throws -> Item {
         if var existing = try store.item(target.id) {
             guard !piece.isEmpty, !existing.body.contains(piece) else { return existing }
@@ -190,9 +194,11 @@ public struct PendingCaptures: Sendable {
         let body = [note, piece].filter { !$0.isEmpty }.joined(separator: "\n\n")
         if target.destination == .note {
             // Filed straight into Notes, never the Inbox.
-            return try store.save(Item(id: target.id, kind: .note, title: title, body: body))
+            var made = Item(id: target.id, kind: .note, title: title, body: body)
+            made.tags = Tags.clean(tags ?? [])
+            return try store.save(made)
         }
-        return try store.addTask(id: target.id, title: title, body: body, quadrant: target.destination.taskQuadrant ?? .do,
+        return try store.addTask(id: target.id, title: title, body: body, quadrant: target.destination.taskQuadrant ?? .do, tags: tags ?? [],
                                  today: target.destination == .today ? now : nil, calendar: calendar)
     }
 
@@ -202,7 +208,10 @@ public struct PendingCaptures: Sendable {
         let inboxAt: Millis? = c.task == nil ? nowMillis() : nil
         let title = c.suggestedTitle
         func item(_ kind: Kind, body: String = note, meta: JSONObject = [:]) -> Item {
-            Item(id: c.id, kind: kind, title: title, body: body, meta: meta, inboxAt: inboxAt, createdAt: c.createdAt)
+            var item = Item(id: c.id, kind: kind, title: title, body: body, meta: meta, inboxAt: inboxAt, createdAt: c.createdAt)
+            // A task or note has the tags itself; its attachments don't repeat them.
+            if c.task == nil, let tags = c.tags { item.tags = Tags.clean(tags) }
+            return item
         }
         switch c.kind {
         case .link:

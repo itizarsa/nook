@@ -119,6 +119,15 @@ public enum Queries {
             """).map { TagCount(name: $0["name"], count: $0["count"]) }
     }
 
+    /// Every tag with how many live items carry it and when one was last edited, for the Share Extension.
+    public static func tagEntries(_ db: Database) throws -> [TagFile.Entry] {
+        try Row.fetchAll(db, sql: """
+            SELECT tag.value AS name, COUNT(*) AS count, MAX(item.updatedAt) AS used FROM item, json_each(item.meta, '$.tags') AS tag
+            WHERE item.deletedAt IS NULL AND json_type(item.meta, '$.tags') = 'array' AND tag.type = 'text' AND tag.value != ''
+            GROUP BY tag.value
+            """).map { TagFile.Entry(name: $0["name"], count: $0["count"], lastUsed: $0["used"]) }
+    }
+
     /// Live items carrying `tag`, newest edit first.
     public static func tagged(_ db: Database, _ tag: String) throws -> [Item] {
         try Item.filter(sql: """

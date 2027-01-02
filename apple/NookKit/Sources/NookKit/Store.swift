@@ -60,11 +60,11 @@ public struct Store: Sendable {
     /// Saves an Inbox task in `quadrant`. `today` (the capture's moment) also blocks the next free half hour on
     /// that day's plan, as the Today pill does.
     @discardableResult
-    public func addTask(id: String = newID(), title: String, body: String = "", quadrant: Quadrant, createdAt: Millis = nowMillis(),
+    public func addTask(id: String = newID(), title: String, body: String = "", quadrant: Quadrant, tags extra: [String] = [], createdAt: Millis = nowMillis(),
                         today: Date? = nil, calendar: Calendar = .current) throws -> Item {
         let (title, tags) = Tags.parse(title.trimmingCharacters(in: .whitespacesAndNewlines))
         var task = Item(id: id, kind: .task, title: title, body: body, quadrant: quadrant, inboxAt: nowMillis(), createdAt: createdAt)
-        task.tags = tags
+        task.tags = Tags.clean(tags + extra)
         let item = try save(task)
         if let today { try blockNextHalfHour(item, at: today, calendar: calendar) }
         return item
