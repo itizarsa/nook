@@ -59,6 +59,14 @@ final class NookMacUITests: XCTestCase {
         }
     }
 
+    /// Clicks a peek bar button at its point: XCUITest can report these buttons as not hittable, and then `click()` fails.
+    func clickPeekButton(_ id: String) {
+        let button = app.buttons[id].firstMatch
+        require(button)
+        waitUntilStill(button)
+        button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+    }
+
     func testInboxShowsSeededGroups() {
         for (id, count) in [("todo", "5"), ("saved", "4")] {
             XCTAssertTrue(app.staticTexts["section.\(id)"].waitForExistence(timeout: 5), id)
@@ -147,7 +155,7 @@ final class NookMacUITests: XCTestCase {
         waitFor("peek.position", toBe: "1 of 9")
         app.buttons["peek.next"].firstMatch.click()
         waitFor("peek.position", toBe: "2 of 9")
-        app.buttons["peek.expand"].firstMatch.click()
+        clickPeekButton("peek.expand")
         require(app.descendants(matching: .any)["page"])
         XCTAssertFalse(app.buttons["capture-pill"].exists)
         app.typeKey("[", modifierFlags: .command)
@@ -286,7 +294,7 @@ final class NookMacUITests: XCTestCase {
         card.click()
         require(app.descendants(matching: .any)["peek"])
         waitFor("detail.title", toBe: "Rules of Durable Objects")
-        app.buttons["peek.close"].firstMatch.click()
+        clickPeekButton("peek.close")
         XCTAssertTrue(app.descendants(matching: .any)["peek"].waitForNonExistence(timeout: 5))
     }
 
