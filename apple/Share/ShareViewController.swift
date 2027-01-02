@@ -3,8 +3,8 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// The Share Extension. It never signs in or touches the network: each share becomes a pending capture in the
-/// App Group, and the app takes it into the Inbox on its next launch, foreground or sync.
+/// The Share Extension. It never signs in: each share becomes a pending capture in the App Group, which it then
+/// uploads with the app's shared login (`ShareUpload`). If that fails, the app takes it in on its next launch.
 final class ShareViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -69,7 +69,7 @@ struct Draft: Identifiable {
 
 @MainActor @Observable
 final class ShareModel {
-    enum Phase: Equatable { case loading, ready, saved, failed(String) }
+    enum Phase: Equatable { case loading, ready, uploading, saved, failed(String) }
 
     var phase = Phase.loading
     var drafts: [Draft] = []
@@ -117,14 +117,25 @@ final class ShareModel {
                 try captures.add(PendingCapture(kind: d.kind, title: itemTitle, text: d.text, url: d.url,
                                                 note: note.isEmpty ? nil : note, mime: d.mime, task: task), media: d.file)
             }
-            phase = .saved
+            phase = .uploading
             Task {
+                await upload(captures)
+                phase = .saved
                 try? await Task.sleep(for: .milliseconds(700))
                 finish(true)
             }
         } catch {
             phase = .failed("Couldn't save: \(error.localizedDescription)")
         }
+    }
+
+    /// Sends the share now, for up to 10 seconds; a slow or failed upload is left for the app.
+    func upload(_ captures: PendingCaptures) async {
+        guard let settings = SyncSettings.shared(secrets: KeychainStore(accessGroup: AppGroup.identifier)) else { return }
+        let task = Task { await ShareUpload.run(captures, settings: settings) }
+        let timeout = Task { try? await Task.sleep(for: .seconds(10)); task.cancel() }
+        _ = await task.value
+        timeout.cancel()
     }
 
     func cancel() {
@@ -137,7 +148,11 @@ final class ShareModel {
             return Draft(kind: .video, title: name(file), file: file, mime: mime)
         }
         if p.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
-            if let (file, mime) = await copyFile(p, .image) { return Draft(kind: .image, title: name(file), file: file, mime: mime) }
+            if let (file, mime) = await copyFile(p, .image) {
+                // Some apps hand over an archived UIImage as the "file": keep the image inside it.
+                ArchivedImage.repair(file)
+                return Draft(kind: .image, title: name(file), file: file, mime: mime)
+            }
             // Screenshots and some apps hand over only an in-memory image.
             if let data = await load(p, .image, { ($0 as? UIImage)?.jpegData(compressionQuality: 0.9) }) {
                 let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(newID()).jpg")
@@ -200,7 +215,7 @@ struct ShareView: View {
 
     enum Field { case title, note }
 
-    var ready: Bool { model.phase == .ready || model.phase == .saved }
+    var ready: Bool { [.ready, .uploading, .saved].contains(model.phase) }
 
     var body: some View {
         NavigationStack {
@@ -238,7 +253,7 @@ struct ShareView: View {
                     case .failed(let message):
                         Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.ink2)
                             .accessibilityIdentifier("share.error")
-                    case .ready, .saved:
+                    case .ready, .uploading, .saved:
                         ForEach(model.drafts) { d in
                             HStack(spacing: 12) {
                                 Image(systemName: Theme.symbol(d.nookKind)).foregroundStyle(Theme.cobalt).frame(width: 22)
@@ -278,13 +293,17 @@ struct ShareView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { model.cancel() }.disabled(model.phase == .saved)
+                    Button("Cancel") { model.cancel() }.disabled(model.phase == .saved || model.phase == .uploading)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(model.destination == .inbox ? "Save" : "Add") { focus = nil; model.save() }
-                        .fontWeight(.semibold)
-                        .disabled(model.phase != .ready)
-                        .accessibilityIdentifier("share.save")
+                    if model.phase == .uploading {
+                        ProgressView().accessibilityIdentifier("share.uploading")
+                    } else {
+                        Button(model.destination == .inbox ? "Save" : "Add") { focus = nil; model.save() }
+                            .fontWeight(.semibold)
+                            .disabled(model.phase != .ready)
+                            .accessibilityIdentifier("share.save")
+                    }
                 }
             }
         }

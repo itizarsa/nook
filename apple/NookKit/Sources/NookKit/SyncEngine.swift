@@ -47,6 +47,9 @@ public actor SyncEngine {
         return status
     }
 
+    /// Pushes the queue without pulling: the Share Extension's upload from a throwaway database.
+    public func pushOnly() async throws { try await push() }
+
     public func cursor() throws -> String? {
         try db.writer.read { try SyncState.fetchOne($0, key: "cursor")?.value }
     }

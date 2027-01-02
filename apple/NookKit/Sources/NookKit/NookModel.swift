@@ -407,14 +407,14 @@ public final class NookModel {
     /// An image or video item's file: the local copy kept since capture, else a cached download through
     /// `GET /v1/media/:key`. Nil offline, signed out, or when the item has no media.
     public func mediaFile(for item: Item) async -> URL? {
-        if let local = media?.file(for: item.id) { return local }
+        if let local = media?.file(for: item.id) { return ArchivedImage.repair(local) }
         guard let key = item.meta["mediaKey"]?.stringValue, let client else { return nil }
         guard let caches = try? FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true) else { return nil }
         let dst = caches.appendingPathComponent("Nook/Media", isDirectory: true).appendingPathComponent(item.id)
-        if FileManager.default.fileExists(atPath: dst.path) { return dst }
+        if FileManager.default.fileExists(atPath: dst.path) { return ArchivedImage.repair(dst) }
         do {
             try await client.downloadMedia(key: key, to: dst)
-            return dst
+            return ArchivedImage.repair(dst)
         } catch {
             print("Nook could not load media \(key): \(error)")
             return nil
@@ -444,6 +444,7 @@ public final class NookModel {
 
     /// Picks credentials (Google login first, then the service token) and restarts the sync loop.
     public func configureSync() {
+        settings.shareWithExtension()
         loop?.cancel()
         engine = nil
         client = nil

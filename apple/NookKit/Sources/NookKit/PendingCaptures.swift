@@ -140,7 +140,8 @@ public struct PendingCaptures: Sendable {
     /// one sent to Do, Plan, Today or Note becomes a Library item mentioned by its task or note (shared text sent to
     /// Note becomes the note's body instead). Returns the items stored now.
     @discardableResult
-    public func ingest(into store: Store, media: LocalMedia, now: Date = Date(), calendar: Calendar = .current) -> [Item] {
+    /// `keep` leaves the captures on disk (the Share Extension removes them only once uploaded).
+    public func ingest(into store: Store, media: LocalMedia, now: Date = Date(), calendar: Calendar = .current, keep: Bool = false) -> [Item] {
         var stored: [Item] = []
         for capture in all() {
             do {
@@ -156,7 +157,7 @@ public struct PendingCaptures: Sendable {
                     if let target = capture.task { stored.append(try Self.attach(item, note: capture.note, to: target, store: store, now: now, calendar: calendar)) }
                     stored.append(try store.save(item))
                 }
-                remove(capture.id)
+                if !keep { remove(capture.id) }
             } catch {
                 print("Nook could not take in capture \(capture.id): \(error)")
             }

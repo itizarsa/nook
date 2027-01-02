@@ -12,7 +12,9 @@ public func systemSecretStore() -> any SecretStore {
     #if os(macOS)
     SecurityCLIStore()
     #else
-    KeychainStore()
+    let store = KeychainStore(accessGroup: AppGroup.identifier)
+    store.share([OAuthClient.tokensAccount, OAuthClient.clientAccount, SyncSettings.clientSecretAccount])
+    return store
     #endif
 }
 
@@ -20,13 +22,23 @@ public func systemSecretStore() -> any SecretStore {
 /// every unsigned build is a new identity and would prompt after each upgrade.
 public struct KeychainStore: SecretStore {
     let service: String
+    /// Saves go to this group, so the Share Extension can read them (the App Group doubles as a keychain group).
+    let accessGroup: String?
 
-    public init(service: String = "app.nook.sync") {
+    public init(service: String = "app.nook.sync", accessGroup: String? = nil) {
         // Tests use MemoryStore: the login keychain asks for the owner's password when a test runner reads it.
         let name = ProcessInfo.processInfo.processName
         precondition(!name.contains("swiftpm-testing-helper") && !name.hasSuffix("xctest") && NSClassFromString("XCTestCase") == nil,
                      "KeychainStore in a test run; use MemoryStore")
         self.service = service
+        self.accessGroup = accessGroup
+    }
+
+    /// Moves items saved before `accessGroup` into it. Loads search every group the process has, so this is a no-op
+    /// once moved.
+    public func share(_ accounts: [String]) {
+        guard accessGroup != nil else { return }
+        for account in accounts { if let value = load(account) { save(account, value) } }
     }
 
     func query(_ account: String) -> [String: Any] {
@@ -48,6 +60,7 @@ public struct KeychainStore: SecretStore {
         var q = query(account)
         q[kSecValueData as String] = Data(value.utf8)
         q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+        if let accessGroup { q[kSecAttrAccessGroup as String] = accessGroup }
         SecItemAdd(q as CFDictionary, nil)
     }
 }
@@ -68,7 +81,7 @@ public struct SyncSettings: @unchecked Sendable { // UserDefaults is thread-safe
     public static let defaultServer = URL(string: "https://nook.arshath.me")!
     public static let urlKey = "nook.serverURL"
     public static let clientIdKey = "nook.accessClientId"
-    static let clientSecretAccount = "nook-access-client-secret"
+    public static let clientSecretAccount = "nook-access-client-secret"
     public let secrets: any SecretStore
     let defaults: UserDefaults
 
@@ -94,6 +107,20 @@ public struct SyncSettings: @unchecked Sendable { // UserDefaults is thread-safe
     public var clientSecret: String? {
         get { secrets.load(Self.clientSecretAccount) }
         nonmutating set { secrets.save(Self.clientSecretAccount, newValue) }
+    }
+
+    /// The Share Extension's view: settings the iOS app copies into the App Group's defaults (`shareWithExtension`).
+    public static func shared(secrets: any SecretStore) -> SyncSettings? {
+        UserDefaults(suiteName: AppGroup.identifier).map { SyncSettings(secrets: secrets, defaults: $0) }
+    }
+
+    /// Copies the server URL and service token id where the Share Extension reads them.
+    public func shareWithExtension() {
+        #if os(iOS)
+        guard let group = UserDefaults(suiteName: AppGroup.identifier) else { return }
+        group.set(defaults.string(forKey: Self.urlKey), forKey: Self.urlKey)
+        group.set(defaults.string(forKey: Self.clientIdKey), forKey: Self.clientIdKey)
+        #endif
     }
 
     /// The service token when both halves are set.
