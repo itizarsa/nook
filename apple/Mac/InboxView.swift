@@ -17,7 +17,7 @@ struct InboxView: View {
                     SectionRule(title: "To do", count: inbox.todo.count, id: "todo").padding(.bottom, 8)
                     VStack(spacing: 2) {
                         ForEach(inbox.todo) { TaskRow(item: $0) }
-                        if inbox.todo.isEmpty { EmptyRow("No tasks. Capture one below; add !do to drop it straight into Do.") }
+                        if inbox.todo.isEmpty { EmptyRow("No tasks. Press ⌘N to capture one; add !do to drop it straight into Do.") }
                     }
                     .padding(.bottom, 22)
                     CompletedSection(tasks: inbox.completed, inboxOnly: true).padding(.bottom, 22)
@@ -43,13 +43,13 @@ struct InboxView: View {
             .animation(Motion.pick(Motion.move, reduce: reduceMotion), value: inbox)
             .animation(Motion.pick(Motion.snappy, reduce: reduceMotion), value: ui.filter)
             .frame(maxWidth: 920, alignment: .leading)
-            .padding(.horizontal, 32).padding(.top, 22).padding(.bottom, 96)
+            .padding(.horizontal, 32).padding(.top, 22).padding(.bottom, 60)
             .frame(maxWidth: .infinity)
         }
         .rowKeys((show(.todo) ? inbox.todo.map(\.id) : []) + (show(.saved) ? inbox.saved.map(\.id) : []), ui: ui)
         .background {
             // esc clears a multi-selection, as a key equivalent so it works wherever the keys are.
-            if !ui.picked.isEmpty && !ui.paletteOpen {
+            if !ui.picked.isEmpty && !ui.keysTaken {
                 Button("Clear selection") { withAnimation(Motion.snappy) { ui.clearPicked() } }
                     .keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true)
             }

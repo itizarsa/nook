@@ -41,19 +41,19 @@ public struct Store: Sendable {
     /// Captures text into the Inbox: a link if it looks like a URL, else a note; or a task in Do. `#tag` words
     /// leave the title for `meta.tags`.
     @discardableResult
-    public func capture(_ text: String, asTask: Bool = false, quadrant: Quadrant = .do) throws -> Item {
-        let (text, tags) = Tags.parse(text.trimmingCharacters(in: .whitespacesAndNewlines))
+    public func capture(_ text: String, asTask: Bool = false, quadrant: Quadrant = .do, tags extra: [String] = []) throws -> Item {
+        let (text, body, tags) = Self.typed(text)
         let now = nowMillis()
         var item: Item
         if asTask {
-            item = Item(kind: .task, title: text, quadrant: quadrant, inboxAt: now, createdAt: now)
+            item = Item(kind: .task, title: text, body: body, quadrant: quadrant, inboxAt: now, createdAt: now)
         } else if let url = URL(string: text), let scheme = url.scheme, ["http", "https"].contains(scheme) {
             let link = LinkCleaner.clean(text)
-            item = Item(kind: .link, title: link, meta: ["url": .string(link), "siteName": .string(url.host() ?? "")], inboxAt: now, createdAt: now)
+            item = Item(kind: .link, title: link, body: body, meta: ["url": .string(link), "siteName": .string(url.host() ?? "")], inboxAt: now, createdAt: now)
         } else {
-            item = Item(kind: .note, title: text, inboxAt: now, createdAt: now)
+            item = Item(kind: .note, title: text, body: body, inboxAt: now, createdAt: now)
         }
-        item.tags = tags
+        item.tags = Tags.clean(tags + extra)
         return try save(item)
     }
 
@@ -210,13 +210,19 @@ public struct Store: Sendable {
 
     /// Files typed text straight into Notes (not the Inbox): the first line is the title, the rest the body.
     @discardableResult
-    public func captureNote(_ text: String) throws -> Item {
+    public func captureNote(_ text: String, tags extra: [String] = []) throws -> Item {
+        let (title, body, tags) = Self.typed(text)
+        var note = Item(kind: .note, title: title, body: body)
+        note.tags = Tags.clean(tags + extra)
+        return try save(note)
+    }
+
+    /// Typed text as an item's parts: the first line is the title, with its `#tag` words taken out as tags; the rest
+    /// is the body.
+    static func typed(_ text: String) -> (title: String, body: String, tags: [String]) {
         let lines = text.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
         let (title, tags) = Tags.parse(lines.first.map { $0.trimmingCharacters(in: .whitespaces) } ?? "")
-        let body = lines.count > 1 ? lines[1].trimmingCharacters(in: .whitespacesAndNewlines) : ""
-        var note = Item(kind: .note, title: title, body: body)
-        note.tags = tags
-        return try save(note)
+        return (title, lines.count > 1 ? lines[1].trimmingCharacters(in: .whitespacesAndNewlines) : "", tags)
     }
 
     /// A blank note outside the Inbox, for the Notes screen's New Note button.

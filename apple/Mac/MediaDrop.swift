@@ -14,7 +14,7 @@ enum MediaDrop {
     /// on an Inbox capture. Calls `done` with the toast. Returns false when nothing could be read synchronously
     /// (nothing it understands), so a drop can be refused.
     @discardableResult
-    static func capture(_ providers: [NSItemProvider], to destination: CaptureDestination, title: String = "",
+    static func capture(_ providers: [NSItemProvider], to destination: CaptureDestination, title: String = "", tags: [String] = [],
                         model: NookModel, done: @escaping (String) -> Void) -> Bool {
         guard model.acceptsMedia, !providers.isEmpty else { return false }
         let target = destination == .inbox ? nil : PendingCapture.TaskTarget(title: title, destination: destination)
@@ -22,7 +22,10 @@ enum MediaDrop {
         Task {
             var pending: [(PendingCapture, URL?)] = []
             for p in providers {
-                if let c = await load(p, note: note, target: target) { pending.append(c) }
+                if var c = await load(p, note: note, target: target) {
+                    if !tags.isEmpty { c.0.tags = tags }
+                    pending.append(c)
+                }
             }
             guard !pending.isEmpty else { return done("Nook keeps images, videos and links") }
             let stored = model.addCaptures(pending)

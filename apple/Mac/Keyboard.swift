@@ -21,7 +21,7 @@ struct RowKeys: ViewModifier {
             .focusEffectDisabled()
             .focused($focused)
             .onAppear { claim() }
-            .onChange(of: ui.paletteOpen) { if ui.paletteOpen { focused = false } else { claim() } }
+            .onChange(of: ui.keysTaken) { if ui.keysTaken { focused = false } else { claim() } }
             .onChange(of: current) { if current != nil, !editingText { claim() } }
             .onKeyPress(.downArrow) { step(1) }
             .onKeyPress(.upArrow) { step(-1) }
@@ -47,8 +47,8 @@ struct RowKeys: ViewModifier {
             }
     }
 
-    /// Takes the keys unless the palette has them.
-    func claim() { if !ui.paletteOpen { focused = true } }
+    /// Takes the keys unless the palette or the capture card has them.
+    func claim() { if !ui.keysTaken { focused = true } }
 
     /// A text field or editor has the keys.
     var editingText: Bool { NSApp.keyWindow?.firstResponder is NSText }
@@ -128,16 +128,17 @@ struct GoCommands: Commands {
     }
 }
 
-/// A view so the shortcuts follow what is open: ⌘1–4 belong to an open task's quadrants (Item ▸ Move to).
+/// A view so the shortcuts follow what is open: ⌘1–4 belong to the capture card's chips, else to an
+/// open task's quadrants (Item ▸ Move to).
 struct GoCommandsMenu: View {
     let model: NookModel
     let ui: UIState
 
     var body: some View {
-        let task = ui.openTask(model) != nil
+        let taken = ui.capture.shown || ui.openTask(model) != nil
         ForEach(Array(UIState.Screen.main.enumerated()), id: \.element) { i, screen in
             Button(screen.title) { withAnimation(Motion.snappy) { ui.screen = screen } }
-                .keyboardShortcut(task && i < Quadrant.allCases.count ? nil : .digit(i + 1))
+                .keyboardShortcut(taken && i < Quadrant.allCases.count ? nil : .digit(i + 1))
         }
         Divider()
         Button("Back") { ui.back() }

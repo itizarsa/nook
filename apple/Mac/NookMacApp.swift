@@ -39,9 +39,9 @@ struct NookMacApp: App {
         .defaultSize(width: 1240, height: 780)
         .commands {
             CommandGroup(after: .newItem) {
-                Button("Capture") { delegate.ui.focusCapture() }
+                Button("Capture") { delegate.ui.openCapture() }
                     .keyboardShortcut("n", modifiers: .command)
-                Button("Search…") { delegate.ui.paletteOpen.toggle() }
+                Button("Search…") { delegate.ui.togglePalette() }
                     .keyboardShortcut("k", modifiers: .command)
                 // ⌘⇧Space is the global hotkey for the same panel.
                 Button("Quick Capture Panel") { delegate.showCapturePanel() }
@@ -94,7 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 await AutoTitle.fillUntitled(model)
             }
         }
-        // Screenshots without input: `-nookScreen matrix`, `-nookPalette YES`, `-nookCapture "text"`, `-nookSelect <title>`, `-nookSidebar hidden`, `-nookTag <tag>`, `-nookNote <title>`, `-nookOpen <title>`, `-nookToday YES`,
+        // Screenshots without input: `-nookScreen matrix`, `-nookPalette YES`, `-nookCapture "text"` (the panel), `-nookCard "text"` (the card in the window), `-nookSelect <title>`, `-nookSidebar hidden`, `-nookTag <tag>`, `-nookNote <title>`, `-nookOpen <title>`, `-nookToday YES`,
         // `-nookScratchpad "text"`, `-nookFilter todo|saved`, `-nookLibrary link|image|video`, `-nookNotesByTag YES`, `-nookPage <title>`, `-nookAppearance dark`, `-nookWindowSize 1240x780`, `-nookPick "<title>|<title>"`. In every build, so screenshots come from the Release app.
         let d = UserDefaults.standard
         if let mode = d.string(forKey: "nookAppearance") { NSApp.appearance = NSAppearance(named: mode == "dark" ? .darkAqua : .aqua) }
@@ -142,6 +142,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.capturePanel?.prefill(text, destination: CaptureDestination(rawValue: d.string(forKey: "nookDestination") ?? "") ?? .inbox)
             }
         }
+        if let text = d.string(forKey: "nookCard") {
+            ui.openCapture()
+            ui.capture.text = text.replacingOccurrences(of: "\\n", with: "\n")
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -155,7 +159,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if capturePanel == nil {
             capturePanel = CapturePanel(model: model) { [weak self] message in self?.ui.toast(message) }
         }
-        capturePanel?.present()
+        // Over another app you can't see which page Nook is on, so it starts at the Inbox.
+        capturePanel?.present(NSApp.isActive ? ui.captureDefault : CaptureDefault())
     }
 }
 
@@ -190,8 +195,8 @@ final class UIState {
     var notesByTag = false
     /// The Inbox's Today card open into the day's timeline.
     var todayExpanded = false
-    /// Bumped by ⌘N to focus the floating capture bar.
-    var captureFocus = 0
+    /// The capture card in the window, open while `capture.shown`.
+    let capture = CaptureState()
     var libraryKind: Kind?
     /// The link whose URL field is open, from the peek's Edit URL button.
     var editingURL: String?
@@ -290,18 +295,34 @@ final class UIState {
         withAnimation(Motion.snappy) { page = nil }
     }
 
-    /// ⌘N: the capture bar takes the keys, leaving a full page or the Scratchpad for the list under it.
-    func focusCapture() {
-        withAnimation(Motion.snappy) {
-            if screen == .scratchpad { screen = .inbox }
-            page = nil
-            selection = nil
-        }
-        captureFocus += 1
+    /// ⌘N: the capture card over whatever is open. On an open card ⌘N is the Note chip's key.
+    func openCapture() {
+        guard !capture.shown else { capture.destination = .note; return }
+        paletteOpen = false
+        capture.prepare(captureDefault)
+        capture.shown = true
     }
 
-    /// The floating capture bar shows on list screens, not on full pages or the Scratchpad.
-    var showsCaptureBar: Bool { page == nil && screen != .scratchpad }
+    func closeCapture() { capture.shown = false }
+
+    /// ⌘K, in place of the capture card, which keeps its draft.
+    func togglePalette() {
+        closeCapture()
+        paletteOpen.toggle()
+    }
+
+    /// The palette or the capture card is up, so keys for the page under it do nothing.
+    var keysTaken: Bool { paletteOpen || capture.shown }
+
+    /// Where the page's captures go: a task in Do from Tasks, a note from Notes, the Inbox with its tag from a tag.
+    var captureDefault: CaptureDefault {
+        switch screen {
+        case .matrix: CaptureDefault(destination: .do)
+        case .notes: CaptureDefault(destination: .note)
+        case .tag: CaptureDefault(tags: tag.map { [$0] } ?? [])
+        case .inbox, .library, .scratchpad: CaptureDefault()
+        }
+    }
 
     /// Shows everything tagged `tag`.
     func openTag(_ tag: String) {
@@ -327,7 +348,7 @@ final class UIState {
 
     /// The task open in the peek or on a page, whose quadrant ⌘1–4 set.
     func openTask(_ model: NookModel) -> Item? {
-        guard !paletteOpen else { return nil }
+        guard !keysTaken else { return nil }
         return (page ?? selection).flatMap(model.item).flatMap { $0.kind == .task && $0.deletedAt == nil ? $0 : nil }
     }
 

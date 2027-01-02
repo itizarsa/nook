@@ -36,7 +36,7 @@ struct MatrixView: View {
 
             CompletedSection(tasks: s.completed, maxHeight: 240).padding(.top, 14)
         }
-        .padding(.horizontal, 26).padding(.top, 18).padding(.bottom, 80)
+        .padding(.horizontal, 26).padding(.top, 18).padding(.bottom, 26)
         .sensoryFeedback(.alignment, trigger: hovered)
         .rowKeys(Quadrant.allCases.flatMap { s.matrix[$0] ?? [] }.filter { !$0.isDone }.map(\.id), ui: ui)
         .accessibilityElement(children: .contain)
@@ -292,7 +292,7 @@ struct NotesView: View {
                 }
             }
             .animation(Motion.pick(Motion.move, reduce: reduceMotion), value: ui.notesByTag)
-            .padding(.horizontal, 32).padding(.top, 22).padding(.bottom, 96)
+            .padding(.horizontal, 32).padding(.top, 22).padding(.bottom, 32)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .modifier(RowKeys(ids: notes.map(\.id), current: ui.highlight,
@@ -507,7 +507,7 @@ struct LibraryView: View {
                 if items.isEmpty {
                     EmptyState(icon: ui.libraryKind.map(Theme.symbol) ?? "books.vertical",
                                title: ui.libraryKind == nil ? "Library is empty" : "No \(kindName.lowercased()) yet",
-                               message: "Share links, images and videos in from the share menu, or capture a link below. Nook keeps a full copy.")
+                               message: "Share links, images and videos in from the share menu, or press ⌘N to capture a link. Nook keeps a full copy.")
                         .padding(.top, 80)
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 14)], spacing: 14) {
@@ -515,7 +515,7 @@ struct LibraryView: View {
                 }
                 .animation(Motion.pick(Motion.move, reduce: reduceMotion), value: items)
             }
-            .padding(.horizontal, 32).padding(.top, 22).padding(.bottom, 96)
+            .padding(.horizontal, 32).padding(.top, 22).padding(.bottom, 32)
         }
         .rowKeys(items.map(\.id), ui: ui)
         .accessibilityElement(children: .contain)
@@ -659,7 +659,7 @@ struct TagView: View {
                 .animation(Motion.pick(Motion.move, reduce: reduceMotion), value: items)
             }
             .frame(maxWidth: 920, alignment: .leading)
-            .padding(.horizontal, 32).padding(.top, 22).padding(.bottom, 96)
+            .padding(.horizontal, 32).padding(.top, 22).padding(.bottom, 32)
             .frame(maxWidth: .infinity)
         }
         .rowKeys(items.map(\.id), ui: ui)

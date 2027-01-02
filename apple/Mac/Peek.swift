@@ -56,7 +56,7 @@ struct PeekSheet: View {
         .accessibilityIdentifier("peek")
         .background {
             // esc closes, as a key equivalent so it works wherever the keys are.
-            Button("Close") { close() }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true)
+            Button("Close") { close() }.keyboardShortcut(ui.keysTaken ? nil : .cancelAction).opacity(0).accessibilityHidden(true)
         }
     }
 
@@ -84,7 +84,7 @@ struct PeekSheet: View {
             ItemActions(item: item)
             Rectangle().fill(Theme.line).frame(width: 1, height: 16).padding(.horizontal, 6)
             IconButton(icon: "arrow.up.left.and.arrow.down.right", help: "Open as a page (⌘↵)", id: "peek.expand") { ui.expand() }
-                .keyboardShortcut(.return, modifiers: .command)
+                .keyboardShortcut(ui.keysTaken ? nil : KeyboardShortcut(.return, modifiers: .command))
             IconButton(icon: "xmark", help: "Close (esc)", id: "peek.close", tipAlignment: .topTrailing) { close() }
         }
         .padding(.horizontal, 8)
@@ -197,80 +197,6 @@ struct FullPage: View {
         .id(item.id)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("page")
-    }
-}
-
-// MARK: Capture bar
-
-/// "Capture a thought, task or link" floating at the foot of list screens. ↵ captures to the Inbox: `#tag` words
-/// become tags, a URL a link, and `!do` makes it a task in Do. ⌘N focuses it.
-struct CaptureBar: View {
-    @Environment(NookModel.self) var model
-    @Environment(UIState.self) var ui
-    @State var text = ""
-    @FocusState var focused: Bool
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Button { submit() } label: {
-                Image(systemName: "plus").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
-                    .frame(width: 30, height: 30)
-                    .background(Theme.cobaltFill, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).clickable()
-            .help("Capture to the Inbox")
-            .accessibilityLabel("Capture")
-            .accessibilityIdentifier("capture.add")
-            TextField("Capture a thought, task or link", text: $text)
-                .textFieldStyle(.plain).font(.system(size: 14)).foregroundStyle(Theme.ink)
-                .focused($focused)
-                .onSubmit { submit() }
-                .onExitCommand { text = ""; focused = false }
-                .accessibilityIdentifier("capture.input")
-            hint("#tag")
-            hint("!do")
-            Keycap(text: "⌘N")
-        }
-        .padding(.horizontal, 8)
-        .frame(height: 46)
-        .frame(maxWidth: 620)
-        .background(Theme.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(focused ? Theme.cobalt.opacity(0.6) : Theme.strongLine, lineWidth: 1))
-        .shadow(color: .black.opacity(0.18), radius: 3, y: 2)
-        .shadow(color: .black.opacity(0.3), radius: 20, y: 14)
-        .contentShape(Rectangle())
-        .onTapGesture { focused = true }
-        .padding(.horizontal, 32).padding(.bottom, 18)
-        .onChange(of: ui.captureFocus) { focused = true }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("capture-bar")
-    }
-
-    func hint(_ s: String) -> some View {
-        Text(s).font(.mono(11.5, .medium)).foregroundStyle(Theme.ink3)
-            .padding(.horizontal, 7).padding(.vertical, 3)
-            .background(Theme.subtle.opacity(0.6), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .fixedSize()
-            .accessibilityHidden(true)
-    }
-
-    func submit() {
-        let (rest, task) = CaptureBar.parse(text)
-        guard !rest.isEmpty else { return }
-        withAnimation(Motion.snappy) {
-            if task { model.captureTask(rest, quadrant: .do) } else { model.capture(rest) }
-        }
-        text = ""
-        ui.toast(task ? "Added to Do" : "Captured to Inbox")
-    }
-
-    /// Splits a `!do` word off the text: whether it was there, and the rest.
-    static func parse(_ text: String) -> (String, Bool) {
-        let words = text.split(separator: " ", omittingEmptySubsequences: true)
-        let task = words.contains { $0.lowercased() == "!do" }
-        let rest = words.filter { $0.lowercased() != "!do" }.joined(separator: " ")
-        return (rest.trimmingCharacters(in: .whitespacesAndNewlines), task)
     }
 }
 

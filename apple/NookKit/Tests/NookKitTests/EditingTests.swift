@@ -136,4 +136,17 @@ struct EditingTests {
         #expect(moved.url == "https://b.org/y" && moved.title == "https://b.org/y" && moved.meta["image"] == nil)
         #expect(moved.meta["siteName"]?.stringValue == "b.org")
     }
+
+    @MainActor @Test func aTypedCaptureSplitsIntoTitleBodyAndTags() throws {
+        let model = NookModel(db: try AppDatabase.inMemory(), settings: SyncSettings(secrets: MemoryStore(), defaults: UserDefaults(suiteName: "nook.test.typed")!), networking: false)
+        model.capture("Order roof felt #home\n- measure\n- call the shop", to: .do, tags: ["roof", "Home"])
+        let task = try #require(try model.store.db.writer.read(Queries.inbox).todo.first { $0.title == "Order roof felt" })
+        #expect(task.body == "- measure\n- call the shop")
+        #expect(task.tags == ["home", "roof"])
+
+        model.capture("Two lines\nof thought", to: .inbox, tags: ["ideas"])
+        let note = try #require(try model.store.db.writer.read(Queries.inbox).saved.first { $0.title == "Two lines" })
+        #expect(note.body == "of thought")
+        #expect(note.tags == ["ideas"])
+    }
 }

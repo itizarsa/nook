@@ -1,9 +1,9 @@
 import NookKit
 import SwiftUI
 
-/// ⌘K finds or creates: screens, tags and items (title matches first, then body). ↑↓ choose, ↵ opens. When no item
-/// is titled exactly as typed, the last row creates a note with that title; ⌘↵ creates it whatever is selected.
-/// Quick captures to the Inbox go through the capture bar instead.
+/// ⌘K finds or creates. Screens, commands, tags and items whose title matches come first; then what the page creates
+/// from the text (a task on Tasks, an Inbox capture on the Inbox) and a note; then items with the words only in their
+/// text. ↑↓ choose, ↵ runs, and ⌘↵ always runs the page's create.
 struct Palette: View {
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
@@ -16,7 +16,10 @@ struct Palette: View {
         case command(Command)
         case tag(TagCount)
         case item(Item)
-        case create(String)
+        /// An item whose text, not its title, has the words.
+        case body(Item)
+        /// Creates from the typed text at a destination.
+        case create(CaptureDestination)
     }
 
     /// Actions the palette runs, found by their title.
@@ -35,6 +38,9 @@ struct Palette: View {
         }
     }
 
+    /// What the page creates: a note on the Scratchpad, elsewhere what ⌘N starts at.
+    var create: CaptureDestination { ui.screen == .scratchpad ? .note : ui.captureDefault.destination }
+
     var options: [Option] {
         let q = query
         guard !q.isEmpty else { return model.search("", limit: 8).map(Option.item) }
@@ -43,14 +49,10 @@ struct Palette: View {
         let bare = q.hasPrefix("#") ? String(q.dropFirst()) : q
         let tags = bare.isEmpty ? [] : model.snapshot.tags.filter { $0.name.localizedStandardContains(bare) }.prefix(4).map(Option.tag)
         let found = model.search(q, limit: 40)
-        let items = Self.rank(found, q).prefix(8).map(Option.item)
-        let exact = found.contains { $0.title.compare(q, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
-        return screens + commands + tags + items + (exact ? [] : [.create(q)])
-    }
-
-    /// Title matches before body-only matches; each keeps its newest-first order.
-    static func rank(_ items: [Item], _ q: String) -> [Item] {
-        items.filter { $0.title.localizedStandardContains(q) } + items.filter { !$0.title.localizedStandardContains(q) }
+        let titled = found.filter { $0.title.localizedStandardContains(q) }.prefix(8)
+        let inText = found.filter { !$0.title.localizedStandardContains(q) }.prefix(8 - min(titled.count, 5))
+        let creates: [Option] = create == .note ? [.create(.note)] : [.create(create), .create(.note)]
+        return screens + commands + tags + titled.map(Option.item) + creates + inText.map(Option.body)
     }
 
     var body: some View {
@@ -62,7 +64,7 @@ struct Palette: View {
             VStack(spacing: 0) {
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink3)
-                    TextField("Search, or create a note", text: $text)
+                    TextField("Search or create", text: $text)
                         .textFieldStyle(.plain).font(.system(size: 18)).foregroundStyle(Theme.ink)
                         .focused($focused)
                         .onSubmit { run(opts.indices.contains(index) ? opts[index] : nil) }
@@ -81,7 +83,7 @@ struct Palette: View {
                         row(opt, selected: i == index).clickable().onTapGesture { run(opt) }
                     }
                     if opts.isEmpty {
-                        Text("Nothing yet. Type to search, or to name a new note.").font(.system(size: 13)).foregroundStyle(Theme.ink3)
+                        Text("Nothing yet. Type to search, or to create something.").font(.system(size: 13)).foregroundStyle(Theme.ink3)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 10).padding(.vertical, 8)
                     }
@@ -89,9 +91,10 @@ struct Palette: View {
                 .padding(6)
                 Rectangle().fill(Theme.line).frame(height: 1)
                 HStack(spacing: 16) {
+                    let selected = opts.indices.contains(index) ? opts[index] : nil
+                    if let selected { hint("↵", verb(selected)) }
+                    if !query.isEmpty, selected != .create(create) { hint("⌘↵", create.action.lowercased()) }
                     hint("↑↓", "choose")
-                    hint("↵", "open")
-                    hint("⌘↵", "create note")
                     Spacer()
                 }
                 .padding(.horizontal, 18).frame(height: 40)
@@ -106,7 +109,7 @@ struct Palette: View {
             .transition(.scale(scale: 0.97, anchor: .top).combined(with: .opacity))
 
             // ⌘↵ is a key equivalent, which the window sees before the text field does.
-            Button("Create note") { run(query.isEmpty ? nil : .create(query)) }
+            Button("Create") { run(query.isEmpty ? nil : .create(create)) }
                 .keyboardShortcut(.return, modifiers: .command)
                 .opacity(0).frame(width: 0, height: 0)
                 .accessibilityHidden(true)
@@ -124,14 +127,24 @@ struct Palette: View {
             case .tag: "Tags"
             case .item: query.isEmpty ? "Recent" : "Matches"
             case .create: "Create"
+            case .body: "In the text of"
             }
         }
         return i == 0 || group(opts[i - 1]) != group(opts[i]) ? group(opts[i]) : nil
     }
 
     func heading(_ s: String) -> some View {
-        Text(s.uppercased()).font(.system(size: 10.5, weight: .semibold)).tracking(0.6).foregroundStyle(Theme.ink3)
+        Text(s).font(.system(size: 12)).foregroundStyle(Theme.ink3)
             .padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 4)
+    }
+
+    /// What ↵ does to the chosen row.
+    func verb(_ opt: Option) -> String {
+        switch opt {
+        case .create(let d): d.action.lowercased()
+        case .command: "run"
+        case .screen, .tag, .item, .body: "open"
+        }
     }
 
     func hint(_ key: String, _ label: String) -> some View {
@@ -147,12 +160,12 @@ struct Palette: View {
         case .screen(let s): (s.symbol, s.title, "Screen")
         case .command(let c): (c.icon, c.rawValue, c == .moveSavedOut ? counted(model.snapshot.inbox.saved.count, "item") : "⌘R")
         case .tag(let t): ("number", t.name, counted(t.count, "item"))
-        case .item(let item): (Theme.symbol(item.kind), item.title, item.quadrant?.name ?? (item.isNoteLike ? "Note" : item.kind.rawValue.capitalized))
-        case .create(let q): ("square.and.pencil", "Create note “\(q)”", "Notes")
+        case .item(let item), .body(let item): (Theme.symbol(item.kind), item.title, item.quadrant?.name ?? (item.isNoteLike ? "Note" : item.kind.rawValue.capitalized))
+        case .create(let d): (d == .note ? "doc.text" : "tray", "\(d.action) “\(query)”", place(d))
         }
         HStack(spacing: 10) {
-            if case .item(let item) = opt, let quad = item.quadrant {
-                QuadrantGlyph(quadrant: quad, done: item.isDone, size: 15).frame(width: 18)
+            if let (quad, done) = quadrant(opt) {
+                QuadrantGlyph(quadrant: quad, done: done, size: 15).frame(width: 18)
             } else {
                 Image(systemName: icon).frame(width: 18).foregroundStyle(selected ? Theme.cobalt : Theme.ink2)
             }
@@ -168,9 +181,22 @@ struct Palette: View {
         .accessibilityIdentifier("palette.row.\(label)")
     }
 
+    func quadrant(_ opt: Option) -> (Quadrant, Bool)? {
+        switch opt {
+        case .item(let item), .body(let item): item.quadrant.map { ($0, item.isDone) }
+        case .create(let d): d.taskQuadrant.map { ($0, false) }
+        default: nil
+        }
+    }
+
+    /// Where a create row puts it, with the page's tag.
+    func place(_ d: CaptureDestination) -> String {
+        d == .note ? "Notes" : ([d.label] + ui.captureDefault.tags.map { "#\($0)" }).joined(separator: ", ")
+    }
+
     func run(_ opt: Option?) {
         switch opt {
-        case .item(let item)?:
+        case .item(let item)?, .body(let item)?:
             close()
             withAnimation(Motion.snappy) { ui.show(item.id, model: model) }
         case .screen(let s)?:
@@ -185,7 +211,12 @@ struct Palette: View {
         case .tag(let t)?:
             close()
             ui.openTag(t.name)
-        case .create(let q)?:
+        case .create(let d)? where d != .note:
+            withAnimation(Motion.snappy) { model.capture(query, to: d, tags: ui.captureDefault.tags) }
+            close()
+            ui.toast(d.toast)
+        case .create?:
+            let q = query
             guard !q.isEmpty, let id = model.newNote() else { return }
             model.edit(id, title: q, body: "")
             close()

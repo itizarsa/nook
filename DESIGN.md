@@ -164,12 +164,20 @@ Done tasks fill the glyph with a check. During a drag on Tasks the glyph morphs 
   out" (`saved.moveAll`), which files every saved item out at once with one Undo. Scope (All, To do, Saved) sits
   in the top bar and the quadrant readout at its trailing edge.
 - **Multi-select** (Inbox): ⌘-click toggles a row, ⇧-click adds the range from the last ⌘-clicked one, esc clears; a
-  plain click still opens the peek. With 2+ rows picked the capture bar gives way to a selection bar (`selection-bar`:
+  plain click still opens the peek. With 2+ rows picked the capture pill gives way to a selection bar (`selection-bar`:
   count, Move out of Inbox, Delete, Clear in the peek bar's buttons), and right-clicking a picked row shows a menu for
   the whole selection. ⌫ deletes the selection. Each bulk action is one toast Undo and one ⌘Z.
-- **Capture bar**: floats at the bottom centre of the Inbox, Tasks, Notes, Library and tag screens (620pt at most):
-  a cobalt +, "Capture a thought, task or link", hints `#tag` `!do` and ⌘N. ↵ captures to the Inbox: `#tag` words
-  become tags, a URL a link, `!do` a task in Do. Hidden on full pages and the Scratchpad.
+- **Capture pill and card**: at rest a 38pt pill, "Capture ⌘N", bottom centre, on the Inbox only; rows scroll under it
+  and the list ends in 60pt of space. A click or ⌘N opens the capture card (`CaptureField`, 640pt, raised, cobalt
+  border) over whatever is open, and never navigates. It grows from the pill on the `land` spring and fades under Reduce
+  Motion. It holds up to eight lines at 17pt (⌥↵ or ⇧↵ adds one): the first is the title, the rest the note. Below are the
+  chips Inbox ⌘0, Do ⌘1, Plan ⌘2, Today ⌘T and Note ⌘N, attach (images and videos, saved like a drop), and a cobalt
+  button naming what ↵ does ("Capture", "Add task", "Create note"). ↵ saves to the highlighted chip. `#tag` words become
+  tags, a URL a link, `!do` a task in Do. Today adds a 30-minute block at the next free half hour. With an empty field,
+  ↵ saves the clipboard's link or image, and the placeholder says so. esc or a click outside closes the card and keeps
+  the text as a draft until you quit.
+- **Page defaults**: the chip the card starts at. Tasks: Do. Notes: Note. A tag: Inbox, with that tag as a removable
+  chip. Inbox, Library and Scratchpad: Inbox. ⌘K creates the same way, except on the Scratchpad, where it creates a note.
 - **Peek sheet**: clicking an item on the Inbox, Tasks, Library or a tag screen opens it in a 720pt sheet over the
   dimmed list (images and videos 1040pt). Its bar holds only what every item has, in fixed places: ↑/↓ with "n of N" and
   the screen on the left; Move out (Inbox only), Delete and ⋯ on the right, then expand (⌘↵) to a full page and close
@@ -217,10 +225,11 @@ Done tasks fill the glyph with a check. During a drag on Tasks the glyph morphs 
   else its first line does.
 - **Tag screen**: `#tag` as the title, then every item carrying it, newest edit first: tasks as task rows, the rest as saved
   rows (notes with their snippet). A row opens its peek. Opened from the sidebar's Tags or any tag chip.
-- **⌘K palette**: frosted panel that finds or creates. Typed text lists matching screens, tags and items (title matches
-  first, then body), and last "Create note “…”" unless an item already has that exact title; ↑↓ and ↵ open, ⌘↵ creates
-  the note whatever is selected. A note opens as a page on Notes, anything else in a peek. Under ACTIONS it also
-  runs commands by name: "Move saved out of Inbox".
+- **⌘K palette**: frosted panel that finds or creates. Typed text lists title matches first (screens, commands, tags,
+  items), then Create: the page's own ("Add task “…”" on Tasks, "Capture “…”" on the Inbox, Library and tags) and
+  "Create note “…”". Items with the words only in their text come last, under "In the text of". ↵ runs the chosen row,
+  ⌘↵ always runs the page's create, and the footer names both. A note opens as a page on Notes, anything else in a
+  peek. Group headings are sentence case. Commands: "Move saved out of Inbox" and "Sync now".
 - **On-device naming**: Foundation Models (`AutoTitle`) gives untitled notes a 2–6 word title and suggests tags from the
   owner's existing ones, reading only the first 2000 characters with greedy sampling and treating the note as content,
   never instructions. Where the model isn't available it does nothing.
@@ -230,11 +239,10 @@ Done tasks fill the glyph with a check. During a drag on Tasks the glyph morphs 
   (text), Move out of Inbox, Delete. Not the system menu: a raised card (line border, 9pt radius, shadow) at the
   click point, SF Symbol per action, shortcut hints right-aligned, Delete in red after a rule; ↑↓ ↵ and esc work, and
   VoiceOver reaches the same actions.
-- **Capture panel** (File ▸ Quick Capture Panel): a 680pt frosted (`.hudWindow`) panel. Destination pill on the
-  trailing edge, chips for ↵ Inbox, ⌘1 Do, ⌘2 Plan, ⌘T Today, ⌘N Note (Today adds a 30-minute block at the next free
-  half hour; Note files a note in Notes, first line as its title). A clipboard URL or image is offered ("Clipboard URL
-  ready"); ↵ on the empty field saves it to the chosen destination. Dropping images, videos or links on it saves them
-  there too, the typed text naming the task or note. The global ⌘⇧Space opens this panel over any app, like a launcher, without bringing the window forward; `!do` in it files a task in Do.
+- **Capture panel** (⌘⇧Space over any app, and File ▸ Quick Capture Panel): the same capture card in a clear floating
+  panel, which opens without bringing the window forward. Over another app it starts at Inbox, since you can't see which
+  page Nook is on; while Nook is the active app it follows the page. Dropping images, videos or links on the card saves
+  them to the highlighted chip, the typed text naming the task or note.
 - **Drops and paste**: images, videos and web links dropped on the window (a dashed cobalt outline while hovering) or
   pasted (⌘V) on a focused list land in the Inbox through the Share Extension's capture path; other files are refused
   with a toast.
@@ -320,8 +328,8 @@ diamond (the Do mark). `apple/Design/render.sh` renders the asset catalogs, the 
 ## Accessibility
 
 - Identifiers are part of the test contract (`task.<title>`, `scope.<s>`, `quadrant.<q>`, `note.title`, `notes.new`,
-  `peek.*`, `page.*`, `capture.input`, `detail.schedule.clear`, `day.<yyyy-MM-dd>`, …); keep them stable. iPhone adds
-  `open.<title>` (a task row's tap target), `taskDetail`, `detail.quadrant.<q>`, `detail.schedule[.date|.clear]`,
+  `peek.*`, `page.*`, `capture-pill`, `capture.input`, `detail.schedule.clear`, `day.<yyyy-MM-dd>`, …); keep them stable. iPhone adds
+  `open.<title>` (a task row's tap target), `taskDetail`, `detail.quadrant`, `detail.schedule[.set|.date|.done|.clear]`, `detail.checklist`,
   `detail.share`, `matrix.swipe.<q>`, `matrix.add`, `today.add`, `today.note.edit`, `block.<title>`,
   `backlink.<title>`, `mention.suggestions`, `mention.<title>`, `note.edit[.title|.body]`, `note.done`, `search.open`, `search.field`, `search.<title>`,
   `capture.mic`.

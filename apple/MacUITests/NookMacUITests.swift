@@ -66,7 +66,7 @@ final class NookMacUITests: XCTestCase {
         }
         waitFor("nav.matrix", toBe: "14")
         XCTAssertTrue(app.descendants(matching: .any)["today-card"].exists)
-        XCTAssertTrue(app.descendants(matching: .any)["capture-bar"].exists)
+        XCTAssertTrue(app.buttons["capture-pill"].exists)
     }
 
     func testTickingDoTaskUpdatesCounts() {
@@ -75,19 +75,51 @@ final class NookMacUITests: XCTestCase {
         waitFor("nav.inbox", toBe: "8")
     }
 
-    func testCaptureBarCapturesToInbox() {
-        let field = app.textFields["capture.input"]
+    /// The card's field is a multi-line text field, which XCUITest may report as a text view.
+    func captureField(_ id: String = "capture") -> XCUIElement {
+        let field = app.descendants(matching: .any)["\(id).input"].firstMatch
         require(field)
-        field.click()
+        return field
+    }
+
+    func testCapturePillCapturesToInbox() {
+        app.buttons["capture-pill"].firstMatch.click()
+        let field = captureField()
         field.typeText("Buy oat milk\r")
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
         waitFor("count.saved", toBe: "5")
         XCTAssertTrue(app.descendants(matching: .any)["saved.Buy oat milk"].waitForExistence(timeout: 5))
     }
 
-    func testCaptureBarDoAddsTaskInDo() {
+    func testCaptureCardFollowsThePageAndKeepsADraft() {
+        app.buttons["nav.matrix"].firstMatch.click()
+        XCTAssertFalse(app.buttons["capture-pill"].exists)
         app.typeKey("n", modifierFlags: .command)
-        let field = app.textFields["capture.input"]
-        require(field)
+        captureField().typeText("Order roof felt")
+        XCTAssertEqual(app.buttons["capture.save"].firstMatch.label, "Add task")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(app.buttons["capture.save"].waitForNonExistence(timeout: 5))
+        app.typeKey("n", modifierFlags: .command)
+        captureField().typeText("\r")
+        require(app.descendants(matching: .any)["matrix.task.Order roof felt"])
+    }
+
+    func testCaptureCardOpensOverAPeek() {
+        app.descendants(matching: .any)["task.Pay electricity bill"].firstMatch.click()
+        require(app.descendants(matching: .any)["peek"])
+        app.typeKey("n", modifierFlags: .command)
+        _ = captureField()
+        // ⌘2 picks the card's Plan chip rather than moving the open task; esc closes the card alone.
+        app.typeKey("2", modifierFlags: .command)
+        XCTAssertTrue(app.buttons["capture.plan"].firstMatch.isSelected)
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(app.buttons["capture.save"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["peek"].exists)
+    }
+
+    func testCaptureCardBangDoAddsTaskInDo() {
+        app.typeKey("n", modifierFlags: .command)
+        let field = captureField()
         field.typeText("Call the plumber !do\r")
         waitFor("nav.matrix", toBe: "15")
         XCTAssertTrue(app.descendants(matching: .any)["task.Call the plumber"].waitForExistence(timeout: 5))
@@ -99,7 +131,9 @@ final class NookMacUITests: XCTestCase {
         require(field)
         field.typeText("Groceries for the week")
         require(app.descendants(matching: .any)["palette.row.Create note “Groceries for the week”"])
-        field.typeKey(.return, modifierFlags: .command)
+        // On the Inbox, capturing comes first and the note second.
+        field.typeKey(.downArrow, modifierFlags: [])
+        field.typeText("\r")
         require(app.descendants(matching: .any)["page"])
         waitFor("note.title", toBe: "Groceries for the week")
         waitFor("nav.notes", toBe: "7")
@@ -115,10 +149,19 @@ final class NookMacUITests: XCTestCase {
         waitFor("peek.position", toBe: "2 of 9")
         app.buttons["peek.expand"].firstMatch.click()
         require(app.descendants(matching: .any)["page"])
-        XCTAssertFalse(app.descendants(matching: .any)["capture-bar"].exists)
+        XCTAssertFalse(app.buttons["capture-pill"].exists)
         app.typeKey("[", modifierFlags: .command)
         require(app.descendants(matching: .any)["inbox"])
         XCTAssertTrue(app.descendants(matching: .any)["page"].waitForNonExistence(timeout: 5))
+    }
+
+    func testCommandKAddsATaskOnTasks() {
+        app.buttons["nav.matrix"].firstMatch.click()
+        app.typeKey("k", modifierFlags: .command)
+        let field = app.textFields["palette.input"]
+        require(field)
+        field.typeText("Order roof felt\r")
+        require(app.descendants(matching: .any)["matrix.task.Order roof felt"])
     }
 
     func testMatrixTaskOpensAndRenames() {
@@ -248,7 +291,7 @@ final class NookMacUITests: XCTestCase {
     }
 
     func testSavedItemMovesOutOfInbox() {
-        // Saved only, so the row sits near the top rather than under the capture bar. The scope bar is in the title
+        // Saved only, so the row sits near the top rather than under the capture pill. The scope bar is in the title
         // bar's band, which XCUITest reports as not hittable; click its point.
         let saved = app.buttons["scope.saved"].firstMatch
         require(saved)
@@ -321,9 +364,7 @@ final class NookMacUITests: XCTestCase {
         NSPasteboard.general.setString("https://example.com/nook-clip", forType: .string)
         app.menuBars.menuBarItems["File"].click()
         app.menuItems["Quick Capture Panel"].firstMatch.click()
-        let field = app.textFields["capture-panel.input"]
-        require(field)
-        require(app.descendants(matching: .any)["capture-panel.clipboard"])
+        let field = captureField("capture-panel")
         // ↵ on the empty field saves the clipboard's link to the Inbox.
         field.typeText("\r")
         waitFor("count.saved", toBe: "5")
@@ -333,8 +374,7 @@ final class NookMacUITests: XCTestCase {
     func testCapturePanelBangDoAddsATaskInDo() {
         app.menuBars.menuBarItems["File"].click()
         app.menuItems["Quick Capture Panel"].firstMatch.click()
-        let field = app.textFields["capture-panel.input"]
-        require(field)
+        let field = captureField("capture-panel")
         field.typeText("Call the bank !do\r")
         waitFor("nav.matrix", toBe: "15")
         XCTAssertFalse(field.waitForExistence(timeout: 1) && field.isHittable, "the panel closes after ↵")
@@ -385,7 +425,9 @@ final class NookMacUITests: XCTestCase {
         require(field)
         // Only the Ledger note's body has this; other notes mention its title.
         field.typeText("HDFC CSV")
-        // The match is the first row; Create note comes last.
+        // No title has it, so the two create rows come first and the match after them.
+        field.typeKey(.downArrow, modifierFlags: [])
+        field.typeKey(.downArrow, modifierFlags: [])
         field.typeText("\r")
         require(app.descendants(matching: .any)["page"])
         waitFor("note.title", toBe: "Ledger March import")

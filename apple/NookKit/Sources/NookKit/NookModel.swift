@@ -236,15 +236,18 @@ public final class NookModel {
         perform { try $0.addTask(title: text, quadrant: quadrant, today: today ? now : nil, calendar: calendar) }
     }
 
-    /// Captures text to a pill's destination: the Inbox, a Do, Plan or Today task, or a note filed in Notes.
-    public func capture(_ text: String, to destination: CaptureDestination, now: Date = Date()) {
+    /// Captures text to a pill's destination: the Inbox, a Do, Plan or Today task, or a note filed in Notes. The first
+    /// line is the title and the rest the body; `tags` join the ones typed as `#tag`.
+    public func capture(_ text: String, to destination: CaptureDestination, tags: [String] = [], now: Date = Date()) {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         if destination == .note {
-            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-            perform { try $0.captureNote(text) }
+            perform { try $0.captureNote(text, tags: tags) }
         } else if let q = destination.taskQuadrant {
-            captureTask(text, quadrant: q, today: destination == .today, now: now)
+            let (title, body, typed) = Store.typed(text)
+            perform { try $0.addTask(title: title, body: body, quadrant: q, tags: typed + tags,
+                                     today: destination == .today ? now : nil, calendar: calendar) }
         } else {
-            capture(text)
+            perform { try $0.capture(text, tags: tags) }
         }
     }
 

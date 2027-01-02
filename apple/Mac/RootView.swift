@@ -3,11 +3,12 @@ import NookKit
 import SwiftUI
 
 /// The shell: a sidebar (or, collapsed, an icon rail) beside the screen, a unified toolbar with ⌘K. Items open in a
-/// peek sheet over the list, or as a full page in its place; list screens float a capture bar at the foot.
+/// peek sheet over the list, or as a full page in its place; the Inbox floats a capture pill at its foot.
 struct RootView: View {
     @Environment(NookModel.self) var model
     @Environment(UIState.self) var ui
     @Environment(\.openWindow) var openWindow
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     var body: some View {
         // A plain HStack rather than a NavigationSplitView: its collapsed state hides the column outright, with no
@@ -21,11 +22,11 @@ struct RootView: View {
             mainView
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .overlay(alignment: .bottom) {
-                    if ui.showsCaptureBar {
-                        if ui.screen == .inbox && ui.picked.count >= 2 {
+                    if ui.screen == .inbox && ui.page == nil {
+                        if ui.picked.count >= 2 {
                             SelectionBar().transition(.move(edge: .bottom).combined(with: .opacity))
-                        } else {
-                            CaptureBar().transition(.opacity)
+                        } else if !ui.capture.shown {
+                            CapturePill().transition(.opacity)
                         }
                     }
                 }
@@ -35,6 +36,12 @@ struct RootView: View {
                         PeekSheet(item: item, ids: ui.page == nil ? ui.listIDs(model) : [id])
                     }
                 }
+                .overlay {
+                    if ui.capture.shown {
+                        CaptureCard().transition(reduceMotion ? .opacity : .scale(scale: 0.6, anchor: .bottom).combined(with: .opacity))
+                    }
+                }
+                .animation(Motion.pick(Motion.land, reduce: reduceMotion), value: ui.capture.shown)
                 .animation(Motion.snappy, value: ui.selection)
                 .animation(Motion.snappy, value: ui.picked.count >= 2)
                 .background(Theme.surface.ignoresSafeArea())
@@ -274,7 +281,7 @@ struct SearchField: View {
     @State var hover = false
 
     var body: some View {
-        Button { ui.paletteOpen = true } label: {
+        Button { ui.togglePalette() } label: {
             HStack(spacing: 7) {
                 Image(systemName: "magnifyingglass").font(.system(size: 12, weight: .medium))
                 Text("Search").font(.system(size: 12.5)).lineLimit(1)
