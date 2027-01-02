@@ -117,7 +117,7 @@ struct ChecklistRow: View {
 
     var box: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 4, style: .continuous).fill(checked ? Theme.cobalt : Theme.surface)
+            RoundedRectangle(cornerRadius: 4, style: .continuous).fill(checked ? Theme.cobaltFill : Theme.surface)
             if checked {
                 Image(systemName: "checkmark").font(.system(size: compact ? 8.5 : 9, weight: .bold)).foregroundStyle(.white)
             } else {

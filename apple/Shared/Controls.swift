@@ -58,9 +58,9 @@ struct TagEditor: View {
                         }
                     }
                 }
-                .font(.system(size: size, weight: .medium)).foregroundStyle(Theme.ink3)
+                .font(.system(size: size, weight: .medium)).foregroundStyle(Theme.ink2)
                 .padding(.horizontal, 6).padding(.vertical, 2)
-                .background(Theme.subtle, in: RoundedRectangle(cornerRadius: 5))
+                .background(Theme.chip, in: RoundedRectangle(cornerRadius: 5))
             }
             TextField("Add tag", text: $text)
                 .textFieldStyle(.plain)

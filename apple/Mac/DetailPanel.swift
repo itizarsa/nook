@@ -31,7 +31,7 @@ struct WeekStrip: View {
                 Button { withAnimation(Motion.pick(Motion.snappy, reduce: reduceMotion)) { model.selectedDate = date } } label: {
                     DayCell(date: date, selected: on, busy: busy.contains(dayString(date)))
                         .background {
-                            if on { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.cobalt).matchedGeometryEffect(id: "day", in: ns) }
+                            if on { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.cobaltFill).matchedGeometryEffect(id: "day", in: ns) }
                         }
                         .contentShape(Rectangle())
                 }

@@ -243,7 +243,7 @@ struct CaptureBar: View {
             Button { submit() } label: {
                 Image(systemName: "plus").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
                     .frame(width: 30, height: 30)
-                    .background(Theme.cobalt, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .background(Theme.cobaltFill, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain).clickable()

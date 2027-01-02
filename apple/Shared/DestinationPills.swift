@@ -19,13 +19,18 @@ struct DestinationPills: View {
         return Button { withAnimation(Motion.snappy) { selection = on ? .inbox : d } } label: {
             Text(d.label)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(on ? .white : color)
+                .foregroundStyle(on ? (Self.fill(d) == nil ? Theme.surface : .white) : color)
                 .padding(.horizontal, 11).frame(height: 30)
-                .background(on ? color : Theme.subtle, in: Capsule())
+                .background(on ? Self.fill(d) ?? color : Theme.subtle, in: Capsule())
         }
         .buttonStyle(.plain).clickable()
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("\(idPrefix).\(d.rawValue)")
+    }
+
+    /// The selected pill's ground where white text goes on it; the others are `ink2` under `surface` text.
+    static func fill(_ d: CaptureDestination) -> Color? {
+        d == .do ? Theme.doFill : d == .plan ? Theme.cobaltFill : nil
     }
 
     static func color(_ d: CaptureDestination) -> Color {

@@ -421,7 +421,7 @@ struct NewNoteButton: View {
         Button { Self.create(model: model, ui: ui) } label: {
             Label("New note", systemImage: "plus").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.white)
                 .padding(.horizontal, 11).frame(height: 28)
-                .background(Theme.cobalt, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .background(Theme.cobaltFill, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain).clickable()

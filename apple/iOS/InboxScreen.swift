@@ -276,7 +276,7 @@ struct CaptureBar: View {
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(dictation.listening ? .white : Theme.ink2)
                             .frame(width: 32, height: 32)
-                            .background(dictation.listening ? Theme.q(.do) : Theme.subtle, in: Circle())
+                            .background(dictation.listening ? Theme.doFill : Theme.subtle, in: Circle())
                             .symbolEffect(.pulse, isActive: dictation.listening)
                     }
                     .buttonStyle(.plain)
@@ -291,7 +291,7 @@ struct CaptureBar: View {
                     Spacer(minLength: 0)
                     Button(action: submit) {
                         Image(systemName: "arrow.up").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
-                            .frame(width: 32, height: 32).background(Theme.cobalt, in: Circle())
+                            .frame(width: 32, height: 32).background(Theme.cobaltFill, in: Circle())
                     }
                     .accessibilityLabel("Add")
                     .accessibilityIdentifier("capture.send")

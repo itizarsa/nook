@@ -52,7 +52,7 @@ struct TodaySection: View {
                             let on = Calendar.current.isDate(date, inSameDayAs: model.selectedDate)
                             Button { withAnimation(Motion.pick(Motion.snappy, reduce: reduceMotion)) { model.selectedDate = date } } label: {
                                 DayCell(date: date, selected: on, busy: s.busyDates.contains(dayString(date)))
-                                    .background(on ? Theme.cobalt : .clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                                    .background(on ? Theme.cobaltFill : .clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)

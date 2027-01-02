@@ -12,9 +12,12 @@ colors:
   strong-line: { light: "#CBD4E1", dark: "#FFFFFF @ 14%" }
   ink: { light: "#141923", dark: "#F1F4F8" }
   ink-2: { light: "#4B5566", dark: "#A6B0C0" }
-  ink-3: { light: "#798599", dark: "#8A95A8" }
+  ink-3: { light: "#667287", dark: "#8A95A8" }
   cobalt: { light: "#1B56D6", dark: "#5E94FF" }
   cobalt-tint: { light: "#1B56D6 @ 10%", dark: "#5E94FF @ 16%" }
+  cobalt-fill: { light: "#1B56D6", dark: "#2F68DE" }
+  do-fill: "#D63C2F"
+  chip: { light: "#EDF1F7", dark: "#2B3341" }
   live: { light: "#1D9666", dark: "#35C98E" }
   selection: { light: "#FFFFFF @ 85%", dark: "#FFFFFF @ 9%" }
   do: { light: "#D63C2F", dark: "#FF6659" }
@@ -61,7 +64,9 @@ The source of truth is `apple/Shared/Theme.swift` (tokens, glyphs, shared views)
 Tokens are dynamic colours (`Color(light:dark:)` over NSColor/UIColor providers), so they follow the system
 appearance with no view code. `canvas` is the window ground, `surface` the content column and cards,
 `sidebar` and `inspector` the side columns, `subtle` fills fields and chips. Text uses `ink`, `ink-2`
-(secondary) and `ink-3` (meta, placeholders). `live` is the signed-in and "MCP on" dot.
+(secondary) and `ink-3` (meta, placeholders). `chip` is the plate under tags and set values; it still shows on a
+raised sheet, and its text is `ink-2` or `ink`. White text and marks sit on `cobalt-fill` or `do-fill`, never on
+`cobalt` or Do itself, which are too light for white in Dark. `live` is the signed-in and "MCP on" dot.
 
 Quadrants: Do vermilion, Plan cobalt, Delegate amber, Drop slate. Each has a tint at 9% (light) / 17% (dark)
 for chips, drop targets and blocks.
@@ -293,4 +298,5 @@ diamond (the Do mark). `apple/Design/render.sh` renders the asset catalogs, the 
   `backlink.<title>`, `mention.suggestions`, `mention.<title>`, `note.edit[.title|.body]`, `note.done`, `search.open`, `search.field`, `search.<title>`,
   `capture.mic`.
 - Quadrants differ by glyph shape as well as colour; task checks read "Done: <title>".
-- Text contrast is checked in Light and Dark.
+- Small text has at least 4.5:1 contrast in Light and Dark: `ink-3` is 4.86:1 on white, white on `cobalt-fill` 5.05:1
+  in Dark. On `subtle` and `chip` `ink-3` falls just short (4.3:1), so only placeholders use it there.

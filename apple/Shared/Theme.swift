@@ -11,15 +11,20 @@ enum Theme {
     /// Sheets and the floating capture bar, a step above the surface.
     static let raised = Color(light: 0xFFFFFF, dark: 0x232A36)
     static let subtle = Color(light: 0xEDF1F7, dark: 0x242B37)
+    /// Chips and tags: a plate that still shows on `raised`. Its text is `ink2` or `ink`.
+    static let chip = Color(light: 0xEDF1F7, dark: 0x2B3341)
     static let line = Color(light: 0xDDE3EC, dark: 0xFFFFFF, darkAlpha: 0.085)
     static let strongLine = Color(light: 0xCBD4E1, dark: 0xFFFFFF, darkAlpha: 0.14)
     // Ink
     static let ink = Color(light: 0x141923, dark: 0xF1F4F8)
     static let ink2 = Color(light: 0x4B5566, dark: 0xA6B0C0)
-    static let ink3 = Color(light: 0x798599, dark: 0x8A95A8)
+    static let ink3 = Color(light: 0x667287, dark: 0x8A95A8)
     // Accent
     static let cobalt = Color(light: 0x1B56D6, dark: 0x5E94FF)
     static let cobaltTint = Color(light: 0x1B56D6, dark: 0x5E94FF, lightAlpha: 0.10, darkAlpha: 0.16)
+    /// Under white text or a white mark: in dark, `cobalt` is too light for white to read on.
+    static let cobaltFill = Color(light: 0x1B56D6, dark: 0x2F68DE)
+    static let doFill = Color(hex: 0xD63C2F)
     static let live = Color(light: 0x1D9666, dark: 0x35C98E)
     /// A selected sidebar row: a lifted white pill in light, a soft glass plate in dark.
     static let selection = Color(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 0.85, darkAlpha: 0.09)
@@ -204,9 +209,9 @@ struct TagChip: View {
     var plate: some View {
         Text(text)
             .font(.system(size: 11.5, weight: .medium))
-            .foregroundStyle(Theme.ink3)
+            .foregroundStyle(Theme.ink2)
             .padding(.horizontal, 6).padding(.vertical, 2)
-            .background(Theme.subtle, in: RoundedRectangle(cornerRadius: 5))
+            .background(Theme.chip, in: RoundedRectangle(cornerRadius: 5))
             .contentShape(Rectangle())
     }
 }
@@ -433,7 +438,7 @@ struct Timeline: View {
                         HStack(spacing: 0) {
                             Text(hourText(mins)).font(.mono(9.5, .bold)).foregroundStyle(.white)
                                 .padding(.horizontal, 4).padding(.vertical, 1.5)
-                                .background(Theme.q(.do), in: RoundedRectangle(cornerRadius: 4))
+                                .background(Theme.doFill, in: RoundedRectangle(cornerRadius: 4))
                             Rectangle().fill(Theme.q(.do)).frame(height: 1.5)
                         }
                         .offset(y: CGFloat(mins - from * 60) / 60 * hourHeight - 7)

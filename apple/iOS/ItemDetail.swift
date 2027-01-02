@@ -137,7 +137,7 @@ struct ItemDetailScreen: View {
                 Button { open(link) } label: {
                     Label("Open", systemImage: "safari").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
                         .padding(.horizontal, 18).frame(height: 40)
-                        .background(Theme.cobalt, in: Capsule())
+                        .background(Theme.cobaltFill, in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .disabled(link == nil)

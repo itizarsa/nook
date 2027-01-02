@@ -144,7 +144,7 @@ struct CaptureField: View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Image(systemName: "plus").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
-                    .frame(width: 28, height: 28).background(Theme.cobalt, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .frame(width: 28, height: 28).background(Theme.cobaltFill, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 TextField(prompt, text: $state.text)
                     .textFieldStyle(.plain).font(.system(size: 18))
                     .foregroundStyle(Theme.ink)
