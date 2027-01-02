@@ -61,6 +61,9 @@ public final class NookModel {
     @ObservationIgnored var engine: SyncEngine?
     @ObservationIgnored var client: APIClient?
     @ObservationIgnored var loop: Task<Void, Never>?
+    /// The day `today` meant at the last check, so a day change can tell if the user was on today.
+    @ObservationIgnored var today: Date
+    @ObservationIgnored var dayObserver: (any NSObjectProtocol)?
 
     /// `networking: false` keeps sync and sign-in off the network (UI tests).
     /// `captures` are shares from the Share Extension; `media` keeps their files until sync uploads them.
@@ -74,7 +77,11 @@ public final class NookModel {
         self.media = media
         self.oauth = OAuthClient(server: settings.serverURL, store: settings.secrets)
         self.selectedDate = now
+        self.today = now
         observe()
+        dayObserver = NotificationCenter.default.addObserver(forName: .NSCalendarDayChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.dayChanged() }
+        }
         ingestCaptures()
         configureSync()
     }
@@ -119,6 +126,13 @@ public final class NookModel {
     /// Moves the selected day by whole weeks (the week strip's chevrons).
     public func shiftWeek(_ weeks: Int) {
         if let d = calendar.date(byAdding: .day, value: 7 * weeks, to: selectedDate) { selectedDate = d }
+    }
+
+    /// Past midnight: if the user was on today, move to the new today; else re-query, as `today` feeds the queries.
+    public func dayChanged(_ now: Date = Date()) {
+        let wasToday = calendar.isDate(selectedDate, inSameDayAs: today)
+        today = now
+        if wasToday { selectedDate = now } else { observe() }
     }
 
     /// Back to today (the week strip's Today button).

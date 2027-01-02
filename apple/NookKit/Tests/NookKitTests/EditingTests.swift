@@ -35,6 +35,18 @@ struct EditingTests {
         #expect(try model.store.item(item.id)?.deletedAt == nil)
     }
 
+    @MainActor @Test func midnightMovesTodayButNotAnotherDay() throws {
+        let db = try AppDatabase.inMemory()
+        let fri = Date(timeIntervalSince1970: 1_798_790_400) // 1 Jan 2027 12:00 UTC
+        let sat = fri.addingTimeInterval(86_400)
+        let model = NookModel(db: db, settings: SyncSettings(secrets: MemoryStore(), defaults: UserDefaults(suiteName: "nook.test.midnight")!), networking: false, now: fri)
+        model.dayChanged(sat)
+        #expect(model.selectedDate == sat, "on today, it follows to the new day")
+        model.selectedDate = fri
+        model.dayChanged(sat.addingTimeInterval(86_400))
+        #expect(model.selectedDate == fri, "on another day, it stays")
+    }
+
     @MainActor @Test func modelFilesAllSavedAndUndoesInOneStep() throws {
         let db = try AppDatabase.inMemory()
         let model = NookModel(db: db, settings: SyncSettings(secrets: MemoryStore(), defaults: UserDefaults(suiteName: "nook.test.fileall")!), networking: false)
