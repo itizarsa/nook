@@ -54,10 +54,10 @@ test('the day note is written from the Today section', async ({ app, screen }) =
   await expect(screen.getByText('Quiet')).toBeVisible();
 });
 
-test('a Matrix quadrant adds a task inline', async ({ app, screen }) => {
+test('a Tasks quadrant adds a task inline', async ({ app, screen }) => {
   await app.open();
 
-  await screen.getByLabel('Matrix').tap();
+  await screen.getByLabel('Tasks').tap();
   await screen.getByTestId('matrix.card.delegate').tap();
   await screen.getByTestId('matrix.add').fill('Ask Ravi for the keys');
   await screen.getByTestId('matrix.add').press('Enter');
@@ -74,6 +74,6 @@ test('the Today section adds a task to the day', async ({ app, screen }) => {
   await screen.getByTestId('today.add').press('Enter');
   // The row stays focused for the next task; Return on the empty field ends editing.
   await screen.getByTestId('today.add').press('Enter');
-  await screen.getByLabel('Matrix').tap();
+  await screen.getByLabel('Tasks').tap();
   await expect(screen.getByTestId('matrix.count.do')).toHaveText('4');
 });

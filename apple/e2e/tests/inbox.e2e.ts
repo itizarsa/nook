@@ -60,7 +60,7 @@ test('the Inbox holds the day plan, with no Today tab', async ({ app, screen }) 
   await screen.getByTestId('today.toggle').tap();
   await expect(screen.getByTestId('today.note')).toBeVisible();
   await expect(screen.getByTestId('today')).toBeVisible();
-  await expect(screen.getByRole('tab', 'Matrix')).toBeVisible();
+  await expect(screen.getByRole('tab', 'Tasks')).toBeVisible();
   await expect(screen.getByRole('tab', 'Today')).toBeHidden();
 });
 

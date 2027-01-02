@@ -38,8 +38,8 @@ Everything the owner and their agents capture lands in ONE inbox. Notes, tasks, 
 - Item kinds: note, task, link, image, video, text. Fields: title, body, meta JSON. Link table for mentions and backlinks. Typing `@` in any body editor picks an item to mention; the clients index a body's mentions on save (as the server does on push), so "Mentioned in" shows offline. A Day is a note for a date with time blocks pointing at items.
 - Tasks live in four Eisenhower quadrants: Do, Plan, Delegate, Drop.
 - Scratchpad: one always-there page for quick typing (a `note` with `meta.scratchpad`, out of the Inbox and Notes); markdown renders inline as you type, it saves itself, and Move to Notes files its text as a note and clears it.
-- Sidebar: Inbox, Scratchpad, Matrix, Notes, Library (no Today screen on the Mac: the day plan is the Today card at the top of the Inbox, and tasks get a date and time in their detail); group Library (Links, Images, Videos). No Agents or Quadrants section: the Matrix shows quadrants.
-- Inbox groups: To do, Saved. Done tasks leave To do and the Matrix quadrants for one Completed section (collapsed, with Clear).
+- Sidebar: Inbox, Scratchpad, Tasks, Notes, Library (no Today screen on the Mac: the day plan is the Today card at the top of the Inbox, and tasks get a date and time in their detail); group Library (Links, Images, Videos). No Agents or Quadrants section: Tasks shows the quadrants.
+- Inbox groups: To do, Saved. Done tasks leave To do and the Tasks quadrants for one Completed section (collapsed, with Clear).
 - The Library holds links, images and videos only. A `text` item (an MCP or shared text capture) keeps its stored kind but reads as a note: it lists in Notes and opens as one. Move to Notes turns it into a `note`; nothing moves to the Library.
 - Tags: `#word` in a typed capture becomes a tag (`meta.tags`); items' tags edit in their detail.
 - Deletes are soft, so every delete and Clear can be undone from its toast (⌘Z on the Mac).
@@ -49,7 +49,7 @@ Everything the owner and their agents capture lands in ONE inbox. Notes, tasks, 
 ## Brand Commitments
 
 - Name: Nook.
-- Look pinned by the owner: Moonframe Daybook's design language (dark chrome, floating white panels, ⌘K search/capture bar, a summary sentence with pill chips, quadrant-coloured ring checkboxes, tag chips, date strip), with Nook's own structure. "MCP on" status in the title bar. Right-hand Today panel only in the Inbox view. iPhone: native tab bar Inbox/Matrix/Notes/Library/Scratchpad (no Today tab: the day plan is a Today section at the top of the Inbox), a capture bar with a mic and Inbox / Do / Plan / Today / Note pills.
+- Look pinned by the owner: Moonframe Daybook's design language (dark chrome, floating white panels, ⌘K search/capture bar, a summary sentence with pill chips, quadrant-coloured ring checkboxes, tag chips, date strip), with Nook's own structure. "MCP on" status in the title bar. Right-hand Today panel only in the Inbox view. iPhone: native tab bar Inbox/Tasks/Notes/Library/Scratchpad (no Today tab: the day plan is a Today section at the top of the Inbox), a capture bar with a mic and Inbox / Do / Plan / Today / Note pills.
 
 ## Evidence on Hand
 

@@ -32,10 +32,10 @@ test('Clear deletes the completed tasks at once, with Undo in the toast', async 
   await expect(screen.getByTestId('count.todo')).toHaveText('4');
 });
 
-test('the Matrix shows one Completed section across quadrants', async ({ app, screen }) => {
+test('Tasks shows one Completed section across quadrants', async ({ app, screen }) => {
   await app.open();
 
-  await screen.getByLabel('Matrix').tap();
+  await screen.getByLabel('Tasks').tap();
   await expect(screen.getByTestId('count.completed')).toHaveText('1');
   await screen.getByTestId('matrix.card.plan').tap();
   await expect(screen.getByTestId('count.completed')).toHaveText('1');

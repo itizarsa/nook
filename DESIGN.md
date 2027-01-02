@@ -49,7 +49,7 @@ The source of truth is `apple/Shared/Theme.swift` (tokens, glyphs, shared views)
 ## Principles
 
 - **Native first.** NavigationSplitView, `.inspector`, unified toolbar, TabView, inset grouped lists, system
-  materials. Custom drawing only where the product needs a look the system lacks (glyphs, timeline, matrix).
+  materials. Custom drawing only where the product needs a look the system lacks (glyphs, timeline, quadrants).
 - **One accent.** Cobalt marks selection, links, mentions, the primary button and "now". Quadrant colours
   appear only on glyphs, tints and time chips.
 - **Mono is data.** SF Mono only for timestamps, counts, keycaps, eyebrows and code lines in notes. Everything else is SF Pro.
@@ -80,14 +80,14 @@ for chips, drop targets and blocks.
 
 ## Glyphs, not rings
 
-`QuadrantGlyph` draws a 17pt mark per quadrant, used for task checks, sidebar rows and the Matrix:
+`QuadrantGlyph` draws a 17pt mark per quadrant, used for task checks, sidebar rows and the Tasks screen:
 
 - **Do**: a ring with a diamond dot.
 - **Plan**: a ring, half filled.
 - **Delegate**: a ring with an arrow pointing out.
 - **Drop**: a dashed ring.
 
-Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to the target quadrant.
+Done tasks fill the glyph with a check. During a drag on Tasks the glyph morphs to the target quadrant.
 
 ## Components
 
@@ -139,7 +139,7 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
   title bar's band, holds the title, the screen's own controls (Inbox scope, Library kinds, Notes Recent / By tag), then
   the screen's trailing control (Inbox quadrant readout, New note, Move to Notes) and "Search ⌘K". On a full page it
   holds a back button (⌘[) naming the list, and when the item was edited.
-- **Sidebar**: Inbox, Scratchpad, Matrix, Notes, Library; then LIBRARY (its total count) with Links, Images and Videos and
+- **Sidebar**: Inbox, Scratchpad, Tasks, Notes, Library; then LIBRARY (its total count) with Links, Images and Videos and
   their mono counts; then TAGS (how many) with each tag and its count (`nav.tag.<t>`), which take the place of folders.
   The top part stays put and the tag list scrolls on its own. The collapsed rail leaves Tags out. The toggle (⌃⌘S) is
   the toolbar's one item beside the traffic lights, a 28pt button with a real hit area; collapsed, the sidebar is a 56pt
@@ -155,10 +155,10 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
   plain click still opens the peek. With 2+ rows picked the capture bar gives way to a selection bar (`selection-bar`:
   count, Move out of Inbox, Delete, Clear in the peek bar's buttons), and right-clicking a picked row shows a menu for
   the whole selection. ⌫ deletes the selection. Each bulk action is one toast Undo and one ⌘Z.
-- **Capture bar**: floats at the bottom centre of the Inbox, Matrix, Notes, Library and tag screens (620pt at most):
+- **Capture bar**: floats at the bottom centre of the Inbox, Tasks, Notes, Library and tag screens (620pt at most):
   a cobalt +, "Capture a thought, task or link", hints `#tag` `!do` and ⌘N. ↵ captures to the Inbox: `#tag` words
   become tags, a URL a link, `!do` a task in Do. Hidden on full pages and the Scratchpad.
-- **Peek sheet**: clicking an item on the Inbox, Matrix, Library or a tag screen opens it in a 720pt sheet over the
+- **Peek sheet**: clicking an item on the Inbox, Tasks, Library or a tag screen opens it in a 720pt sheet over the
   dimmed list. Its bar shows where it came from, ↑/↓ with "n of N", expand (⌘↵) to a full page, and close (esc or a
   click on the dim). On the Inbox it offers up to three of the owner's tags as one-click chips when the on-device model
   suggests them; it never applies a tag itself. There is no side panel.
@@ -168,7 +168,7 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
   the server fetches it again).
 - **Deleting**: Delete (detail, right-click) and Clear act at once, no dialog. The toast's Undo and
   Edit ▸ Undo Delete (⌘Z) restore it.
-- **Matrix**: one continuous 2×2 plane with axis labels (urgent → , important ↑) and a crosshair. The four quadrants
+- **Tasks** (`matrix` in code and identifiers): one continuous 2×2 plane with axis labels (urgent → , important ↑) and a crosshair. The four quadrants
   split the height evenly and scroll inside; their headings share one fixed height so they line up. Drags track the
   pointer 1:1, lift the row (scale 1.02, tilt −1.8°), glow the target quadrant and land with momentum
   (`Motion.project`). Every row also has "Move to" accessibility actions. Click a task for its peek (Schedule gives it
@@ -210,15 +210,15 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
 - **Drops and paste**: images, videos and web links dropped on the window (a dashed cobalt outline while hovering) or
   pasted (⌘V) on a focused list land in the Inbox through the Share Extension's capture path; other files are refused
   with a toast.
-- **Row keys**: in the Inbox, Matrix, Notes and Library lists ↑↓ move the highlight (an open peek follows), Space
+- **Row keys**: in the Inbox, Tasks, Notes and Library lists ↑↓ move the highlight (an open peek follows), Space
   ticks a task, ⌫ deletes as the row menu does, ↵ opens it. Keys typed in a field stay in the field.
-- **Menus**: File (Capture ⌘N, Search… ⌘K), Go (⌘1–5: Inbox, Scratchpad, Matrix, Notes, Library; Back ⌘[) and Item
+- **Menus**: File (Capture ⌘N, Search… ⌘K), Go (⌘1–5: Inbox, Scratchpad, Tasks, Notes, Library; Back ⌘[) and Item
   (Mark as Done ⌘D, Move to, Schedule, Delete), acting on the open page, else the peek, else the highlighted row. Delete
   has no shortcut there: ⌘⌫ belongs to text fields. No menu bar item.
 
 ## iPhone
 
-- **TabView**: Inbox (badge: open Do count), Scratchpad, Matrix, Notes, Library. No Today tab, as on the Mac.
+- **TabView**: Inbox (badge: open Do count), Scratchpad, Tasks, Notes, Library. No Today tab, as on the Mac.
 - **Inbox**: header with the `SyncPill`, Search and Settings, segmented All / To do / Saved, a Today section, inset grouped
   sections, and a capture bar in the bottom safe area that expands to the Inbox / Do / Plan / Today / Note pills, mic and
   send. The mic dictates into the field (`SFSpeechRecognizer`, on-device when the phone supports it); while it listens
@@ -227,7 +227,7 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
   turns the list into edit mode with checkmarks (Today and Completed step aside, the tab bar hides) and the capture bar
   into a bar with the count, Move out and Delete (`select.moveOut`, `select.delete`); Done (`select.done`) leaves it.
 - **Search**: the Inbox's magnifier opens a sheet that searches every kind; a result pushes it as a mention does.
-- **Navigation**: one path per tab. A task row (Inbox, Matrix, Completed), a timeline block, an @mention chip, a
+- **Navigation**: one path per tab. A task row (Inbox, Tasks, Completed), a timeline block, an @mention chip, a
   backlink card and a search result all push the item on the tab on screen: a task its detail, a note its note
   screen, anything else its item screen.
 - **Task detail**: the check beside a title edited in place, the note under it (both save when focus leaves), the
@@ -238,7 +238,7 @@ Done tasks fill the glyph with a check. During a Matrix drag the glyph morphs to
   remembered. Closed by default so To do stays on screen. Open, it ends in an "Add a task" row (a Do task blocked on
   the next free half hour, Plan from 09:00 on a later day), and the day note has Edit (or a tap on an empty one) to
   write it in place, Done to save.
-- **Matrix**: a 2×2 switcher of quadrant cards (count, job) over the selected quadrant's list. Rows swipe,
+- **Tasks**: a 2×2 switcher of quadrant cards (count, job) over the selected quadrant's list. Rows swipe,
   or use the row menu's Move to. The list ends in an "Add a task" row for that quadrant. Done tasks leave the lists for
   one Completed section below, for all quadrants.
 - **Row menu**: long-press any row for a hand-drawn card (not the system menu) matching the Mac right-click

@@ -313,7 +313,7 @@ struct Sidebar: View {
             VStack(alignment: .leading, spacing: 2) {
                 NavRow(icon: "tray", title: "Inbox", count: s.inbox.openCount, active: ui.screen == .inbox, id: "nav.inbox") { go(.inbox) }
                 NavRow(icon: "square.and.pencil", title: "Scratchpad", active: ui.screen == .scratchpad, id: "nav.scratchpad") { go(.scratchpad) }
-                NavRow(icon: "square.grid.2x2", title: "Matrix", count: model.openTasks, active: ui.screen == .matrix, id: "nav.matrix") { go(.matrix) }
+                NavRow(icon: "checklist", title: "Tasks", count: model.openTasks, active: ui.screen == .matrix, id: "nav.matrix") { go(.matrix) }
                 NavRow(icon: "doc.text", title: "Notes", count: s.notes.count, active: ui.screen == .notes, id: "nav.notes") { go(.notes) }
                 NavRow(icon: "books.vertical", title: "Library", count: s.library.count, active: ui.screen == .library && ui.libraryKind == nil, id: "nav.library") {
                     go(.library); ui.libraryKind = nil

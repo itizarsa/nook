@@ -1,7 +1,7 @@
 import NookKit
 import SwiftUI
 
-// MARK: Matrix
+// MARK: Tasks
 
 /// A continuous 2×2 plane: urgent on the left, important on top. Tasks drag 1:1 across the axes.
 struct MatrixView: View {

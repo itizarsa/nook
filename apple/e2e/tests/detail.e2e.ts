@@ -21,7 +21,7 @@ test('tapping an Inbox task opens its detail, and its edits land', async ({ app,
 
   await screen.getByRole('button', 'Back').tap();
   await expect(screen.getByTestId('task.Pay the electricity bill')).toBeVisible();
-  await screen.getByLabel('Matrix').tap();
+  await screen.getByLabel('Tasks').tap();
   await expect(screen.getByTestId('matrix.count.plan')).toHaveText('6');
 });
 
@@ -48,10 +48,10 @@ test('the row menu picks a date and time in the task detail', async ({ app, scre
   await expect(screen.getByTestId('detail.schedule.date')).toBeVisible();
 });
 
-test('Matrix and Completed rows open the task detail', async ({ app, screen }) => {
+test('Tasks and Completed rows open the task detail', async ({ app, screen }) => {
   await app.open();
 
-  await screen.getByLabel('Matrix').tap();
+  await screen.getByLabel('Tasks').tap();
   await screen.getByTestId('matrix.card.drop').tap();
   await screen.getByTestId('open.Clean Downloads folder').tap();
   await expect(screen.getByTestId('detail.quadrant.drop')).toBeSelected();

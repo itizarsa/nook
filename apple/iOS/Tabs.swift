@@ -147,7 +147,7 @@ struct TodaySection: View {
     }
 }
 
-// MARK: Matrix
+// MARK: Tasks
 
 /// A 2×2 switcher of quadrant cards over the chosen quadrant's full-width list. Swipe a row, or long-press it
 /// for the row menu, to move it.
@@ -164,7 +164,7 @@ struct MatrixTab: View {
         NavigationStack(path: router.path(.matrix)) {
             List {
                 Section {
-                    PhoneHeader(eyebrow: counted(model.openTasks, "open task"), title: "Matrix").bareRow(top: 4)
+                    PhoneHeader(eyebrow: counted(model.openTasks, "open task"), title: "Tasks").bareRow(top: 4)
                     Grid(horizontalSpacing: 8, verticalSpacing: 8) {
                         GridRow { card(.do, s); card(.plan, s) }
                         GridRow { card(.delegate, s); card(.drop, s) }

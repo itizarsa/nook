@@ -38,7 +38,7 @@ struct Palette: View {
     var options: [Option] {
         let q = query
         guard !q.isEmpty else { return model.search("", limit: 8).map(Option.item) }
-        let screens = UIState.Screen.main.filter { $0.title.localizedStandardContains(q) }.map(Option.screen)
+        let screens = UIState.Screen.main.filter { $0.title.localizedStandardContains(q) || $0.oldName?.localizedStandardContains(q) == true }.map(Option.screen)
         let commands = Command.allCases.filter { available($0) && $0.rawValue.localizedStandardContains(q) }.map(Option.command)
         let bare = q.hasPrefix("#") ? String(q.dropFirst()) : q
         let tags = bare.isEmpty ? [] : model.snapshot.tags.filter { $0.name.localizedStandardContains(bare) }.prefix(4).map(Option.tag)
@@ -203,11 +203,14 @@ struct Palette: View {
 }
 
 extension UIState.Screen {
+    /// A name the screen used to have, which still finds it in ⌘K.
+    var oldName: String? { self == .matrix ? "Matrix" : nil }
+
     var symbol: String {
         switch self {
         case .inbox: "tray"
         case .scratchpad: "square.and.pencil"
-        case .matrix: "square.grid.2x2"
+        case .matrix: "checklist"
         case .notes: "doc.text"
         case .library: "books.vertical"
         case .tag: "number"

@@ -164,7 +164,8 @@ final class UIState {
         case inbox, matrix, notes, library, scratchpad
         /// One tag's items (`tag`), opened from the sidebar's Tags or a tag chip.
         case tag
-        var title: String { rawValue.capitalized }
+        /// The Matrix screen is called Tasks; `matrix` stays in code, test identifiers and launch arguments.
+        var title: String { self == .matrix ? "Tasks" : rawValue.capitalized }
         /// The screens the Go menu and ⌘1–5 switch between.
         static let main: [Screen] = [.inbox, .scratchpad, .matrix, .notes, .library]
     }
