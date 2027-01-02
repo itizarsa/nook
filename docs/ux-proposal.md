@@ -192,7 +192,7 @@ I'd follow Things for calm, and TickTick for keeping set values visible in one s
 
 - **Body:** check, title, note. The note renders like any note, with working checkboxes, and linked items show as cards.
 - **Footer strip:** quadrant, schedule, tags, checklist. Unset ones are quiet words. Set ones become filled chips showing the value, such as "Today 14:30–15:00".
-- **Quadrant menu:** a small 2×2 with the same axes as the Tasks screen, so position means the same thing in both. Keys `1` to `4`.
+- **Quadrant menu:** a dropdown under the chip that shows the current quadrant with its icon and colour. Four rows, a check on the current one, and ⌘1 to ⌘4. The keys work while a task is open and go to the screens the rest of the time.
 - **Schedule menu:** Today at the next free slot, Tomorrow, Monday, a picker, and length. Each row shows the time it will use. "Add to plan" becomes "Schedule" everywhere.
 - **Checklist** inserts `- [ ]` in the note. It needs no new data. Progress shows in the footer and on task rows, in place of the raw text there now.
 
