@@ -6,6 +6,9 @@ export interface Preview {
   readonly description?: string | undefined
   readonly image?: string | undefined
   readonly siteName?: string | undefined
+  /** An X post's author: display name, and account without the `@`. */
+  readonly author?: string | undefined
+  readonly handle?: string | undefined
 }
 
 const userAgent = "Mozilla/5.0 (compatible; NookPreview/1.0; +https://nook.arshath.me)"
@@ -50,19 +53,42 @@ export const parseHtml = (html: string, base: string): Preview => {
   }
 }
 
+/** A post's title: its first sentence (or line), cut at a word boundary under 80 characters. */
+export const postTitle = (text: string): string => {
+  const line = text.split("\n").map((l) => l.trim()).find((l) => l !== "") ?? ""
+  const sentence = line.match(/^.+?[.!?…](?=\s|$)/)?.[0] ?? line
+  if (sentence.length < 80) return sentence
+  const head = sentence.slice(0, 79)
+  const space = head.lastIndexOf(" ")
+  return `${(space > 0 ? head.slice(0, space) : head).replace(/[\s,;:.-]+$/, "")}…`
+}
+
+interface Oembed {
+  readonly author_name?: string
+  readonly author_url?: string
+  readonly html?: string
+}
+
+/** An X oEmbed reply as a preview: the whole text in `description`, the author kept out of the title. */
+export const parseOembed = (data: Oembed): Preview => {
+  const html = data.html?.match(/<p[^>]*>([\s\S]*?)<\/p>/i)?.[1]
+  const text = html === undefined ? "" : decode(html.replace(/\s*<br\s*\/?>\s*?/gi, "\n").replace(/<[^>]+>/g, ""))
+    .split("\n").map((l) => l.replace(/\s+/g, " ").trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim()
+  const author = clean(data.author_name)
+  return {
+    title: text === "" ? author : postTitle(text),
+    description: text === "" ? undefined : text,
+    siteName: "X",
+    author,
+    handle: data.author_url?.match(/^https?:\/\/[^/]+\/(\w+)\/?$/)?.[1]
+  }
+}
+
 /** X serves no Open Graph tags to plain fetches; its oEmbed endpoint gives the post's text and author. */
 const fetchX = async (url: URL, signal: AbortSignal): Promise<Preview> => {
   const res = await fetch(`https://publish.twitter.com/oembed?omit_script=1&dnt=1&url=${encodeURIComponent(url.href)}`, { signal })
   if (!res.ok) return {}
-  const data = await res.json<{ author_name?: string; html?: string }>()
-  const text = clean(data.html?.match(/<p[^>]*>([\s\S]*?)<\/p>/i)?.[1]?.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, ""))
-  const author = clean(data.author_name)
-  const short = text !== undefined && text.length > 100 ? `${text.slice(0, 99)}…` : text
-  return {
-    title: author !== undefined && short !== undefined ? `${author}: ${short}` : author ?? short,
-    description: text,
-    siteName: "X"
-  }
+  return parseOembed(await res.json<Oembed>())
 }
 
 const fetchHtml = async (url: URL, signal: AbortSignal): Promise<Preview> => {
@@ -107,7 +133,8 @@ export const fetchPreview = (raw: string, timeoutMs = 6000): Effect.Effect<Previ
   })
 
 /**
- * Fills a link item's preview once: `meta.description`, `meta.image`, `meta.siteName`, and the title when the
+ * Fills a link item's preview once: `meta.description`, `meta.image`, `meta.siteName`, an X post's `meta.author` and
+ * `meta.handle`, and the title when the
  * client left it as the bare URL. `meta.previewAt` marks the attempt so it is never fetched again.
  */
 export const withPreview = Effect.fn("withPreview")(function*(item: Item) {
@@ -120,6 +147,8 @@ export const withPreview = Effect.fn("withPreview")(function*(item: Item) {
   if (p.description !== undefined) meta.description = p.description
   if (p.image !== undefined) meta.image = p.image
   if (p.siteName !== undefined) meta.siteName = p.siteName
+  if (p.author !== undefined) meta.author = p.author
+  if (p.handle !== undefined) meta.handle = p.handle
   const bare = item.title.trim() === "" || item.title.trim() === url
   return { ...item, title: bare && p.title !== undefined ? p.title : item.title, meta }
 })
