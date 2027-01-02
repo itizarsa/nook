@@ -15,7 +15,8 @@ import SwiftUI
     func update(_ text: String, cursor: String.Index?, model: NookModel, excluding id: String?) {
         guard let q = Mentions.query(in: text, cursor: cursor) else { dismissedOffset = nil; close(); return }
         guard q.offset != dismissedOffset else { close(); return }
-        let found = model.search(q.text, limit: 9).filter { $0.id != id }.prefix(8)
+        // Not in posts' own text: common words would match there, and the list would stay open while you write on.
+        let found = model.search(q.text, limit: 9, sourceText: false).filter { $0.id != id }.prefix(8)
         query = q
         if found.map(\.id) != results.map(\.id) { highlighted = 0 }
         results = Array(found)

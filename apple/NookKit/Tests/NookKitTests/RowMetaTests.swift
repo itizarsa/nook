@@ -69,5 +69,8 @@ struct RowMetaTests {
         #expect(link(url, meta: ["text": .string("whole"), "description": .string("cut")]).sourceText == "whole")
         #expect(link(url, meta: ["description": .string(String(repeating: "a", count: 270) + "…")]).isPartialPost)
         #expect(!link(url, meta: ["description": .string("Short…")]).isPartialPost)
+        let text = JSONValue.string(String(repeating: "a", count: 270) + "…")
+        #expect(link(url, meta: ["text": text, "textState": .string("partial")]).isPartialPost)
+        #expect(!link(url, meta: ["text": text]).isPartialPost, "a whole post may end in …")
     }
 }

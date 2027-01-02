@@ -35,7 +35,7 @@ public enum SampleGallery {
         _ = saved(.link, "Five checks before you trust a benchmark", age: 2, [
             "url": .string("https://x.com/maralindqvist/status/1900000000000000000"), "previewAt": .number(1), "siteName": .string("X"),
             "author": .string("Mara Lindqvist"), "handle": .string("maralindqvist"), "tags": tags("testing"),
-            "description": .string("Before I believe any benchmark I run five checks:\n\n1. Same machine, same power mode.\n2. Warm the cache, or clear it. Say which.\n3. Thirty runs, and show the spread.\n4. Swap the order and run again.\n5. Break the code on purpose. If the number doesn't move, it isn't measuring your change.\n\nMost surprises I've chased came down to the fourth one."),
+            "text": .string("Before I believe any benchmark I run five checks:\n\n1. Same machine, same power mode.\n2. Warm the cache, or clear it. Say which.\n3. Thirty runs, and show the spread.\n4. Swap the order and run again.\n5. Break the code on purpose. If the number doesn't move, it isn't measuring your change.\n\nMost surprises I've chased came down to the fourth one."),
         ])
         let tall = saved(.image, "Cone 6 matte glaze firing schedule", "Use the slow cool for the grey test tiles.", age: 3, [
             "mime": .string("image/png"), "width": .number(1290), "height": .number(3480), "tags": tags("ceramics"),
@@ -53,7 +53,7 @@ public enum SampleGallery {
         _ = saved(.link, "How a small library moved off its old catalogue", "Ask about the export step", age: 72, [
             "url": .string("https://x.com/teookafor/status/1900000000000000001"), "previewAt": .number(1), "siteName": .string("X"),
             "author": .string("Teo Okafor"), "handle": .string("teookafor"),
-            "description": .string("We moved forty thousand records in a weekend. The data was the easy half. The hard half was finding out which fields people really used."),
+            "text": .string("We moved forty thousand records in a weekend. The data was the easy half. The hard half was finding out which fields people really used."),
         ])
         let quote = saved(.link, "Flat roof repair: what a quote should list", age: 96, inbox: false, [
             "url": .string("https://homeworks.example/flat-roof-quotes"), "previewAt": .number(1),

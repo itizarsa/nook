@@ -144,10 +144,12 @@ public enum Queries {
         try Item.fetchAll(db, keys: ids)
     }
 
-    /// Items whose title or body holds `text`, newest first. The palette shows 6; search screens ask for more.
-    public static func search(_ db: Database, _ text: String, limit: Int = 6) throws -> [Item] {
+    /// Items whose title or body holds `text`, title matches first, then newest. The palette shows 6; search screens
+    /// ask for more. `sourceText` also looks in the text a post or image holds (`meta.text`).
+    public static func search(_ db: Database, _ text: String, limit: Int = 6, sourceText: Bool = true) throws -> [Item] {
         let like = "%\(text)%"
-        return try Item.filter(sql: "deletedAt IS NULL AND (title LIKE ? OR body LIKE ?) AND kind != 'question' AND \(notScratchpad)", arguments: [like, like])
-            .order(sql: "updatedAt DESC").limit(limit).fetchAll(db)
+        let source = sourceText ? "OR json_extract(meta, '$.text') LIKE ?" : ""
+        return try Item.filter(sql: "deletedAt IS NULL AND (title LIKE ? OR body LIKE ? \(source)) AND kind != 'question' AND \(notScratchpad)", arguments: StatementArguments(Array(repeating: like, count: sourceText ? 3 : 2)))
+            .order(sql: "title LIKE ? DESC, updatedAt DESC", arguments: [like]).limit(limit).fetchAll(db)
     }
 }

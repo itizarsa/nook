@@ -81,8 +81,13 @@ extension Item {
         return nil
     }
 
-    /// X's free endpoint cuts long posts at around 280 characters.
-    public var isPartialPost: Bool { isPost && (sourceText.map { $0.count > 240 && $0.hasSuffix("…") } ?? false) }
+    /// Only the start of a long post is stored. The server says so in `textState`; posts saved before it sent `text`
+    /// hold what X's free endpoint gave, cut at around 280 characters.
+    public var isPartialPost: Bool {
+        guard isPost else { return false }
+        if meta["text"] != nil { return meta["textState"]?.stringValue == "partial" }
+        return sourceText.map { $0.count > 240 && $0.hasSuffix("…") } ?? false
+    }
 
     /// A link with no details yet, still titled by its address.
     public var awaitsPreview: Bool {

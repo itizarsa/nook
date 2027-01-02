@@ -122,18 +122,32 @@ struct EditingTests {
         #expect(try db.writer.read { try Queries.search($0, "Match", limit: 50) }.count == 10)
     }
 
+    @Test func searchFindsAPostByItsTextAfterTitleMatches() throws {
+        let db = try AppDatabase.inMemory()
+        let store = Store(db)
+        try store.capture("Quince jam")
+        var post = Item(kind: .link, title: "Label the jars", meta: ["url": .string("https://x.com/a/status/1"), "text": .string("The quince went last.")])
+        post.updatedAt += 60_000
+        try store.save(post)
+        #expect(try db.writer.read { try Queries.search($0, "quince") }.map(\.title) == ["Quince jam", "Label the jars"])
+        #expect(try db.writer.read { try Queries.search($0, "quince", sourceText: false) }.map(\.title) == ["Quince jam"])
+    }
+
     @Test func linkURLAndPreviewRefresh() throws {
         let db = try AppDatabase.inMemory()
         let store = Store(db)
         var link = try store.capture("https://a.com/x")
         link.meta["previewAt"] = .number(1)
         link.meta["image"] = .string("https://a.com/i.png")
+        link.meta["text"] = .string("Start…")
+        link.meta["textState"] = .string("partial")
         try store.save(link)
         try store.refreshPreview(link.id)
         #expect(try store.item(link.id)?.meta["previewAt"] == nil && store.item(link.id)?.meta["image"] != nil)
         try store.setURL(link.id, "https://b.org/y")
         let moved = try #require(try store.item(link.id))
         #expect(moved.url == "https://b.org/y" && moved.title == "https://b.org/y" && moved.meta["image"] == nil)
+        #expect(moved.meta["text"] == nil && moved.meta["textState"] == nil)
         #expect(moved.meta["siteName"]?.stringValue == "b.org")
     }
 

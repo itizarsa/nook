@@ -119,7 +119,7 @@ Done tasks fill the glyph with a check. During a drag on Tasks the glyph morphs 
   app has `openTag`, the name opens the tag (`tagchip.<t>`) and the × removes it (`tag.<t>`); without it the whole chip
   removes. Typed captures turn `#word` into tags and drop them from the title.
 - **SourceCard**: what a link holds (`detail.preview`). An article shows its picture (200pt) and summary; an X post its
-  author and whole text, with "Start of a longer post" when X cut it. Its text can be selected, so it isn't a button. A
+  author and whole text, (`meta.text`), with "Start of a longer post" when the server could get no more than that. Its text can be selected, so it isn't a button. A
   link with no preview has no card.
 - **SyncPill**: a small mono pill for sync trouble or work in flight: Signed out (amber), Sync failed (Do red),
   Offline · N, Syncing N, N pending. Nothing when synced or sync is off.
@@ -227,7 +227,7 @@ Done tasks fill the glyph with a check. During a drag on Tasks the glyph morphs 
   rows (notes with their snippet). A row opens its peek. Opened from the sidebar's Tags or any tag chip.
 - **⌘K palette**: frosted panel that finds or creates. Typed text lists title matches first (screens, commands, tags,
   items), then Create: the page's own ("Add task “…”" on Tasks, "Capture “…”" on the Inbox, Library and tags) and
-  "Create note “…”". Items with the words only in their text come last, under "In the text of". ↵ runs the chosen row,
+  "Create note “…”". Items with the words only in their text (a note, or what a saved post says) come last, under "In the text of". ↵ runs the chosen row,
   ⌘↵ always runs the page's create, and the footer names both. A note opens as a page on Notes, anything else in a
   peek. Group headings are sentence case. Commands: "Move saved out of Inbox" and "Sync now".
 - **On-device naming**: Foundation Models (`AutoTitle`) gives untitled notes a 2–6 word title and suggests tags from the

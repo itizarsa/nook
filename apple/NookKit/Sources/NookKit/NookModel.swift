@@ -434,8 +434,8 @@ public final class NookModel {
     }
 
     /// Title and body matches, newest first: 6 for the palette, more (say 50) for a search screen.
-    public func search(_ text: String, limit: Int = 6) -> [Item] {
-        (try? db.writer.read { try Queries.search($0, text, limit: limit) }) ?? []
+    public func search(_ text: String, limit: Int = 6, sourceText: Bool = true) -> [Item] {
+        (try? db.writer.read { try Queries.search($0, text, limit: limit, sourceText: sourceText) }) ?? []
     }
 
     /// An image or video item's file: the local copy kept since capture, else a cached download through
