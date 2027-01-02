@@ -19,8 +19,8 @@ export const auth = { "cf-access-jwt-assertion": await accessJwt() }
 export const api = (path: string, init: RequestInit = {}, base = inject("url")) =>
   fetch(`${base}${path}`, { ...init, headers: { ...auth, ...init.headers } })
 
-export const putJson = (path: string, body: unknown) =>
-  api(path, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+export const putJson = (path: string, body: unknown, base = inject("url")) =>
+  api(path, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }, base)
 
 export const newItem = (fields: Record<string, unknown> = {}) => {
   const now = Date.now()

@@ -2,7 +2,9 @@ import type { D1Database, R2Bucket } from "@cloudflare/workers-types"
 import * as Cloudflare from "@alchemy.run/cloudflare"
 import * as Alchemy from "alchemy"
 import * as State from "alchemy/State"
+import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import * as Option from "effect/Option"
 import { devAccess } from "./dev/accessKey.ts"
 
 export const Db = Cloudflare.D1.Database("Db", { migrations: "./migrations" })
@@ -17,7 +19,7 @@ const GOOGLE_IDP = "33f9378a-3dce-44b4-8d5e-85354897c2a8"
 /** Reusable "Allow owner" policy (email accounts@arshath.me), shared with ledger; not managed here. */
 const ALLOW_OWNER_POLICY = "fac63b5a-20e6-4d64-983d-eb7a5dd4f4fb"
 
-/** Worker bindings. ACCESS_DEV_JWKS is bound only under `alchemy dev`. */
+/** Worker bindings. ACCESS_DEV_JWKS and X_DEV_ORIGIN are bound only under `alchemy dev`. */
 export interface Env {
   readonly DB: D1Database
   readonly MEDIA: R2Bucket
@@ -26,6 +28,12 @@ export interface Env {
   readonly OWNER_EMAIL: string
   readonly ACCESS_SERVICE_CLIENT_ID: string
   readonly ACCESS_DEV_JWKS?: string
+  /** Secret. Without it, X posts that the free endpoint cuts off stay cut. */
+  readonly X_BEARER_TOKEN?: string
+  /** Paid X API calls allowed per UTC day. */
+  readonly X_DAILY_CAP: number
+  /** Stands in for X's two hosts in the tests. */
+  readonly X_DEV_ORIGIN?: string
 }
 
 const worker = (env: Record<string, unknown>, deployed: boolean) =>
@@ -45,15 +53,29 @@ export default Alchemy.Stack(
     state: process.env.ALCHEMY_DEV === "true" ? State.localState() : Cloudflare.state({ accountId: ACCOUNT_ID })
   },
   Effect.gen(function* () {
+    // From the shell (AGENTS.md reads it from the Keychain) or backend/.env. A deploy without it would remove it from
+    // the Worker, so prod refuses to deploy unless NOOK_WITHOUT_X=1 says that's meant.
+    const xToken = yield* Config.option(Config.Redacted("X_BEARER_TOKEN"))
+    const x = {
+      X_DAILY_CAP: yield* Config.Int("X_DAILY_CAP").pipe(Config.withDefault(50)),
+      ...(Option.isSome(xToken) ? { X_BEARER_TOKEN: xToken.value } : {})
+    }
     if (yield* Alchemy.ALCHEMY_DEV) {
+      const xOrigin = yield* Config.option(Config.String("X_DEV_ORIGIN"))
       const api = yield* worker({
         ACCESS_TEAM_DOMAIN: devAccess.teamDomain,
         ACCESS_AUD: devAccess.aud,
         OWNER_EMAIL: devAccess.ownerEmail,
         ACCESS_SERVICE_CLIENT_ID: devAccess.serviceClientId,
-        ACCESS_DEV_JWKS: JSON.stringify({ keys: [devAccess.publicJwk] })
+        ACCESS_DEV_JWKS: JSON.stringify({ keys: [devAccess.publicJwk] }),
+        ...x,
+        ...(Option.isSome(xOrigin) ? { X_DEV_ORIGIN: xOrigin.value } : {})
       }, false)
       return { url: api.url }
+    }
+
+    if (Option.isNone(xToken) && process.env.NOOK_WITHOUT_X !== "1") {
+      return yield* Effect.die("X_BEARER_TOKEN is not set; deploying would remove it (set NOOK_WITHOUT_X=1 to deploy without it)")
     }
 
     const appsToken = yield* Cloudflare.Access.ServiceToken("AppsToken", { name: "nook-apps", duration: "8760h" })
@@ -91,7 +113,8 @@ export default Alchemy.Stack(
       ACCESS_TEAM_DOMAIN: TEAM_DOMAIN,
       ACCESS_AUD: access.aud,
       OWNER_EMAIL,
-      ACCESS_SERVICE_CLIENT_ID: appsToken.clientId
+      ACCESS_SERVICE_CLIENT_ID: appsToken.clientId,
+      ...x
     }, true)
     return { url: api.url, aud: access.aud, appsClientId: appsToken.clientId }
   }),

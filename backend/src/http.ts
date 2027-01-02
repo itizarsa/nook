@@ -1,17 +1,11 @@
-import type { R2Bucket } from "@cloudflare/workers-types"
-import { Context, Effect, Layer, Schema } from "effect"
+import { Effect, Layer, Schema } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { type AccessConfig, verifyAccessJwt } from "./access.ts"
+import { verifyAccessJwt } from "./access.ts"
+import { Bindings } from "./bindings.ts"
 import { BadRequest, Block, Item, NotFound } from "./domain.ts"
 import { cleanLinkItem } from "./links.ts"
-import { withPreview } from "./preview.ts"
+import { keepServerFields, withPreview } from "./preview.ts"
 import { Store } from "./Store.ts"
-
-/** Worker bindings the HTTP layer reads directly. */
-export class Bindings extends Context.Service<Bindings, {
-  readonly access: AccessConfig
-  readonly media: R2Bucket
-}>()("nook/Bindings") {}
 
 const error = (status: number, code: string, message: string) =>
   HttpServerResponse.jsonUnsafe({ error: code, message }, { status })
@@ -85,12 +79,12 @@ export const RestRoutes = Layer.unwrap(Effect.gen(function*() {
       const item = yield* decodeBody(Item)
       yield* sameId(item.id, yield* pathId)
       const store = yield* Store
+      const stored = yield* store.getItem(item.id).pipe(Effect.catchTag("NotFound", () => Effect.succeed(undefined)))
+      // An outdated write loses to the stored row, so don't fetch (or pay) for it.
+      if (stored !== undefined && item.updatedAt < stored.updatedAt) return putResult(yield* store.putItem(item))
       // Only a link the server hasn't seen is cleaned; stored links are never rewritten.
-      const fresh = yield* store.getItem(item.id).pipe(
-        Effect.as(false),
-        Effect.catchTag("NotFound", () => Effect.succeed(true))
-      )
-      return putResult(yield* store.putItem(yield* withPreview(fresh ? cleanLinkItem(item) : item)))
+      const merged = stored === undefined ? cleanLinkItem(item) : keepServerFields(item, stored)
+      return putResult(yield* store.putItem(yield* withPreview(merged)))
     }))
   )
 

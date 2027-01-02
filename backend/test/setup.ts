@@ -5,17 +5,24 @@ import type { TestProject } from "vitest/node"
 declare module "vitest" {
   export interface ProvidedContext {
     url: string
+    /** The same Worker without an X API token. */
+    urlNoToken: string
   }
 }
 
+/** Where test/xpost.test.ts stands in for X. */
+export const xPort = 18790
+/** Paid X API calls a day on the main Worker, low enough to reach. */
+export const xDailyCap = 4
+
 /** Starts `alchemy dev` in its own runtime dir and waits until the Worker answers. */
-const startWorker = async (name: string, port: number) => {
+const startWorker = async (name: string, port: number, env: Record<string, string | undefined>) => {
   const dir = `.alchemy/test-${name}`
   rmSync(dir, { recursive: true, force: true })
   const child = spawn("node_modules/.bin/alchemy", ["dev", "--no-input", "--stage", `test_${name}`, "--env-file", "/dev/null"], {
     detached: true,
     stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, ALCHEMY_DIR: dir, NOOK_DEV_PORT: String(port) }
+    env: { ...process.env, ALCHEMY_DIR: dir, NOOK_DEV_PORT: String(port), X_DEV_ORIGIN: `http://127.0.0.1:${xPort}`, ...env }
   })
   let log = ""
   child.stdout!.on("data", (d) => (log += d))
@@ -38,10 +45,16 @@ const stop = (child: ChildProcess) => {
 }
 
 export default async function setup(project: TestProject) {
-  const main = await startWorker("main", 18787)
+  const main = await startWorker("main", 18787, { X_BEARER_TOKEN: "stub", X_DAILY_CAP: String(xDailyCap) })
   project.provide("url", main.url)
+  const noToken = await startWorker("notoken", 18788, { X_BEARER_TOKEN: undefined }).catch((e) => {
+    stop(main.child)
+    throw e
+  })
+  project.provide("urlNoToken", noToken.url)
 
   return async () => {
     stop(main.child)
+    stop(noToken.child)
   }
 }

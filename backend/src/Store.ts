@@ -45,6 +45,8 @@ export class Store extends Context.Service<Store, {
   changes(since: number): Effect.Effect<{ items: Array<Item>; blocks: Array<Block>; links: Array<Link>; cursor: number }>
   search(query: string): Effect.Effect<Array<Item>>
   inbox: Effect.Effect<Array<Item>>
+  /** Counts one use of a paid `metric` on `day`, unless that would pass `cap`. False means don't spend. */
+  reserve(metric: string, day: string, cap: number): Effect.Effect<boolean>
 }>()("nook/Store") {
   static readonly layer = Layer.effect(
     Store,
@@ -132,7 +134,8 @@ export class Store extends Context.Service<Store, {
       const search = Effect.fn("Store.search")(function*(query: string) {
         const pattern = `%${query.replace(/[\\%_]/g, (c) => `\\${c}`)}%`
         const rows = yield* sql`SELECT ${sql.literal(itemCols)} FROM items
-          WHERE deletedAt IS NULL AND (title LIKE ${pattern} ESCAPE '\\' OR body LIKE ${pattern} ESCAPE '\\')
+          WHERE deletedAt IS NULL AND (title LIKE ${pattern} ESCAPE '\\' OR body LIKE ${pattern} ESCAPE '\\'
+            OR json_extract(meta, '$.text') LIKE ${pattern} ESCAPE '\\')
           ORDER BY createdAt DESC LIMIT 50`.pipe(Effect.orDie)
         return rows.map((r) => toItem(r as Row))
       })
@@ -143,7 +146,15 @@ export class Store extends Context.Service<Store, {
         Effect.orDie
       )
 
-      return Store.of({ putItem, putBlock, getItem, backlinks, changes, search, inbox })
+      // One statement, so calls at the same moment can't both take the last one.
+      const reserve = Effect.fn("Store.reserve")(function*(metric: string, day: string, cap: number) {
+        const rows = yield* sql`INSERT INTO usage (day, metric, n) SELECT ${day}, ${metric}, 1 WHERE ${cap} > 0
+          ON CONFLICT (day, metric) DO UPDATE SET n = n + 1 WHERE n < ${cap}
+          RETURNING n`.pipe(Effect.orDie)
+        return rows.length > 0
+      })
+
+      return Store.of({ putItem, putBlock, getItem, backlinks, changes, search, inbox, reserve })
     })
   )
 }

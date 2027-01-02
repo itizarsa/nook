@@ -1,5 +1,6 @@
 import { Clock, Effect, Layer, Schema } from "effect"
 import { McpProtocol, McpServer, Tool, Toolkit } from "effect/ai"
+import { Bindings } from "./bindings.ts"
 import { Item, NotFound, Quadrant } from "./domain.ts"
 import { cleanLinkItem } from "./links.ts"
 import { withPreview } from "./preview.ts"
@@ -22,7 +23,7 @@ const Capture = Tool.make("capture", {
 })
 
 const Search = Tool.make("search", {
-  description: "Search item titles and bodies, newest first.",
+  description: "Search item titles, bodies and saved post text, newest first.",
   parameters: Schema.Struct({ query: Schema.String }),
   success: Schema.Struct({
     items: Schema.Array(Schema.Struct({ id: Schema.String, kind: Schema.String, title: Schema.String }))
@@ -84,7 +85,7 @@ const notFound = (e: NotFound) => Effect.fail({ error: "not_found", message: e.m
 
 const ToolHandlers = NookTools.toLayer(Effect.gen(function*() {
   const store = yield* Store
-  const services = yield* Effect.context<Store>()
+  const services = yield* Effect.context<Store | Bindings>()
   return NookTools.of({
     capture: ({ kind, title, body, url, quadrant, tags }) =>
       create({

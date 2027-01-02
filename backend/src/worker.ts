@@ -1,9 +1,10 @@
 import { D1Client } from "@effect/sql-d1"
 import { env } from "cloudflare:workers"
-import { Layer, Scheduler } from "effect"
+import { Layer, Redacted, Scheduler } from "effect"
 import { HttpRouter, HttpServer } from "effect/http"
 import type { Env } from "../alchemy.run.ts"
-import { Auth, Bindings, RestRoutes } from "./http.ts"
+import { Bindings } from "./bindings.ts"
+import { Auth, RestRoutes } from "./http.ts"
 import { withLegacyMcp } from "./legacyMcp.ts"
 import { McpRoutes } from "./mcp.ts"
 import { Store } from "./Store.ts"
@@ -20,6 +21,12 @@ const Services = Store.layer.pipe(
       ownerEmail: bindings.OWNER_EMAIL,
       serviceClientId: bindings.ACCESS_SERVICE_CLIENT_ID,
       devJwks: bindings.ACCESS_DEV_JWKS
+    },
+    x: {
+      token: bindings.X_BEARER_TOKEN ? Redacted.make(bindings.X_BEARER_TOKEN) : undefined,
+      dailyCap: bindings.X_DAILY_CAP,
+      oembedOrigin: bindings.X_DEV_ORIGIN ?? "https://publish.twitter.com",
+      apiOrigin: bindings.X_DEV_ORIGIN ?? "https://api.x.com"
     }
   })))
 )
