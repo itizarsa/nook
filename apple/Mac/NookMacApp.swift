@@ -99,6 +99,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let d = UserDefaults.standard
         if let mode = d.string(forKey: "nookAppearance") { NSApp.appearance = NSAppearance(named: mode == "dark" ? .darkAqua : .aqua) }
         if let size = d.string(forKey: "nookWindowSize")?.split(separator: "x").compactMap({ Double($0) }), size.count == 2 {
+            // No full-screen button, so a tiling window manager leaves the window (and the ones around it) alone.
+            for w in NSApp.windows where !(w is NSPanel) { w.collectionBehavior.insert(.fullScreenNone) }
             // Re-applied after a window manager has had its say.
             for delay in [0.3, 1.5, 2.5] {
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
